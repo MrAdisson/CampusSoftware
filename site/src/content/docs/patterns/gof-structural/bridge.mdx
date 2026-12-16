@@ -1,0 +1,169 @@
+---
+title: Bridge
+description: Séparer une abstraction de son implémentation pour que les deux évoluent indépendamment.
+aka: [Handle/Body, Pont]
+tldr: "Quand une classe varie selon deux axes (quoi et comment), on en fait deux hiérarchies. L'abstraction (le « quoi ») garde une référence vers une implémentation (le « comment »). On ajoute un élément d'un côté sans toucher l'autre : N + M classes au lieu de N × M."
+signals:
+  - "Les noms de classes combinent deux axes : `SmsReminder`, `EmailReminder`, `SmsConfirmation`, `EmailConfirmation`…"
+  - Ajouter un canal (ou une plateforme, un moteur) oblige à créer une classe par type existant
+  - "On veut pouvoir changer d'implémentation (pilote, moteur, plateforme) sans toucher au code de haut niveau"
+useWhen:
+  - Une hiérarchie de classes grossit selon deux dimensions indépendantes
+  - L'abstraction et l'implémentation doivent pouvoir être étendues chacune de leur côté
+  - On veut choisir ou changer l'implémentation à l'exécution
+avoidWhen:
+  - Il n'y a qu'une dimension qui varie. Une interface et ses implémentations suffisent
+  - "Il s'agit de rendre compatible un code existant. Bridge se conçoit dès le départ. Voir Adapter"
+  - "Seul un algorithme varie, pas une famille de classes. Voir Strategy"
+contexts: [backend, library, mobile]
+seenIn:
+  - where: JDBC (Java)
+    how: "Le code appelle l'API `Connection` / `Statement`, et chaque base fournit son pilote : l'API et les pilotes évoluent séparément"
+  - where: Rust (wgpu)
+    how: "Une API graphique unique au-dessus de plusieurs backends : Vulkan, Metal, DirectX 12, OpenGL"
+  - where: Java AWT
+    how: "Historiquement, chaque composant (`Button`) déléguait à un « peer » propre à la plateforme"
+  - where: GoF (exemple d'origine)
+    how: "Des types de fenêtres d'un côté, des systèmes de fenêtrage (X Window, Presentation Manager) de l'autre"
+tradeoffs:
+  flexibility: 5
+  simplicity: 2
+  readability: 3
+  testability: 4
+related:
+  - { id: strategy, rel: confused-with, note: "même structure par composition ; Strategy fait varier un algorithme, Bridge sépare deux hiérarchies entières" }
+  - { id: adapter, rel: confused-with, note: "Adapter se pose après coup pour rendre compatible, Bridge se conçoit avant pour séparer" }
+  - { id: abstract-factory, rel: combined-with, note: "pour créer l'implémentation qui va avec la plateforme" }
+  - { id: composition-over-inheritance, rel: specializes, note: "Bridge remplace l'héritage croisé par une référence" }
+  - { id: solid-dip, rel: combined-with, note: "l'abstraction dépend de l'interface d'implémentation, pas de ses classes concrètes" }
+code:
+  ts: patterns/ts/src/gof-structural/bridge/notifications.ts
+  java: patterns/java/core/src/main/java/patterns/gof_structural/bridge/Notifications.java
+  python: patterns/python/src/patterns/gof_structural/bridge.py
+  rust: patterns/rust/src/gof_structural/bridge.rs
+sources: [gof-1994, refactoring-guru-bridge]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+La billetterie envoie des **notifications** (confirmation de commande, rappel avant l'événement) par plusieurs **canaux** (e-mail, SMS). Avec l'héritage, chaque combinaison devient une classe. Et le SMS a une contrainte de longueur : un SMS simple fait au plus 160 caractères. L'exemple coupe à 40 pour que le test reste lisible.
+
+<div class="pseudo">
+
+Avant : une classe par combinaison
+
+```text
+Notification
+├── ConfirmationEmail     ├── RappelEmail
+├── ConfirmationSms       ├── RappelSms
+// + canal Push         → 2 classes de plus
+// + type Annulation    → 3 classes de plus
+// N types × M canaux. Et la coupe à 40 caractères, recopiée partout.
+```
+
+</div>
+
+## Solution
+
+On sépare les deux axes en deux hiérarchies :
+
+- l'**abstraction** (`Notification`) : *ce qu'on veut dire* ;
+- l'**implémentation** (`Channel`) : *comment l'envoyer*.
+
+L'abstraction garde une référence vers un canal : c'est le **pont**. Elle ne dépend que des **primitives** du canal (`maxLength`, `deliver`), jamais d'un canal précis.
+
+```mermaid
+classDiagram
+  direction LR
+  class Notification {
+    <<abstraction>>
+    -channel
+    +send(to)
+    #render()*
+  }
+  class Channel {
+    <<interface>>
+    +maxLength
+    +deliver(to, text)
+  }
+  Notification o--> Channel : pont
+  Notification <|-- OrderConfirmation
+  Notification <|-- EventReminder
+  Channel <|.. EmailChannel
+  Channel <|.. SmsChannel
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+interface Canal                     // côté implémentation
+    longueurMax
+    livrer(destinataire, texte)
+
+classe Notification(canal)          // côté abstraction
+    envoyer(destinataire)
+        texte ← rendre()                     // propre à chaque type
+        texte ← couper(texte, canal.longueurMax)
+        canal.livrer(destinataire, texte)
+
+Rappel(Sms(), "Jazz au parc", 2).envoyer("+33600")
+// Nouveau canal : 1 classe. Nouveau type : 1 classe.
+```
+
+</div>
+
+## Code
+
+Le côté implémentation, les canaux :
+
+<CodeTabs region="implementation">
+	<Fragment slot="ts">
+		**En TypeScript**, l'interface `Channel` ne donne que des primitives : une longueur maximale et une façon de livrer. Elle ne sait rien des types de notification.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, un canal sans état peut être un `record` vide.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, `Channel` est un `Protocol` : n'importe quelle classe qui a `max_length` et `deliver` convient, sans héritage.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, `Channel` est un trait. Les canaux sans données sont des structs unitaires.
+	</Fragment>
+</CodeTabs>
+
+Le côté abstraction, les notifications :
+
+<CodeTabs region="abstraction">
+	<Fragment slot="ts">
+		**En TypeScript**, la classe abstraite écrit `send` une fois, pour tous les types : rendre, couper selon le canal, livrer. Chaque sous-classe ne fournit que son texte.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, `send` est `final` : les sous-classes ne peuvent changer que `render`. C'est la logique commune qui fait passer par le pont.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, `ABC` et `@abstractmethod` empêchent d'instancier une `Notification` qui n'a pas de `render`.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, pas d'héritage : `send` est une méthode par défaut du trait `Notification`, et chaque type de notification est générique sur son canal. La coupe compte des **caractères** (`chars()`), pas des octets, car une chaîne Rust est en UTF-8.
+	</Fragment>
+</CodeTabs>
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : N + M classes au lieu de N × M. Chaque côté évolue et se teste seul : un faux canal suffit pour tester toutes les notifications. On peut choisir le canal à l'exécution (préférence du client).
+- **Payé** : il faut **concevoir** l'interface d'implémentation, ce qui est le plus difficile. Trop pauvre, l'abstraction ne peut rien faire d'intéressant. Trop riche, ou calquée sur un canal précis, les autres canaux ne peuvent pas la respecter. Pour une seule dimension qui varie, c'est une complexité inutile.
+- **Le lien avec l'injection** : l'abstraction dépend d'une interface, et l'implémentation lui est fournie de l'extérieur. C'est le <Ref id="solid-dip">principe d'inversion des dépendances</Ref> appliqué à deux hiérarchies.
+
+## Pièges courants
+
+- **Confondre avec Strategy.** La structure est la même : un objet en tient un autre par une interface. Une <Ref id="strategy" /> fait varier **un algorithme** d'un objet qui, lui, ne se décline pas. Bridge sépare **deux hiérarchies** qui grandissent chacune.
+- **Une interface d'implémentation calquée sur un canal.** `Channel.sendSms(numéro)` ou des options qui n'ont de sens que pour l'e-mail cassent le pont. L'interface doit décrire ce que **tous** les canaux savent faire.
+- **Créer un Bridge « au cas où ».** Si une seule des deux dimensions existe vraiment aujourd'hui, une interface simple suffit. On sépare le jour où le deuxième axe apparaît.
+- **Le confondre avec un Adapter.** Un <Ref id="adapter" /> rend compatibles, après coup, des choses qui existent déjà. Bridge est une décision de conception, prise avant.

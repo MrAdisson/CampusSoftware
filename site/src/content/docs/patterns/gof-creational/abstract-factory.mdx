@@ -38,6 +38,8 @@ related:
   - { id: adapter, rel: combined-with, note: "chaque famille adapte souvent un SDK externe" }
   - { id: anti-corruption-layer, rel: combined-with, note: "derrière la fabrique, on traduit le modèle du prestataire" }
   - { id: prototype, rel: alternative, note: "une famille définie par des modèles à copier plutôt que par des classes" }
+  - { id: bridge, rel: combined-with, note: "la fabrique crée l'implémentation qui va avec la plateforme" }
+  - { id: facade, rel: combined-with, note: "pour créer les objets d'un sous-système sans que la façade dépende de leurs classes" }
 code:
   ts: patterns/ts/src/gof-creational/abstract-factory/payment.ts
   java: patterns/java/core/src/main/java/patterns/gof_creational/abstract_factory/Payment.java

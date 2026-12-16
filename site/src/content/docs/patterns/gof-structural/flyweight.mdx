@@ -1,0 +1,162 @@
+---
+title: Flyweight
+description: Partager les parties communes d'un très grand nombre d'objets pour économiser la mémoire.
+aka: [Poids mouche]
+tldr: "Quand des milliers d'objets répètent les mêmes données, on sort ces données dans un petit nombre d'objets **partagés et immuables** (l'état intrinsèque). Chaque objet ne garde que ce qui lui est propre (l'état extrinsèque) et une référence vers la partie partagée. C'est une **optimisation** : on la fait quand la mémoire pose vraiment problème."
+signals:
+  - "Un profil mémoire montre des centaines de milliers d'objets qui portent les mêmes valeurs"
+  - "Un plan de salle, une carte, un document ou une scène de jeu contient énormément d'éléments presque identiques"
+  - La mémoire sature ou le ramasse-miettes travaille beaucoup, à cause d'objets dupliqués
+useWhen:
+  - L'application crée un très grand nombre d'objets similaires et la mémoire est une contrainte mesurée
+  - La plus grande partie de l'état de ces objets peut être sortie et partagée
+  - L'identité de chaque objet partagé n'a pas d'importance pour l'application
+avoidWhen:
+  - Le nombre d'objets est modeste. Le gain est nul et le code plus compliqué
+  - "L'état « commun » doit pouvoir changer pour un seul objet. Partagé, il changerait pour tous"
+  - "On n'a pas mesuré. C'est une optimisation : profiler d'abord"
+contexts: [frontend, backend, library]
+seenIn:
+  - where: Java
+    how: "`Integer.valueOf` réutilise les objets de -128 à 127 ; `String.intern()` partage les chaînes identiques"
+  - where: Python (CPython)
+    how: "`sys.intern` pour les chaînes. Les petits entiers (-5 à 256) sont des objets partagés, mais c'est un détail d'implémentation"
+  - where: Moteurs JavaScript (V8)
+    how: "Les objets de même forme partagent une « hidden class » qui décrit leur structure, au lieu de la porter chacun"
+  - where: Jeux, rendu 3D
+    how: "L'instanciation : un seul maillage et une seule texture pour des milliers d'arbres, chacun avec sa position"
+  - where: GoF (exemple d'origine)
+    how: "Un éditeur de texte : un objet par glyphe (« a », « b »…) partagé par tous les caractères du document"
+tradeoffs:
+  performance: 5
+  simplicity: 2
+  readability: 3
+  flexibility: 2
+related:
+  - { id: composite, rel: combined-with, note: "les feuilles d'un très grand arbre peuvent être des poids mouches" }
+  - { id: prototype, rel: alternative, note: "copier un modèle plutôt que le partager ; Flyweight partage, ne copie pas" }
+  - { id: singleton, rel: confused-with, note: "un Singleton a une seule instance ; une fabrique de poids mouches en a une par valeur" }
+  - { id: factory-method, rel: combined-with, note: "c'est une fabrique qui garantit le partage, jamais un new direct" }
+  - { id: value-object, rel: combined-with, note: "un poids mouche est un objet-valeur immuable qu'on partage" }
+code:
+  ts: patterns/ts/src/gof-structural/flyweight/stadium.ts
+  java: patterns/java/core/src/main/java/patterns/gof_structural/flyweight/Stadium.java
+  python: patterns/python/src/patterns/gof_structural/flyweight.py
+  rust: patterns/rust/src/gof_structural/flyweight.rs
+sources: [gof-1994, refactoring-guru-flyweight, python-patterns-flyweight]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Le plan d'un stade compte des dizaines de milliers de places. Chaque place a un rang et un numéro, qui lui sont propres. Elle a aussi une catégorie (nom, prix, couleur, et en vrai une description, des conditions, des icônes…), qui est **la même** pour des milliers de places. Si chaque place porte sa propre copie de la catégorie, la mémoire du navigateur ou du serveur se remplit de doublons.
+
+<div class="pseudo">
+
+Avant : chaque place copie sa catégorie
+
+```text
+pour chaque rang r, pour chaque numéro n
+    place ← Place(r, n,
+                  catégorie = "Cat. 1", prix = 6500,
+                  couleur = "rouge", conditions = …)  // × 30 000
+```
+
+</div>
+
+## Solution
+
+On sépare l'état en deux :
+
+- l'**état intrinsèque**, commun à beaucoup d'objets : il part dans un objet **partagé et immuable**, le poids mouche ;
+- l'**état extrinsèque**, propre à chacun (rang, numéro) : il reste dans l'objet, ou il est **passé en argument** aux méthodes du poids mouche.
+
+Une **fabrique** garantit le partage : pour une même valeur, elle renvoie toujours le même objet.
+
+```mermaid
+flowchart LR
+  subgraph seats[10 000 places]
+    s1["R1, place 1"]
+    s2["R1, place 2"]
+    s5["R20, place 5"]
+    s3["R46, place 1"]
+    s4["R99, place 100"]
+  end
+  subgraph pool[Fabrique : 3 objets partagés]
+    gold["Carré or · 120 €"]
+    c1["Cat. 1 · 65 €"]
+    c2["Cat. 2 · 35 €"]
+  end
+  s1 --> gold
+  s2 --> gold
+  s5 --> c1
+  s3 --> c2
+  s4 --> c2
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+classe Catégorie(nom, prix, couleur)   // immuable, partagée
+    étiquette(rang, numéro)    // l'extrinsèque arrive en argument
+        → nom + " · rang " + rang + ", place " + numéro
+
+classe Fabrique
+    réserve ← dictionnaire vide
+    obtenir(nom, prix, couleur)
+        clé ← (nom, prix, couleur)
+        si clé absente de réserve
+            réserve[clé] ← Catégorie(nom, prix, couleur)
+        renvoyer réserve[clé]          // toujours le même objet
+
+place ← Place(rang, numéro, fabrique.obtenir("Cat. 1", 6500, "rouge"))
+```
+
+</div>
+
+## Code
+
+Le poids mouche et sa fabrique :
+
+<CodeTabs region="flyweight">
+	<Fragment slot="ts">
+		**En TypeScript**, `readonly` protège à la compilation et `Object.freeze` à l'exécution. La fabrique est une `Map` dont la clé réunit toutes les valeurs de l'état intrinsèque.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, un `record` est immuable et a un `equals` par valeur : il sert lui-même de clé. `computeIfAbsent` sur une `ConcurrentHashMap` garde la fabrique correcte entre threads.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, Brandon Rhodes conseille une fabrique avec un dictionnaire plutôt que de redéfinir `__new__`. `frozen=True` rend la catégorie immuable.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, le partage s'écrit avec `Rc` (ou `Arc` entre threads). Derrière un `Rc`, la valeur n'est accessible qu'en lecture : l'immuabilité est garantie par le compilateur, tant que le type ne contient pas de `Cell` ou de `RefCell`. `Rc::strong_count` montre combien de places partagent la catégorie.
+	</Fragment>
+</CodeTabs>
+
+Les places, qui ne gardent que leur état propre :
+
+<CodeTabs region="context">
+	<Fragment slot="python">
+		**En Python**, `slots=True` est une autre économie, indépendante du pattern : chaque instance n'a plus de dictionnaire d'attributs.
+	</Fragment>
+</CodeTabs>
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : la mémoire. 10 000 places référencent 3 catégories au lieu d'en porter 10 000 copies. Plus il y a d'objets et plus la partie partagée est grosse, plus le gain est fort.
+- **Payé** : le code est plus compliqué. L'état est coupé en deux, et l'extrinsèque doit être passé à chaque appel. Si l'extrinsèque est recalculé à chaque fois, on échange de la mémoire contre du temps de calcul.
+- **D'abord mesurer** : sur quelques centaines d'objets, le gain est invisible. Refactoring.Guru le rappelle : ce pattern n'a de sens que si la mémoire manque vraiment.
+
+## Pièges courants
+
+- **Un poids mouche modifiable.** Changer le prix d'une catégorie partagée change le prix de **toutes** les places qui la référencent. L'immuabilité n'est pas une option : `freeze`, `record`, `frozen`, `Rc`.
+- **Contourner la fabrique.** Un `new SeatCategory(…)` direct crée un doublon que personne ne partage. Le constructeur devrait être réservé à la fabrique quand le langage le permet.
+- **Une clé incomplète.** Si la fabrique ne prend que le nom comme clé, un deuxième « Cat. 1 » à un autre prix renvoie silencieusement l'ancien. La clé doit contenir **tout** l'état intrinsèque.
+- **Une réserve qui ne se vide jamais.** Une fabrique globale garde ses objets à vie. Si les valeurs possibles sont nombreuses et changeantes, prévoir des références faibles ou une réserve par contexte (par événement, par requête).
+- **Confondre avec Singleton.** Un <Ref id="singleton" /> limite une classe à une instance. Une fabrique de poids mouches garde **une instance par valeur** distincte.

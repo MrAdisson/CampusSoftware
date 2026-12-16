@@ -41,6 +41,7 @@ related:
   - { id: factory-method, rel: alternative, note: "quand la création tient en un appel" }
   - { id: composite, rel: combined-with, note: "un builder construit souvent un arbre (document, requête, interface)" }
   - { id: static-factory, rel: combined-with, note: "`EventListing.builder(…)` est une static factory qui renvoie le builder" }
+  - { id: prototype, rel: alternative, note: "partir d'un objet déjà configuré et le copier" }
 code:
   ts: patterns/ts/src/gof-creational/builder/event.ts
   java: patterns/java/core/src/main/java/patterns/gof_creational/builder/EventListing.java
