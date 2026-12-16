@@ -792,3 +792,52 @@ react-composition-vs-inheritance:
   author: React (ancienne documentation)
   url: https://legacy.reactjs.org/docs/composition-vs-inheritance.html
   type: doc
+
+# ── Principes : DRY, KISS, YAGNI ──────────────────────────────────
+hunt-thomas-pragmatic-dry:
+  title: "The Pragmatic Programmer, 20th Anniversary Edition : Topic 9, « DRY—The Evils of Duplication » (extrait)"
+  author: David Thomas & Andrew Hunt
+  url: https://media.pragprog.com/titles/tpp20/dry.pdf
+  type: book
+  origin: true
+  note: "1re édition en 1999. L'extrait de la 2e édition corrige le malentendu « DRY = ne pas copier-coller »"
+hunt-thomas-2003-dry:
+  title: "Orthogonality and the DRY Principle (entretien avec Andy Hunt et Dave Thomas)"
+  author: Bill Venners, Artima
+  year: 2003
+  url: https://www.artima.com/articles/orthogonality-and-the-dry-principle
+  type: article
+fowler-2015-yagni:
+  title: Yagni
+  author: Martin Fowler
+  year: 2015
+  url: https://martinfowler.com/bliki/Yagni.html
+  type: article
+  origin: true
+metz-2016-wrong-abstraction:
+  title: The Wrong Abstraction
+  author: Sandi Metz
+  year: 2016
+  url: https://sandimetz.com/blog/2016/1/20/the-wrong-abstraction
+  type: article
+fowler-2015-beck-design-rules:
+  title: Beck Design Rules
+  author: Martin Fowler
+  year: 2015
+  url: https://martinfowler.com/bliki/BeckDesignRules.html
+  type: article
+lockheed-kelly-johnson:
+  title: "Kelly Johnson: Architect of Air"
+  author: Lockheed Martin
+  url: https://www.lockheedmartin.com/en-us/news/features/history/johnson.html
+  type: article
+refactoring-guru-when:
+  title: When to refactor (Rule of Three)
+  author: Refactoring.Guru
+  url: https://refactoring.guru/refactoring/when
+  type: doc
+django-design-philosophies:
+  title: Design philosophies
+  author: Django
+  url: https://docs.djangoproject.com/en/stable/misc/design-philosophies/
+  type: doc
