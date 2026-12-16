@@ -902,3 +902,43 @@ mypy-incompatible-overrides:
   author: mypy
   url: https://mypy.readthedocs.io/en/stable/common_issues.html#incompatible-overrides
   type: doc
+martin-1996-isp:
+  title: The Interface Segregation Principle (The C++ Report)
+  author: Robert C. Martin
+  year: 1996
+  url: https://www.cs.utexas.edu/~downing/papers/ISP-1996.pdf
+  type: article
+  origin: true
+  note: La porte temporisée et le distributeur de billets ; séparation par Adapter ou par héritage multiple
+fowler-2006-role-interface:
+  title: Role Interface
+  author: Martin Fowler
+  year: 2006
+  url: https://martinfowler.com/bliki/RoleInterface.html
+  type: article
+  note: L'interface de rôle, définie par une collaboration, opposée à l'interface « en-tête » qui recopie une classe
+go-code-review-interfaces:
+  title: "Go Code Review Comments: Interfaces"
+  author: The Go Authors
+  url: https://go.dev/wiki/CodeReviewComments#interfaces
+  type: doc
+  note: Les interfaces appartiennent au paquet qui les utilise ; ne pas les définir avant d'en avoir l'usage
+go-proverbs:
+  title: Go Proverbs
+  author: Rob Pike
+  year: 2015
+  url: https://go-proverbs.github.io/
+  type: talk
+  note: « The bigger the interface, the weaker the abstraction »
+pep-544:
+  title: "PEP 544 – Protocols: Structural subtyping (static duck typing)"
+  author: Ivan Levkivskyi, Jukka Lehtosalo, Łukasz Langa
+  year: 2017
+  url: https://peps.python.org/pep-0544/
+  type: doc
+spring-data-repository-definition:
+  title: Defining Repository Interfaces (Spring Data Commons)
+  author: Spring
+  url: https://docs.spring.io/spring-data/commons/reference/repositories/definition.html
+  type: doc
+  note: N'exposer que certaines méthodes CRUD en les recopiant dans son propre dépôt
