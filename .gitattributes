@@ -1,0 +1,4 @@
+# Fichiers où chaque fiche ajoute des lignes : deux branches qui ajoutent ne se gênent pas.
+# Le build du site et la compilation vérifient ensuite le résultat.
+site/src/data/sources.yaml merge=union
+examples/patterns/rust/src/**/mod.rs merge=union

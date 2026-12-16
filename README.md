@@ -49,6 +49,8 @@ curl -XPOST localhost:3000/events/jazz-2027/reservations -d '{"quantity":2}'
 
 ## Ajouter une fiche
 
+Règles de fond et de forme, vérifications, travail en parallèle : [docs/guide-redaction.md](docs/guide-redaction.md).
+
 1. Vérifier que le concept est dans `site/src/data/catalog.yaml`, ou l'y ajouter.
 2. Créer `site/src/content/docs/<niveau>/<famille>/<id>.mdx` en copiant une fiche existante (par exemple `patterns/gof-behavioral/strategy.mdx`).
 3. Écrire le code dans `examples/…`, avec des régions `#region` / `#endregion` et un test qui montre l'**intérêt** du pattern.
