@@ -800,3 +800,36 @@ martin-2014-srp:
   year: 2014
   url: https://blog.cleancoder.com/uncle-bob/2014/05/08/SingleReponsibilityPrinciple.html
   type: article
+parnas-1972:
+  title: On the Criteria To Be Used in Decomposing Systems into Modules (Communications of the ACM, vol. 15, n° 12)
+  author: David L. Parnas
+  year: 1972
+  url: https://doi.org/10.1145/361598.361623
+  type: article
+  origin: true
+parnas-2002-secret-history:
+  title: "Modularization by Information Hiding (diapositives de « The Secret History of Information Hiding »)"
+  author: David L. Parnas
+  url: https://oowisdom.csse.canterbury.ac.nz/oowisdom.csse.canterbury.ac.nz/images/1/11/Parnas.pdf
+  type: talk
+fowler-2006-getter-eradicator:
+  title: Getter Eradicator
+  author: Martin Fowler
+  year: 2006
+  url: https://martinfowler.com/bliki/GetterEradicator.html
+  type: article
+hyrums-law:
+  title: Hyrum's Law
+  author: Hyrum Wright
+  url: https://www.hyrumslaw.com/
+  type: article
+typescript-classes-private:
+  title: "TypeScript Handbook, Classes : Caveats (private et #)"
+  author: Microsoft
+  url: https://www.typescriptlang.org/docs/handbook/2/classes.html#caveats
+  type: doc
+rust-reference-visibility:
+  title: "The Rust Reference, Visibility and Privacy"
+  author: The Rust Project
+  url: https://doc.rust-lang.org/reference/visibility-and-privacy.html
+  type: doc
