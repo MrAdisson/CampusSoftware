@@ -41,7 +41,7 @@ related:
   - { id: factory-method, rel: combined-with, note: "pour créer la bonne stratégie à partir d'une clé de configuration" }
   - { id: specification, rel: combined-with }
   - { id: solid-ocp, rel: part-of, note: "Strategy est l'application la plus directe du principe Open/Closed" }
-  - { id: composition-over-inheritance, rel: part-of }
+  - { id: composition-over-inheritance, rel: specializes, note: "le principe appliqué à un algorithme interchangeable" }
   - { id: bridge, rel: confused-with, note: "même composition ; Bridge sépare deux hiérarchies entières, Strategy un seul algorithme" }
   - { id: command, rel: confused-with, note: "Command représente une action à exécuter (et peut-être annuler) ; Strategy, une façon de calculer" }
   - { id: visitor, rel: confused-with, note: "un visiteur est une opération avec une variante par type d'élément, pas un algorithme interchangeable" }
