@@ -55,6 +55,17 @@ Pour toute personne, ou tout agent, qui écrit une fiche. Le gabarit est décrit
 
 Pièges de syntaxe déjà rencontrés : une valeur YAML qui contient `: ` ou commence par un backtick doit être entre guillemets ; `{`, `<` et `>` hors code cassent le MDX ; les composants s'importent depuis `../../../../components/`.
 
+### Fiches de principe ou de concept (niveau 0 · Fondamentaux)
+
+Même gabarit, avec ces différences :
+
+- **Problème** montre ce qui se passe quand on ignore le principe. **Solution** énonce le principe, puis montre l'« après ».
+- Beaucoup de principes sont mal cités. Donner la **formulation d'origine** (traduite, avec l'original si elle est courte), son auteur et sa date, d'après une source lue. Signaler les reformulations ultérieures et les désaccords connus.
+- « Éviter quand » devient : quand l'appliquer à la lettre fait plus de mal que de bien. Un principe sans limite énoncée est une fiche incomplète.
+- `tradeoffs` est facultatif : le laisser de côté s'il n'a pas de sens pour un concept.
+- **Code** : dans les 4 langages quand un « avant / après » court éclaire le principe ou quand le langage change quelque chose. Pas de code pour un concept d'organisation ou un théorème ; un schéma ou un tableau vaut mieux. Une petite simulation testée est bienvenue pour un comportement (doublon, message perdu, lecture périmée).
+- Dossiers : `examples/patterns/<langage>/…/principes/` et `…/distribue/`, selon les chemins du §3.
+
 ## 5. Vérifications
 
 ```sh

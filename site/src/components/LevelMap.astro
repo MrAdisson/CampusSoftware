@@ -32,7 +32,7 @@ const H = `h${headingLevel}` as 'h2' | 'h3';
 		return (
 			<section class="family" data-family={family.id}>
 				<H id={family.id} class="family-title">
-					<Inline text={family.label} /> <span class="count">{done}/{items.length}</span>
+					<span><Inline text={family.label} /></span> <span class="count">{done}/{items.length}</span>
 				</H>
 				<div class:list={['tiles', { compact }]}>
 					{items.map((c) => <ConceptTile concept={c} compact={compact} />)}
