@@ -1,0 +1,171 @@
+---
+title: Command
+description: Transformer une action en objet, pour pouvoir la stocker, la mettre en file, la journaliser ou l'annuler.
+aka: [Action, Transaction, Commande]
+tldr: "Au lieu d'appeler directement une méthode, on crée un objet qui **représente** l'appel : ce qu'il faut faire, sur quoi, avec quels paramètres. Cet objet peut être exécuté plus tard, mis en file, rejoué, ou annulé s'il sait défaire ce qu'il a fait."
+signals:
+  - "On veut un bouton « Annuler » (et « Rétablir »)"
+  - "Une action doit être exécutée plus tard, ailleurs, ou réessayée : file d'attente, tâche de fond, planification"
+  - On veut journaliser ou rejouer les actions faites par un utilisateur
+  - "Le même geste (bouton, raccourci clavier, palette de commandes) doit déclencher la même action"
+useWhen:
+  - Il faut annuler ou rétablir des opérations
+  - Il faut mettre des requêtes en file, les planifier, ou les exécuter à distance
+  - On veut séparer l'objet qui déclenche une action de celui qui sait la faire
+  - On veut garder une trace des opérations pour les rejouer (journal, reprise après panne)
+avoidWhen:
+  - "L'action est exécutée tout de suite, une fois, sans annulation ni file. Un appel direct suffit"
+  - "Le langage a des fonctions de première classe et seul « exécuter » compte. Une fonction est déjà une commande"
+contexts: [frontend, backend, library]
+seenIn:
+  - where: Java
+    how: "`Runnable` et `Callable` envoyés à un `ExecutorService` ; `UndoableEdit` et `UndoManager` dans Swing"
+  - where: Éditeurs (VS Code, IntelliJ…)
+    how: "Chaque action est une commande avec un identifiant, déclenchée par un menu, un raccourci ou la palette de commandes"
+  - where: Redux
+    how: "Une action est un objet qui décrit une modification ; les rejouer permet le débogage « dans le temps »"
+  - where: Python
+    how: "`Executor.submit(fn, *args)` ; les tâches Celery, envoyées dans une file et exécutées par un worker"
+  - where: Rust
+    how: "L'exemple de rust-unofficial : des migrations de base de données, chacune avec `execute` et `rollback`"
+tradeoffs:
+  flexibility: 5
+  testability: 4
+  simplicity: 3
+  boilerplate: 2
+related:
+  - { id: memento, rel: alternative, note: "pour annuler en restaurant une photo de l'état, au lieu d'appliquer l'inverse" }
+  - { id: strategy, rel: confused-with, note: "Strategy dit **comment** faire une chose ; Command représente **quoi** faire, comme un objet" }
+  - { id: chain-of-responsibility, rel: combined-with, note: "la commande passe de maillon en maillon jusqu'à celui qui la traite" }
+  - { id: composite, rel: combined-with, note: "une macro-commande est une commande composée d'autres commandes" }
+  - { id: cqrs, rel: evolves-to, note: "les écritures de l'application sont modélisées comme des commandes" }
+  - { id: event-sourcing, rel: confused-with, note: "une commande est une intention, qui peut échouer ; un événement est un fait passé" }
+  - { id: undo-over-confirmation, rel: combined-with, note: "côté interface : proposer « Annuler » plutôt que « Êtes-vous sûr ? »" }
+  - { id: command-palette, rel: combined-with, note: "côté interface : toutes les commandes accessibles par leur nom" }
+code:
+  ts: patterns/ts/src/gof-behavioral/command/cart.ts
+  java: patterns/java/core/src/main/java/patterns/gof_behavioral/command/CartCommands.java
+  python: patterns/python/src/patterns/gof_behavioral/command.py
+  rust: patterns/rust/src/gof_behavioral/command.rs
+sources: [gof-1994, refactoring-guru-command, rust-patterns-command]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Sur le panier, l'utilisateur ajoute des billets, applique un code promo, change d'avis. On veut un bouton **Annuler**. Si l'interface appelle directement `cart.add(…)` ou `cart.discount = 10`, plus rien ne garde la trace de ce qui a été fait, ni de la façon de le défaire.
+
+<div class="pseudo">
+
+Avant : des appels directs, sans mémoire
+
+```text
+bouton "Ajouter"  → panier.ajouter("rock-25", 2)
+bouton "Promo"    → panier.remise ← 10
+bouton "Annuler"  → ???  // défaire quoi ? dans quel ordre ?
+                         // quelle était la remise avant ?
+```
+
+</div>
+
+## Solution
+
+Chaque action devient un **objet commande**, qui sait s'exécuter (`execute`) et se défaire (`undo`). Il garde ce qu'il faut pour cela : ses paramètres, et l'état d'avant s'il le faut (l'ancienne remise). Un **invocateur** (ici l'historique) exécute les commandes et les empile. Annuler, c'est dépiler la dernière et appeler son `undo`.
+
+```mermaid
+classDiagram
+  direction LR
+  class Command {
+    <<interface>>
+    +execute()
+    +undo()
+  }
+  class History {
+    -done : pile
+    +run(command)
+    +undo()
+  }
+  class Cart {
+    +add(event, qty)
+    +remove(event, qty)
+  }
+  History o--> "*" Command : empile
+  Command <|.. AddTickets
+  Command <|.. ApplyPromo
+  AddTickets --> Cart : agit sur
+  ApplyPromo --> Cart : agit sur
+```
+
+Les quatre rôles du GoF :
+
+- la **commande** : l'action, sous forme d'objet ;
+- le **récepteur** : le panier, qui sait vraiment faire le travail ;
+- l'**invocateur** : l'historique, qui déclenche sans savoir ce que fait la commande ;
+- le **client** : celui qui crée la commande et la confie à l'invocateur.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+classe AppliquerPromo(panier, pourcentage)
+    avant ← 0
+    exécuter()  avant ← panier.remise ; panier.remise ← pourcentage
+    annuler()   panier.remise ← avant
+
+classe Historique
+    pile ← vide
+    lancer(c)   c.exécuter() ; empiler(pile, c)
+    annuler()   c ← dépiler(pile) ; si c existe → c.annuler()
+
+historique.lancer(AjouterBillets(panier, "rock-25", 2))
+historique.lancer(AppliquerPromo(panier, 10))
+historique.annuler()    // la remise revient à 0
+```
+
+</div>
+
+## Code
+
+Les commandes :
+
+<CodeTabs region="command">
+	<Fragment slot="ts">
+		**En TypeScript**, chaque commande garde le panier, ses paramètres et, pour la promo, la remise d'avant. C'est cet état gardé qui permet d'annuler correctement deux promos successives.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, une commande sans état à mémoriser peut être un `record`. `ApplyPromo` doit retenir la remise d'avant, c'est donc une classe.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, `Command` est un `Protocol` : les commandes n'héritent de rien, il leur suffit d'avoir `label`, `execute` et `undo`.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, la commande **reçoit** le panier en argument (`&mut Cart`) au lieu de le garder. Un historique qui garderait dix commandes, chacune avec un `&mut Cart`, serait refusé par le compilateur : on ne peut avoir qu'un seul emprunt modifiable à la fois.
+	</Fragment>
+</CodeTabs>
+
+L'invocateur, qui ne sait rien des commandes qu'il manipule :
+
+<CodeTabs region="invoker" />
+
+Si annuler n'est pas nécessaire, une **fonction** est déjà une commande. Une variante légère : la fonction agit, puis renvoie la fonction qui l'annule.
+
+<CodeTabs region="functional" langs={['ts', 'python']} />
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : annuler et rétablir deviennent génériques. Les actions peuvent être mises en file, envoyées à un worker, journalisées, rejouées. L'interface (bouton, raccourci, palette) ne connaît que des commandes, pas la logique métier.
+- **Payé** : une classe par action, ce qui fait beaucoup de code pour des actions simples. Écrire un `undo` correct est difficile dès que l'action a des effets extérieurs : on ne « désenvoie » pas un e-mail.
+- **À l'échelle d'une application** : modéliser toutes les écritures comme des commandes mène à <Ref id="cqrs" />.
+
+## Pièges courants
+
+- **Un `undo` qui ne restaure pas le bon état.** « Annuler la promo » ne veut pas dire « remise à 0 », mais « remise d'avant ». La commande doit mémoriser cet état au moment de `execute`, pas à sa création.
+- **Des effets impossibles à défaire.** Paiement, e-mail, appel à un partenaire : il faut une **compensation** (un remboursement, un e-mail d'excuse), pas un `undo`. Ou retarder l'effet jusqu'à la confirmation.
+- **Le « Rétablir » oublié.** Après une annulation, une nouvelle commande doit vider la pile de « Rétablir ». Sinon, on rétablit une action dans un état qui n'a plus de sens.
+- **Confondre commande et événement.** « Ajouter 2 billets » est une **intention**, qui peut être refusée. « 2 billets ajoutés » est un **fait**. Les mélanger brouille l'<Ref id="event-sourcing" /> et les journaux.
+- **Une commande qui garde des objets vivants.** Mise en file ou envoyée à un worker, elle doit être sérialisable. Il faut alors des identifiants (`eventId`), pas des références vers des objets en mémoire.
