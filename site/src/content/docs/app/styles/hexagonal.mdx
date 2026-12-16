@@ -51,7 +51,7 @@ runnable:
   command: pnpm start, puis curl -XPOST localhost:3000/events/jazz-2027/reservations -d '{"quantity":2}'
 sources: [cockburn-2005-hexagonal, cockburn-2024-book, garrido-hexagonal, martin-2012-clean, graca-2017-chronicles]
 ---
-import { FileTree } from '@astrojs/starlight/components';
+import { FileTree, TabItem, Tabs } from '@astrojs/starlight/components';
 import Snippet from '../../../../components/Snippet.astro';
 import Tradeoffs from '../../../../components/Tradeoffs.astro';
 import Ref from '../../../../components/Ref.astro';
@@ -106,6 +106,34 @@ flowchart LR
 
 **La règle qui fait tout** : les dépendances de code pointent **toujours vers l'intérieur**. Les adaptateurs dépendent des ports, et le domaine ne dépend de rien. Pour la base de données, c'est **l'inversion de dépendance** : le port est déclaré à l'intérieur et implémenté à l'extérieur.
 
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+// INTÉRIEUR : ne connaît que ses propres contrats
+domaine Événement
+    réserver(n) : si n > places disponibles → erreur PlusAssezDePlaces
+
+port entrant  RéserverDesPlaces : exécuter(événement, quantité) → commande
+port sortant  DépôtÉvénements   : parId(id), enregistrer(événement)
+
+cas d'usage RéserverDesPlaces(dépôt : DépôtÉvénements)
+    événement ← dépôt.parId(id)      // à travers le port : quelle base ? il l'ignore
+    événement.réserver(quantité)      // la règle reste dans le domaine
+    dépôt.enregistrer(événement)
+
+// EXTÉRIEUR : traduit une technologie vers un port
+adaptateur HTTP      POST /events/:id/reservations → RéserverDesPlaces.exécuter
+adaptateur Postgres  implémente DépôtÉvénements
+adaptateur Mémoire   implémente DépôtÉvénements      // pour les tests
+
+// RACINE DE COMPOSITION : le seul endroit qui connaît tout
+main : RéserverDesPlaces(DépôtPostgres), branché sur HTTP
+```
+
+</div>
+
 ### L'arborescence
 
 <FileTree>
@@ -129,19 +157,52 @@ flowchart LR
 
 Le use case complet est dans `examples/app/hexagonal/ts`, en TypeScript sans framework. *Les variantes NestJS, Spring Boot, FastAPI et Axum, avec le même use case et les mêmes tests de contrat, arrivent en phase 2.*
 
-<Snippet file="app/hexagonal/ts/src/domain/event.ts" region="domain" lang="ts" title="1. Domaine : la règle métier, sans aucune dépendance" />
+### L'intérieur : le domaine, les ports, le cas d'usage
 
-<Snippet file="app/hexagonal/ts/src/application/ports/in.ts" region="port-in" lang="ts" title="2. Port entrant : ce que l'application offre" />
+Aucun de ces fichiers n'importe de framework, de base de données ou de HTTP.
 
-<Snippet file="app/hexagonal/ts/src/application/ports/out.ts" region="port-out" lang="ts" title="3. Ports sortants : ce dont l'application a besoin, dans ses termes" />
+<Tabs syncKey="hexa-inside">
+	<TabItem label="1. Domaine">
+		La règle métier, sans aucune dépendance.
 
-<Snippet file="app/hexagonal/ts/src/application/reserve-seats.ts" region="use-case" lang="ts" title="4. Cas d'usage : orchestre le domaine à travers les ports" />
+		<Snippet file="app/hexagonal/ts/src/domain/event.ts" region="domain" lang="ts" />
+	</TabItem>
+	<TabItem label="2. Port entrant">
+		Ce que l'application **offre**.
 
-<Snippet file="app/hexagonal/ts/src/adapters/in/http.ts" region="adapter-in" lang="ts" title="5. Adaptateur entrant : HTTP vers le port" />
+		<Snippet file="app/hexagonal/ts/src/application/ports/in.ts" region="port-in" lang="ts" />
+	</TabItem>
+	<TabItem label="3. Ports sortants">
+		Ce dont l'application **a besoin**, dans **ses** termes.
 
-<Snippet file="app/hexagonal/ts/src/adapters/out/in-memory.ts" region="adapter-out" lang="ts" title="6. Adaptateur sortant : une implémentation parmi d'autres" />
+		<Snippet file="app/hexagonal/ts/src/application/ports/out.ts" region="port-out" lang="ts" />
+	</TabItem>
+	<TabItem label="4. Cas d'usage">
+		Il orchestre le domaine à travers les ports.
 
-<Snippet file="app/hexagonal/ts/src/main.ts" region="composition-root" lang="ts" title="7. Racine de composition : on branche les adaptateurs" />
+		<Snippet file="app/hexagonal/ts/src/application/reserve-seats.ts" region="use-case" lang="ts" />
+	</TabItem>
+</Tabs>
+
+### L'extérieur : les adaptateurs et l'assemblage
+
+<Tabs syncKey="hexa-outside">
+	<TabItem label="5. Adaptateur entrant">
+		HTTP traduit en appel du port entrant.
+
+		<Snippet file="app/hexagonal/ts/src/adapters/in/http.ts" region="adapter-in" lang="ts" />
+	</TabItem>
+	<TabItem label="6. Adaptateur sortant">
+		Une implémentation des ports sortants parmi d'autres.
+
+		<Snippet file="app/hexagonal/ts/src/adapters/out/in-memory.ts" region="adapter-out" lang="ts" />
+	</TabItem>
+	<TabItem label="7. Racine de composition">
+		Le seul endroit qui connaît tout : on branche les adaptateurs.
+
+		<Snippet file="app/hexagonal/ts/src/main.ts" region="composition-root" lang="ts" />
+	</TabItem>
+</Tabs>
 
 ### Le bénéfice, en un test
 
@@ -173,5 +234,5 @@ x 1 dependency violations (1 errors, 0 warnings).
 
 - **Des ports qui parlent technique.** `EventRepository.findByQuery(sql)` fuit la base dans le domaine. Un port s'exprime dans le langage du métier : `availableEvents(on: Date)`.
 - **Le domaine anémique.** Si toute la logique est dans le service applicatif et que `Event` n'est qu'un sac de données, on a des ports mais pas de cœur métier (voir <Ref id="anemic-domain-model" />).
-- **Hexagonale partout.** Pour un CRUD sans règle, la structure coûte plus qu'elle ne rapporte. On peut mélanger : hexagonal pour le cœur, simple pour le reste (voir Vertical Slice).
+- **Hexagonale partout.** Pour un CRUD sans règle, la structure coûte plus qu'elle ne rapporte. On peut mélanger : hexagonal pour le cœur, simple pour le reste (voir <Ref id="vertical-slice" />).
 - **Confondre avec « une interface par classe ».** Les ports sont aux *frontières* de l'application, pas entre chaque classe interne.

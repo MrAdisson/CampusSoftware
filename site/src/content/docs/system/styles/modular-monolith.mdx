@@ -48,6 +48,7 @@ related:
 sources: [shopify-2019-deconstructing, shopify-packwerk, spring-modulith, fowler-2015-monolith-first, richards-ford-fundamentals, prime-video-2023]
 ---
 import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
 
 ## Problème
 
@@ -59,8 +60,24 @@ On garde **un seul déployable** (et en général une seule base), mais on le d�
 
 - chaque module expose une **API publique** (interfaces, événements) et cache le reste ;
 - un module ne lit **jamais** les tables d'un autre module ;
-- les dépendances entre modules sont **déclarées** et **vérifiées automatiquement** (tests d'architecture, outils comme Spring Modulith ou Packwerk) ;
-- les réactions asynchrones passent par des **événements internes** (« commande payée » → notification).
+- les dépendances entre modules sont **déclarées** et **vérifiées automatiquement** (<Ref id="fitness-functions">tests d'architecture</Ref>, outils comme Spring Modulith ou Packwerk) ;
+- les réactions asynchrones passent par des **<Ref id="event-bus">événements internes</Ref>** (« commande payée » → notification).
+
+<div class="pseudo">
+
+L'essentiel, en règles
+
+```text
+1 déployable, 1 base, N modules métier
+module = API publique + interne caché
+
+module A → API publique de B           autorisé
+module A → interne ou tables de B      interdit, vérifié en CI
+réaction asynchrone                    événement interne (« commande payée »)
+besoin réel de séparer un module       on l'extrait en service, ses frontières sont prêtes
+```
+
+</div>
 
 ```mermaid
 flowchart TB
@@ -106,7 +123,7 @@ Shopify a choisi cette voie en 2019 pour son monolithe Rails, plutôt que les mi
 
 ## Pièges courants
 
-- **Des frontières déclarées mais jamais vérifiées.** Sans test d'architecture, le monolithe modulaire redevient une big ball of mud en quelques mois.
+- **Des frontières déclarées mais jamais vérifiées.** Sans test d'architecture, le monolithe modulaire redevient une <Ref id="big-ball-of-mud">big ball of mud</Ref> en quelques mois.
 - **Partager les tables.** Si le module Paiement fait un `JOIN` sur les tables du Catalogue, l'extraction future est impossible et les modules ne sont que des dossiers.
 - **Découper par couche technique** (`controllers/`, `services/`, `repositories/`) au lieu de découper par domaine : ce sont les modules *métier* qui comptent.
 - **Des événements internes pour tout.** Les appels directs à l'API publique d'un module sont plus simples à suivre. On réserve les événements aux vraies réactions asynchrones.

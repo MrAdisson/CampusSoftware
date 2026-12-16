@@ -49,6 +49,7 @@ related:
 sources: [lewis-fowler-2014-microservices, microservices-io-microservices, azure-architecture-styles, newman-building-microservices, segment-2018-goodbye, uber-2020-doma, fowler-2015-monolith-first]
 ---
 import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
 
 ## Problème
 
@@ -60,7 +61,7 @@ James Lewis et Martin Fowler (2014) décrivent un style plus qu'une recette. Ses
 
 - des services **organisés autour de capacités métier** (catalogue, réservation, paiement), pas de couches techniques ;
 - **déployables indépendamment**, chacun avec son pipeline ;
-- **gouvernance et données décentralisées** : chaque service possède sa base (*database per service*), et aucun autre service n'y accède directement ;
+- **gouvernance et données décentralisées** : chaque service possède sa base (<Ref id="database-per-service">*database per service*</Ref>), et aucun autre service n'y accède directement ;
 - des **endpoints intelligents et des tuyaux simples** : HTTP ou messages, sans bus d'intégration « intelligent » ;
 - **conçus pour la panne** : tout appel réseau peut échouer ou ralentir ;
 - une **automatisation** forte de l'infrastructure.
@@ -78,6 +79,22 @@ flowchart LR
   PAY --- DB3[(Base paiement)]
 ```
 
+<div class="pseudo">
+
+L'essentiel, en règles
+
+```text
+service = 1 capacité métier + sa base + son pipeline + son équipe
+
+service A → API ou événement de B      autorisé
+service A → base de B                  interdit
+tout appel réseau peut échouer         timeout, retry, idempotence,
+                                       circuit breaker
+pas de transaction entre services      saga, outbox, cohérence éventuelle
+```
+
+</div>
+
 ## Compromis
 
 <Tradeoffs />
@@ -85,7 +102,7 @@ flowchart LR
 - **Gagné** : livraisons indépendantes par équipe, scalabilité ciblée (on scale la réservation, pas le catalogue), isolation des pannes (si elle est bien conçue), liberté technologique par service.
 - **Payé**, ce qui coûte réellement :
   - **la distribution** : latence, pannes partielles, timeouts, retries, idempotence ;
-  - **la cohérence** : plus de transaction ACID entre services, donc sagas, outbox et cohérence éventuelle ;
+  - **la cohérence** : plus de transaction ACID entre services, donc <Ref id="saga">sagas</Ref>, <Ref id="transactional-outbox">outbox</Ref> et cohérence éventuelle ;
   - **l'exploitation** : N pipelines, N bases, du tracing distribué, du versioning d'API, des tests de contrat ;
   - **le coût** : infrastructure, transferts de données, et une équipe plateforme.
 - Le guide Azure le dit sans détour : le succès exige des pratiques de développement et DevOps **matures**.
@@ -98,7 +115,7 @@ flowchart LR
 
 ## Pièges courants
 
-- **Le monolithe distribué** : des services qui partagent une base, ou qui doivent être déployés ensemble. On a alors tous les coûts du distribué sans aucun bénéfice.
-- **Découper trop tôt, ou trop fin.** Les frontières d'un domaine encore mal compris bougent, et bouger une frontière entre services coûte cher. Commencer par un monolithe modulaire (*MonolithFirst*).
+- **Le <Ref id="distributed-monolith">monolithe distribué</Ref>** : des services qui partagent une base, ou qui doivent être déployés ensemble. On a alors tous les coûts du distribué sans aucun bénéfice.
+- **Découper trop tôt, ou trop fin.** Les frontières d'un domaine encore mal compris bougent, et bouger une frontière entre services coûte cher. Commencer par un <Ref id="modular-monolith">monolithe modulaire</Ref> (*MonolithFirst*).
 - **Des appels synchrones en chaîne** : A appelle B, qui appelle C, qui appelle D. La disponibilité se multiplie (0,99⁴ ≈ 0,96) et les latences s'additionnent.
-- **Oublier l'organisation.** D'après la loi de Conway, des microservices sans équipes autonomes qui les possèdent deviennent des goulots de coordination.
+- **Oublier l'organisation.** D'après la <Ref id="conways-law">loi de Conway</Ref>, des microservices sans équipes autonomes qui les possèdent deviennent des goulots de coordination.
