@@ -59,3 +59,8 @@ LoD: "Law of Demeter : la loi de Déméter, « ne parle qu'à tes amis proches �
 OOPSLA: "Object-Oriented Programming, Systems, Languages & Applications : une conférence de l'ACM sur la programmation objet"
 SoC: "Separation of Concerns : traiter un aspect d'un problème à la fois"
 SRP: "Single Responsibility Principle : le « S » de SOLID"
+OCP: "Open/Closed Principle : le principe ouvert/fermé, le O de SOLID"
+LSP: "Liskov Substitution Principle : le principe de substitution de Liskov, le L de SOLID"
+ISP: "Interface Segregation Principle : le principe de ségrégation des interfaces, le I de SOLID"
+DIP: "Dependency Inversion Principle : le principe d’inversion des dépendances, le D de SOLID"
+IoC: "Inversion of Control : c’est le framework qui appelle le code de l’application, et non l’inverse"

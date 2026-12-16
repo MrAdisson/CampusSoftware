@@ -1182,3 +1182,243 @@ fowler-2005-cqs:
   year: 2005
   url: https://martinfowler.com/bliki/CommandQuerySeparation.html
   type: article
+
+martin-ood-principles:
+  title: The Principles of OOD
+  author: Robert C. Martin
+  url: http://butunclebob.com/ArticleS.UncleBob.PrinciplesOfOod
+  type: article
+  note: Les cinq principes de conception de classes, avec leur formulation courte, et leur origine sur comp.object en 1995
+
+infoq-2018-martin-solid:
+  title: "Uncle Bob Martin on Clean Software, Craftsperson, Origins of SOLID, DDD, & Software Ethics (InfoQ Podcast)"
+  author: InfoQ
+  year: 2018
+  url: https://www.infoq.com/podcasts/uncle-bob-solid-ddd/
+  type: talk
+  note: Martin y raconte l'e-mail de Michael Feathers (vers 2004) qui a donné l'acronyme SOLID
+
+martin-ppp-srp:
+  title: "SRP: The Single Responsibility Principle (chapitre d'Agile Software Development, Principles, Patterns, and Practices)"
+  author: Robert C. Martin
+  url: https://web.archive.org/web/20150202200348/http://www.objectmentor.com/resources/articles/srp.pdf
+  type: book
+  origin: true
+  note: Chapitre diffusé par Object Mentor, archivé
+
+martin-2020-solid-relevance:
+  title: Solid Relevance
+  author: Robert C. Martin
+  year: 2020
+  url: https://blog.cleancoder.com/uncle-bob/2020/10/18/Solid-Relevance.html
+  type: article
+  note: Les cinq principes reformulés, en réponse aux critiques de Dan North
+
+north-2021-cupid-backstory:
+  title: "CUPID: the back story"
+  author: Dan North
+  year: 2021
+  url: https://dannorth.net/blog/cupid-the-back-story/
+  type: article
+  note: « Why every single element of SOLID is wrong », la critique principe par principe
+
+ousterhout-martin-2025:
+  title: A Philosophy of Software Design vs Clean Code
+  author: John Ousterhout & Robert C. Martin
+  year: 2025
+  url: https://github.com/johnousterhout/aposd-vs-clean-code
+  type: article
+  note: Débat écrit ; Ousterhout y critique la règle « une méthode fait une seule chose » (décomposition excessive)
+
+wikipedia-srp:
+  title: Single-responsibility principle
+  author: Wikipedia
+  url: https://en.wikipedia.org/wiki/Single-responsibility_principle
+  type: doc
+  note: Cite la formulation de Clean Architecture (2017) par les acteurs
+
+martin-ppp-csharp-srp:
+  title: "SRP: The Single Responsibility Principle (chapitre 8 d'Agile Principles, Patterns, and Practices in C#)"
+  author: Robert C. Martin
+  url: https://www.cs.utexas.edu/~downing/papers/SRP-1996.pdf
+  type: book
+  note: "Le fichier est nommé « 1996 », mais le texte cite .NET : c'est le chapitre de l'édition C#. Il ajoute qu'un axe de changement n'en est un que si les changements arrivent"
+
+meyer-1988-oosc:
+  title: Object-Oriented Software Construction
+  author: Bertrand Meyer
+  year: 1988
+  url: https://bertrandmeyer.com/oosc2/
+  type: book
+  origin: true
+  note: "Le principe ouvert/fermé est au §2.3 de la 1re édition (1988). La page donne accès à la 2e édition (1997)"
+
+meyer-2021-contributions:
+  title: Some contributions
+  author: Bertrand Meyer
+  year: 2021
+  url: https://bertrandmeyer.com/2021/02/26/some-contributions/
+  type: article
+  note: "Meyer y résume son principe : un module fermé (utilisable tel quel) et ouvert à l'extension, par héritage"
+
+martin-1996-ocp:
+  title: The Open-Closed Principle (The C++ Report)
+  author: Robert C. Martin
+  year: 1996
+  url: https://www.cs.utexas.edu/~downing/papers/OCP-1996.pdf
+  type: article
+  note: La version polymorphe du principe, et la « fermeture stratégique »
+
+martin-2014-ocp:
+  title: The Open Closed Principle
+  author: Robert C. Martin
+  year: 2014
+  url: https://blog.cleancoder.com/uncle-bob/2014/05/12/TheOpenClosedPrinciple.html
+  type: article
+  note: Cite la définition de Meyer (1988) ; les architectures à plugins comme aboutissement du principe
+
+larman-2001-protected-variation:
+  title: "Protected Variation: The Importance of Being Closed (IEEE Software)"
+  author: Craig Larman
+  year: 2001
+  url: https://martinfowler.com/ieeeSoftware/protectedVariation.pdf
+  type: article
+  note: OCP et Protected Variation, deux noms du même principe ; « choisir ses batailles »
+
+skeet-2013-ocp:
+  title: The Open-Closed Principle, in review
+  author: Jon Skeet
+  year: 2013
+  url: https://codeblog.jonskeet.uk/2013/03/15/the-open-closed-principle-in-review/
+  type: article
+  note: "Critique : l'idée est juste, mais les mots « ouvert » et « fermé » l'expliquent mal"
+
+liskov-1987-data-abstraction:
+  title: Data Abstraction and Hierarchy (OOPSLA '87, keynote)
+  author: Barbara Liskov
+  year: 1987
+  url: https://john.cs.olemiss.edu/~hcc/csci555/notes/localcopy/Liskov_Data_Abstraction_and_Hierarchy_1987.pdf
+  type: talk
+  origin: true
+  note: "Copie hébergée par un cours de l'université du Mississippi. Publié aussi dans SIGPLAN Notices 23(5), mai 1988"
+
+liskov-wing-1994:
+  title: A Behavioral Notion of Subtyping (ACM TOPLAS 16(6))
+  author: Barbara Liskov & Jeannette Wing
+  year: 1994
+  url: https://www.cs.cmu.edu/~wing/publications/LiskovWing94.pdf
+  type: article
+  note: "La « Subtype Requirement » et ses règles : préconditions, postconditions, invariants, exceptions, contrainte d'historique"
+
+martin-1996-lsp:
+  title: The Liskov Substitution Principle (The C++ Report)
+  author: Robert C. Martin
+  year: 1996
+  url: https://www.cs.utexas.edu/~downing/papers/LSP-1996.pdf
+  type: article
+  note: Le carré et le rectangle, et un cas réel d'ensemble persistant
+
+java-sql-timestamp:
+  title: Timestamp (Java SE 25)
+  author: Oracle
+  url: https://docs.oracle.com/en/java/javase/25/docs/api/java.sql/java/sql/Timestamp.html
+  type: doc
+  note: « The inheritance relationship between Timestamp and java.util.Date really denotes implementation inheritance, and not type inheritance »
+
+python-datetime:
+  title: datetime — Basic date and time types
+  author: Python Software Foundation
+  url: https://docs.python.org/3/library/datetime.html
+  type: doc
+  note: "Comparer l’ordre d’une date et d’un datetime lève TypeError, bien que datetime hérite de date"
+
+ts-strict-function-types:
+  title: strictFunctionTypes (TSConfig Reference)
+  author: TypeScript
+  url: https://www.typescriptlang.org/tsconfig/strictFunctionTypes.html
+  type: doc
+  note: Les paramètres de méthodes restent bivariants, à cause de hiérarchies existantes « inherently unsafe », DOM compris
+
+mypy-incompatible-overrides:
+  title: "Common issues: Incompatible overrides (mypy)"
+  author: mypy
+  url: https://mypy.readthedocs.io/en/stable/common_issues.html#incompatible-overrides
+  type: doc
+
+martin-1996-isp:
+  title: The Interface Segregation Principle (The C++ Report)
+  author: Robert C. Martin
+  year: 1996
+  url: https://www.cs.utexas.edu/~downing/papers/ISP-1996.pdf
+  type: article
+  origin: true
+  note: La porte temporisée et le distributeur de billets ; séparation par Adapter ou par héritage multiple
+
+fowler-2006-role-interface:
+  title: Role Interface
+  author: Martin Fowler
+  year: 2006
+  url: https://martinfowler.com/bliki/RoleInterface.html
+  type: article
+  note: L'interface de rôle, définie par une collaboration, opposée à l'interface « en-tête » qui recopie une classe
+
+go-code-review-interfaces:
+  title: "Go Code Review Comments: Interfaces"
+  author: The Go Authors
+  url: https://go.dev/wiki/CodeReviewComments#interfaces
+  type: doc
+  note: Les interfaces appartiennent au paquet qui les utilise ; ne pas les définir avant d'en avoir l'usage
+
+go-proverbs:
+  title: Go Proverbs
+  author: Rob Pike
+  year: 2015
+  url: https://go-proverbs.github.io/
+  type: talk
+  note: « The bigger the interface, the weaker the abstraction »
+
+pep-544:
+  title: "PEP 544 – Protocols: Structural subtyping (static duck typing)"
+  author: Ivan Levkivskyi, Jukka Lehtosalo, Łukasz Langa
+  year: 2017
+  url: https://peps.python.org/pep-0544/
+  type: doc
+
+spring-data-repository-definition:
+  title: Defining Repository Interfaces (Spring Data Commons)
+  author: Spring
+  url: https://docs.spring.io/spring-data/commons/reference/repositories/definition.html
+  type: doc
+  note: N'exposer que certaines méthodes CRUD en les recopiant dans son propre dépôt
+
+martin-1996-dip:
+  title: The Dependency Inversion Principle (The C++ Report)
+  author: Robert C. Martin
+  year: 1996
+  url: https://www.cs.utexas.edu/~downing/papers/DIP-1996.pdf
+  type: article
+  origin: true
+  note: Le programme « Copy », le bouton et la lampe ; pourquoi le mot « inversion »
+
+fowler-2004-injection:
+  title: Inversion of Control Containers and the Dependency Injection pattern
+  author: Martin Fowler
+  year: 2004
+  url: https://martinfowler.com/articles/injection.html
+  type: article
+  note: Le nom « injection de dépendances », choisi parce qu'« inversion de contrôle » était trop général
+
+schuchert-2013-dip-in-the-wild:
+  title: DIP in the Wild
+  author: Brett L. Schuchert
+  year: 2013
+  url: https://martinfowler.com/articles/dipInTheWild.html
+  type: article
+  note: « DI is about wiring, IoC is about direction, and DIP is about shape »
+
+fowler-separated-interface:
+  title: Separated Interface
+  author: Martin Fowler
+  url: https://martinfowler.com/eaaCatalog/separatedInterface.html
+  type: doc
+  note: Déclarer l'interface dans un paquet, l'implémenter dans un autre
