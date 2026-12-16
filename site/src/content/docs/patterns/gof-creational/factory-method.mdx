@@ -42,6 +42,7 @@ related:
   - { id: prototype, rel: alternative, note: "créer par copie d'un modèle plutôt que par sous-classe" }
   - { id: builder, rel: evolves-to, note: "quand la création demande plusieurs étapes" }
   - { id: flyweight, rel: combined-with, note: "une fabrique qui renvoie un objet partagé plutôt qu'un objet neuf" }
+  - { id: iterator, rel: combined-with, note: "`iterator()` est la factory method classique : chaque collection crée son propre itérateur" }
 code:
   ts: patterns/ts/src/gof-creational/factory-method/tickets.ts
   java: patterns/java/core/src/main/java/patterns/gof_creational/factory_method/Tickets.java

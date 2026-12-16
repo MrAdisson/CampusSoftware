@@ -325,6 +325,18 @@ react-use-sync-external-store:
   url: https://react.dev/reference/react/useSyncExternalStore
   type: doc
 
+mdn-iteration-protocols:
+  title: Iteration protocols (JavaScript)
+  author: MDN Web Docs
+  url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Iteration_protocols
+  type: doc
+
+rust-std-iter:
+  title: Module std::iter
+  author: The Rust Project
+  url: https://doc.rust-lang.org/std/iter/index.html
+  type: doc
+
 spring-modulith:
   title: Spring Modulith — Reference Documentation
   author: Spring

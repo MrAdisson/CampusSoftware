@@ -1,0 +1,156 @@
+---
+title: Iterator
+description: Parcourir les éléments d'une collection un par un, sans exposer la façon dont elle est construite.
+aka: [Cursor, Curseur, Itérateur]
+tldr: "Un objet garde la position du parcours et donne l'élément suivant à la demande. L'appelant écrit une simple boucle, que la source soit un tableau, un arbre ou une API paginée. Aujourd'hui, le pattern est **dans les langages** : on implémente leur protocole plutôt que d'en inventer un."
+signals:
+  - "L'appelant manipule des index, des curseurs ou des numéros de page pour parcourir des données"
+  - La même boucle de parcours (pages, nœuds, lots) est recopiée partout où on lit ces données
+  - Charger toute la collection d'un coup est trop lent ou prend trop de mémoire
+  - On veut pouvoir parcourir la même structure de plusieurs façons (en largeur, en profondeur, filtrée)
+useWhen:
+  - Une structure de données a une forme interne qu'on ne veut pas exposer (arbre, pages, fichiers)
+  - On veut un parcours paresseux, élément par élément, qui peut s'arrêter en cours de route
+  - On veut que la structure fonctionne avec les outils du langage (`for`, `map`, `filter`, `take`…)
+avoidWhen:
+  - "La collection est déjà une liste ou un tableau du langage : elle est déjà itérable"
+  - On a besoin d'un accès direct par position (le i-ème élément) ou de revenir en arrière. Un itérateur avance seulement
+  - "Le parcours doit être rejoué plusieurs fois sur des données qui changent. Un itérateur n'est pas une photo"
+contexts: [backend, frontend, library, data]
+seenIn:
+  - where: JavaScript / TypeScript
+    how: "Le protocole `Symbol.iterator` / `next()`, utilisé par `for…of`, `...` et la déstructuration. `async function*` et `for await` pour les sources asynchrones"
+  - where: Java
+    how: "`Iterable` / `Iterator` pour le `for-each`, et les `Stream` paresseux construits dessus"
+  - where: Python
+    how: "`__iter__` / `__next__`, les générateurs (`yield`) et le module `itertools`"
+  - where: Rust
+    how: "Le trait `Iterator` (une méthode `next`) et ses dizaines d'adaptateurs paresseux"
+  - where: Bases de données, SDK
+    how: "Les curseurs SQL, et les SDK (AWS, Stripe…) qui offrent un parcours automatique de toutes les pages"
+tradeoffs:
+  simplicity: 4
+  readability: 5
+  performance: 4
+  flexibility: 4
+related:
+  - { id: composite, rel: combined-with, note: "pour parcourir un arbre sans exposer sa structure" }
+  - { id: visitor, rel: alternative, note: "Visitor applique une opération à chaque nœud ; Iterator donne les nœuds à l'appelant" }
+  - { id: factory-method, rel: combined-with, note: "`iterator()` est une factory method : chaque collection crée son itérateur" }
+  - { id: memento, rel: combined-with, note: "pour sauver et reprendre la position d'un parcours" }
+  - { id: pipeline, rel: evolves-to, note: "des itérateurs enchaînés (filtrer, transformer) forment un pipeline" }
+  - { id: lazy-load, rel: combined-with, note: "l'itérateur charge chaque page au moment où on en a besoin" }
+code:
+  ts: patterns/ts/src/gof-behavioral/iterator/orders.ts
+  java: patterns/java/core/src/main/java/patterns/gof_behavioral/iterator/Orders.java
+  python: patterns/python/src/patterns/gof_behavioral/iterator.py
+  rust: patterns/rust/src/gof_behavioral/iterator.rs
+sources: [gof-1994, refactoring-guru-iterator, python-patterns-iterator, mdn-iteration-protocols, rust-std-iter]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+L'API des commandes renvoie les résultats **par pages** de 50. Pour exporter les commandes, envoyer un rappel ou calculer un total, chaque appelant écrit la même boucle : demander la page 0, traiter, demander la suivante, s'arrêter quand il n'y en a plus. Et s'il ne veut que les trois premières commandes, il doit penser à ne pas charger les autres pages.
+
+<div class="pseudo">
+
+Avant : la pagination dans chaque appelant
+
+```text
+page ← api.page(0)
+tant que vrai
+    pour chaque commande de page.éléments
+        traiter(commande)
+    si page.suivante absente → sortir
+    page ← api.page(page.suivante)
+// Recopié dans l'export, les rappels, les stats…
+```
+
+</div>
+
+## Solution
+
+Un **itérateur** garde la position du parcours (la page en cours, le reste à donner) et répond à une seule question : « l'élément suivant ? ». Il charge une page seulement quand il n'a plus rien en réserve. L'appelant écrit une simple boucle.
+
+```mermaid
+sequenceDiagram
+  participant C as Appelant
+  participant I as Itérateur
+  participant A as API paginée
+  C->>I: next()
+  I->>A: page(0)
+  A-->>I: o-1 … o-50
+  I-->>C: o-1
+  C->>I: next()
+  I-->>C: o-2 (déjà en réserve)
+  Note over C: break après 3 commandes
+  Note over A: pages 1, 2… jamais demandées
+```
+
+L'itérateur est **séparé de la collection**. On peut donc avoir plusieurs parcours en même temps, chacun à sa position, sur la même source.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+classe ItérateurCommandes(api)
+    réserve ← vide ; pageSuivante ← 0
+    suivant()
+        tant que réserve vide et pageSuivante existe
+            page ← api.page(pageSuivante)
+            réserve ← page.éléments ; pageSuivante ← page.suivante
+        si réserve vide → FIN
+        renvoyer retirerPremier(réserve)
+
+pour chaque commande de ItérateurCommandes(api)  // boucle du langage
+    traiter(commande)
+```
+
+</div>
+
+## Code
+
+Le pattern a été absorbé par les langages : chacun définit un **protocole d'itération** que `for` sait utiliser. L'itérateur s'écrit en respectant ce protocole :
+
+<CodeTabs region="iterator" regions={{ python: 'classic' }}>
+	<Fragment slot="ts">
+		**En TypeScript**, le protocole est `next()`, qui renvoie `{ done, value }`, plus `[Symbol.iterator]()` pour être utilisable dans `for…of`.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, l'itérateur implémente `hasNext()` / `next()`. La collection implémente `Iterable` : elle donne accès au `for-each` et, avec `StreamSupport`, à un `Stream` paresseux. Chaque appel à `iterator()` crée un **nouveau** parcours.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, le protocole est `__iter__` / `__next__`, et la fin se signale par `StopIteration`. C'est la forme « à la main », utile pour comprendre. La forme habituelle est le générateur, ci-dessous.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, on implémente une seule méthode, `next`, qui renvoie `Option<Item>`. On reçoit en échange tous les adaptateurs du trait (`take`, `filter`, `map`, `collect`…). L'opérateur `?` sur `next_page` termine le parcours quand il n'y a plus de page.
+	</Fragment>
+</CodeTabs>
+
+Dans la pratique, on écrit rarement la classe : un **générateur** (TypeScript, Python) ou une fonction comme `iter::from_fn` (Rust) laisse le langage garder l'état entre deux éléments.
+
+<CodeTabs region="generator" regions={{ python: 'pythonic', rust: 'from_fn' }} langs={['ts', 'python', 'rust']} />
+
+Côté appelant, plus aucune page n'est visible. S'arrêter tôt suffit pour ne pas charger la suite :
+
+<CodeTabs region="client" langs={['ts']} />
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : la pagination (ou la forme de l'arbre, ou le format du fichier) est écrite une fois. Le parcours est paresseux : on ne charge que ce qu'on lit, et on peut s'arrêter à tout moment. La source s'utilise avec tous les outils du langage.
+- **Payé** : un itérateur est à usage unique et avance seulement. Le coût d'un élément devient invisible : une boucle anodine peut déclencher des centaines d'appels réseau.
+- **En chaîne** : des itérateurs qui filtrent et transforment d'autres itérateurs forment un <Ref id="pipeline" />, sans tableau intermédiaire.
+
+## Pièges courants
+
+- **Réutiliser un itérateur épuisé.** Un générateur ou un itérateur déjà parcouru ne redonne rien. En Python, `list(gen)` puis `list(gen)` donne `[]` la deuxième fois. Pour parcourir plusieurs fois, garder l'**itérable** (qui crée un nouvel itérateur à chaque fois), pas l'itérateur.
+- **Modifier la collection pendant le parcours.** Java lève `ConcurrentModificationException`, Rust l'interdit à la compilation, JavaScript et Python donnent des résultats surprenants. Construire une nouvelle collection, ou parcourir une copie.
+- **Oublier que c'est paresseux.** Si la source change entre deux pages (une commande ajoutée), le parcours peut sauter ou répéter un élément. Pour une API, préférer une pagination par curseur à une pagination par numéro de page.
+- **Charger tout « pour simplifier ».** `[...allOrders(api)]` ou `.collect()` sur une source énorme annule l'intérêt du pattern. Traiter au fil de l'eau, ou limiter avec `take`.
+- **Ignorer l'asynchrone.** Une vraie API est asynchrone. Les mêmes idées existent en version asynchrone : `async function*` et `for await` en JavaScript, `async for` en Python, `Stream` (crate `futures`) en Rust.
