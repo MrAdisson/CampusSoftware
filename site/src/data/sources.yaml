@@ -232,3 +232,113 @@ c4-model:
   url: https://c4model.com/
   type: doc
   origin: true
+
+# ── Interface et UX ───────────────────────────────────────────────
+alexander-1977-pattern-language:
+  title: A Pattern Language
+  author: Christopher Alexander, Sara Ishikawa, Murray Silverstein
+  year: 1977
+  url: https://en.wikipedia.org/wiki/A_Pattern_Language
+  type: book
+  note: L'origine de la notion de pattern, reprise par le GoF puis par le design d'interface
+nielsen-1994-heuristics:
+  title: 10 Usability Heuristics for User Interface Design
+  author: Jakob Nielsen (Nielsen Norman Group)
+  year: 1994
+  url: https://www.nngroup.com/articles/ten-usability-heuristics/
+  type: article
+  origin: true
+  note: Formulations mises à jour en 2020 par Kate Moran et Feifei Liu
+shneiderman-golden-rules:
+  title: The Eight Golden Rules of Interface Design
+  author: Ben Shneiderman
+  year: 2016
+  url: https://www.cs.umd.edu/~ben/goldenrules.html
+  type: article
+  origin: true
+  note: Extrait de Designing the User Interface, 6e édition, §3.3.4
+norman-2013-everyday-things:
+  title: The Design of Everyday Things, Revised and Expanded Edition
+  author: Don Norman
+  year: 2013
+  url: https://jnd.org/the-design-of-everyday-things-revised-and-expanded/
+  type: book
+  origin: true
+yablonski-laws-of-ux:
+  title: Laws of UX
+  author: Jon Yablonski
+  year: 2024
+  url: https://lawsofux.com/
+  type: doc
+  note: Site et livre (O'Reilly, 2020 ; 2e édition 2024)
+tidwell-designing-interfaces:
+  title: "Designing Interfaces: Patterns for Effective Interaction Design (3rd ed.)"
+  author: Jenifer Tidwell, Charles Brewer, Aynne Valencia
+  year: 2020
+  url: https://www.oreilly.com/library/view/designing-interfaces-3rd/9781492051954/
+  type: book
+nielsen-2006-progressive-disclosure:
+  title: Progressive Disclosure
+  author: Jakob Nielsen (Nielsen Norman Group)
+  year: 2006
+  url: https://www.nngroup.com/articles/progressive-disclosure/
+  type: article
+  origin: true
+raskin-2007-undo:
+  title: Never Use a Warning When you Mean Undo
+  author: Aza Raskin (A List Apart)
+  year: 2007
+  url: https://alistapart.com/article/neveruseawarning/
+  type: article
+  origin: true
+nngroup-skeleton-screens:
+  title: Skeleton Screens 101
+  author: Samhita Tankala (Nielsen Norman Group)
+  year: 2023
+  url: https://www.nngroup.com/articles/skeleton-screens/
+  type: article
+nngroup-gestalt-proximity:
+  title: "Proximity Principle in Visual Design"
+  author: Nielsen Norman Group
+  url: https://www.nngroup.com/articles/gestalt-proximity/
+  type: article
+nngroup-common-region:
+  title: "The Principle of Common Region"
+  author: Nielsen Norman Group
+  url: https://www.nngroup.com/articles/common-region/
+  type: article
+w3c-wcag22:
+  title: Web Content Accessibility Guidelines (WCAG) 2.2
+  author: W3C
+  year: 2023
+  url: https://www.w3.org/TR/WCAG22/
+  type: doc
+  origin: true
+w3c-aria-apg:
+  title: ARIA Authoring Practices Guide, Patterns
+  author: W3C WAI
+  url: https://www.w3.org/WAI/ARIA/apg/patterns/
+  type: doc
+frost-atomic-design:
+  title: Atomic Design
+  author: Brad Frost
+  year: 2016
+  url: https://atomicdesign.bradfrost.com/chapter-2/
+  type: book
+  origin: true
+brignull-deceptive-patterns:
+  title: Deceptive Patterns, Types
+  author: Harry Brignull
+  url: https://deceptive.design/types
+  type: doc
+  origin: true
+material-design-3:
+  title: Material Design 3
+  author: Google
+  url: https://m3.material.io/
+  type: doc
+apple-hig:
+  title: Human Interface Guidelines
+  author: Apple
+  url: https://developer.apple.com/design/human-interface-guidelines/
+  type: doc

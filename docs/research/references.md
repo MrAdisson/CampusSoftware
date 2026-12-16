@@ -103,6 +103,40 @@
 
 ---
 
+## 4 bis. Interface et UX (niveau 4 du site)
+
+**Pourquoi ce niveau a sa place ici.** Les design patterns logiciels viennent d'un livre d'architecture du bâtiment : Christopher Alexander, *A Pattern Language* (1977), qui décrit chaque pattern comme « un problème et le cœur de sa solution ». Le GoF cite cette filiation. Le design d'interface a fait le même emprunt (Tidwell, *Designing Interfaces*). Les familles de notre site ont donc leur équivalent côté interface :
+
+| Côté code | Côté interface |
+|---|---|
+| Principes (SOLID, KISS) | Heuristiques (Nielsen, Shneiderman, Norman) |
+| Lois et qualités | Lois de l'UX, perception (Gestalt), accessibilité |
+| Design patterns | Patterns d'interaction |
+| Organisation du code | Design systems, Atomic Design |
+| Anti-patterns | Deceptive patterns |
+
+**Ce qu'on n'y met pas** : le design visuel pur (typographie, couleur, illustration) et la recherche utilisateur. On garde ce qui aide un développeur ou un consultant à **décider** d'une interface. L'architecture du code front (MVC, MVVM, flux unidirectionnel, micro-frontends) reste aux niveaux 2 et 3.
+
+| Source | Auteur · année | Ce qu'on en tire | Statut |
+|---|---|---|---|
+| *A Pattern Language* | Christopher Alexander et al. · 1977 | L'origine de la notion de pattern, reprise par le GoF puis par le design d'interface | 📚 |
+| [10 Usability Heuristics for User Interface Design](https://www.nngroup.com/articles/ten-usability-heuristics/) | Jakob Nielsen · 1994, formulations mises à jour en 2020 (Kate Moran, Feifei Liu) | Les 10 heuristiques, dans l'ordre : visibilité de l'état du système · correspondance avec le monde réel · contrôle et liberté · cohérence et standards · prévention des erreurs · reconnaissance plutôt que rappel · flexibilité et efficacité · design esthétique et minimaliste · aider à reconnaître, diagnostiquer et corriger les erreurs · aide et documentation | ✅ |
+| [The Eight Golden Rules of Interface Design](https://www.cs.umd.edu/~ben/goldenrules.html) | Ben Shneiderman · *Designing the User Interface*, 6e éd., 2016, §3.3.4 | Cohérence · utilisabilité universelle · retour informatif · dialogues qui aboutissent · prévention des erreurs · actions réversibles · utilisateur aux commandes · mémoire à court terme épargnée | ✅ |
+| [The Design of Everyday Things, Revised and Expanded Edition](https://jnd.org/the-design-of-everyday-things-revised-and-expanded/) | Don Norman · 2013 | Affordances (ce qui est possible) et **signifiants** (ce qui le rend visible, ajoutés en 2013), mapping, retour, contraintes, modèle conceptuel | ✅ (préface et sommaire) |
+| [Laws of UX](https://lawsofux.com/) et le livre *Laws of UX* (O'Reilly, 2020, 2e éd. 2024) | Jon Yablonski | 30 « lois » (Fitts, Hick, Jakob, Tesler, Doherty, pic-fin, Gestalt…). L'auteur précise que ce sont des principes, pas des lois | ✅ |
+| *Designing Interfaces* (3e éd.) | Jenifer Tidwell, Charles Brewer, Aynne Valencia · O'Reilly, 2019-2020 | Le catalogue de référence des patterns d'interface (navigation, formulaires, données, systèmes d'UI et Atomic Design) | ✅ (fiche éditeur) |
+| [Progressive Disclosure](https://www.nngroup.com/articles/progressive-disclosure/) | Jakob Nielsen · 2006 | Montrer d'abord l'essentiel, différer l'avancé ; *staged disclosure* = assistant pas à pas | ✅ |
+| [Never Use a Warning When you Mean Undo](https://alistapart.com/article/neveruseawarning/) | Aza Raskin · A List Apart, 2007 | Les utilisateurs s'habituent à valider les avertissements : proposer d'annuler plutôt que de confirmer | ✅ |
+| [Skeleton Screens 101](https://www.nngroup.com/articles/skeleton-screens/) | Samhita Tankala · NN/g, 2023 | Squelette pour un chargement de page entière de moins de 10 s ; spinner pour un module ; barre de progression pour les attentes longues ; rien sous 1 s | ✅ |
+| [Gestalt : proximité](https://www.nngroup.com/articles/gestalt-proximity/) et [région commune](https://www.nngroup.com/articles/common-region/) | NN/g | Regroupement perceptif : la proximité et l'encadrement l'emportent sur la similarité | ✅ |
+| [WCAG 2.2](https://www.w3.org/TR/WCAG22/) | W3C · recommandation du 5 octobre 2023 | 4 principes POUR : perceptible, utilisable, compréhensible, robuste. Le W3C recommande la 2.2 pour tout nouveau travail | ✅ |
+| [ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/patterns/) | W3C WAI | 29 patterns de composants accessibles (dialog, combobox, tabs, menu…), avec comportement clavier. Pas une norme, mais traduit les exigences des normes | ✅ |
+| [Atomic Design](https://atomicdesign.bradfrost.com/chapter-2/) | Brad Frost · 2013 (article), 2016 (livre) | Atomes, molécules, organismes, templates, pages : composer l'interface par niveaux | ✅ |
+| [Deceptive Patterns, types](https://deceptive.design/types) | Harry Brignull | 18 types (sneaking, obstruction, hidden costs, confirmshaming, fake urgency, hard to cancel…) | ✅ |
+| [Material Design 3](https://m3.material.io/) · [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) | Google · Apple | Guides des plateformes : suivre les conventions de la plateforme (loi de Jakob) | ✅ (pages en ligne) |
+
+---
+
 ## 5. Scalabilité, données, opérations et applications IA (recherche à approfondir)
 
 Ces domaines entrent dans le périmètre du produit (voir product.md, sections E à G). Une recherche dédiée sera faite avant de rédiger leurs fiches.

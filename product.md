@@ -78,11 +78,15 @@ Tout concept se range selon **l'échelle à laquelle il agit**, comme quand on z
 | **2 · Application** | Comment on range le code *à l'intérieur d'un déployable* ? | Architectures applicatives (layered, hexagonale, clean, vertical slice…) |
 | **3 · Code** | Comment collaborent les *classes, fonctions et modules* ? | Design patterns (GoF, enterprise, DDD tactique, concurrence, idiomes, anti-patterns) |
 
-Trois sections **transverses** encadrent ces niveaux :
+Des sections **transverses** encadrent ces niveaux :
 
 - **0 · Fondamentaux** : les principes valables à tous les niveaux (couplage, SOLID, Conway, CAP…) ;
-- **4 · Applications IA** : une spécialisation qui traverse les trois niveaux ;
-- **5 · Décider et documenter** : la méthode (ADR, C4, fitness functions).
+- **6 · Décider et documenter** : la méthode (ADR, C4, fitness functions).
+
+Deux autres niveaux complètent la carte :
+
+- **4 · Interface et UX** : le dernier zoom, ce que l'utilisateur voit et manipule (heuristiques, lois de l'UX, patterns d'interaction, accessibilité, design systems) ;
+- **5 · Applications IA** : une spécialisation qui traverse les trois niveaux.
 
 ### 6.2 Règle 2 : une seule arborescence partout
 
@@ -100,8 +104,10 @@ Accueil : quatre portes (Par problème · Comparer · Par catalogue · Explorer)
 │   ├─ Enterprise (PoEAA) · DDD tactique · Modernes · Concurrence
 │   ├─ Idiomes : TS · Java · Python · Rust
 │   └─ Anti-patterns
-├─ 4 · Applications IA
-├─ 5 · Décider et documenter
+├─ 4 · Interface et UX            zoom : ce que l'utilisateur touche
+│   └─ Heuristiques · Lois et perception · Interaction · Accessibilité · Design systems · Anti-patterns
+├─ 5 · Applications IA
+├─ 6 · Décider et documenter
 └─ Annexes : Index par symptôme · Bibliographie · Glossaire
 ```
 
@@ -113,8 +119,9 @@ Cette arborescence est **la même** dans l'URL, dans le dossier des fiches et da
 | 1 · Système | `/system/<famille>/<id>/` | `…/docs/system/<famille>/` | `examples/system/` |
 | 2 · Application | `/app/<famille>/<id>/` | `…/docs/app/<famille>/` | `examples/app/<style>/<langage-framework>/` |
 | 3 · Code | `/patterns/<famille>/<id>/` | `…/docs/patterns/<famille>/` | `examples/patterns/<langage>/…/<famille>/` |
-| 4 · IA | `/ai/<famille>/<id>/` | `…/docs/ai/<famille>/` | `examples/ai/` (phase 6) |
-| 5 · Décider | `/decide/<famille>/<id>/` | `…/docs/decide/<famille>/` | — |
+| 4 · Interface et UX | `/ux/<famille>/<id>/` | `…/docs/ux/<famille>/` | `examples/ux/` (composants React, si utile) |
+| 5 · IA | `/ai/<famille>/<id>/` | `…/docs/ai/<famille>/` | `examples/ai/` (phase 7) |
+| 6 · Décider | `/decide/<famille>/<id>/` | `…/docs/decide/<famille>/` | — |
 
 Le **catalogue maître** (`site/src/data/catalog.yaml`) liste *tous* les concepts prévus, avec leur niveau, leur famille et leur niveau d'usage. Un concept sans fiche apparaît sur le site comme « prévu » : la carte complète est visible dès le départ, et l'avancement aussi.
 
@@ -188,7 +195,10 @@ LLM gateway et routage de modèles · RAG (simple, recherche hybride, reranking)
 ### G. Décider et documenter, environ 8 fiches
 ADR (avec modèle) · modèle C4 · fitness functions (tests d'architecture) · analyse de compromis · grille des caractéristiques d'architecture · *architecture katas* · checklist de revue d'architecture.
 
-**Total visé : environ 200 fiches.**
+### H. Interface et UX, environ 40 fiches
+Heuristiques (Nielsen, Shneiderman, Norman, évaluation heuristique) · lois et perception (Gestalt, charge cognitive, Jakob, Fitts, Hick, Tesler, Doherty…) · patterns d'interaction (divulgation progressive, annuler plutôt que confirmer, indicateurs de chargement, validation en ligne, états vides, interface optimiste…) · accessibilité (WCAG, HTML sémantique, clavier et focus, ARIA APG, contraste) · design systems (tokens, Atomic Design, composants sans style, guides des plateformes) · anti-patterns (deceptive patterns, avertissements à répétition). Sources : docs/research/references.md §4 bis.
+
+**Total visé : environ 240 fiches.**
 
 ## 8. Domaine fil rouge : une billetterie d'événements
 
@@ -241,9 +251,9 @@ Tous les exemples, des petits extraits aux projets complets, utilisent **le mêm
 | **3 · Architecture système** | Fiches B + projets exécutables : monolithe modulaire, microservices polyglottes, event-driven avec saga et outbox | `docker compose up` démarre chaque projet, avec un scénario de démo documenté |
 | **4 · Patterns distribués, données, résilience** | Fiches C, avec des démonstrations dans les projets de la phase 3 (pannes simulées, circuit breaker…) | Fiches C publiées |
 | **5 · Enterprise, DDD, concurrence, anti-patterns** | Fiches E restantes | Catalogue E complet |
-| **6 · Applications IA** | Recherche dédiée, fiches F, assistant IA ajouté au fil rouge | Fiches F publiées |
-| **7 · Outils de décision et kit consultant** | Fonctionnalités v2 | — |
-| *Plus tard (non planifié)* | **Design d'expérience (UI/UX)** : heuristiques de Nielsen, lois de l'UX, patterns d'interface, accessibilité, design systems. Une section transverse de plus, qui suivra les mêmes règles d'organisation | — |
+| **6 · Interface et UX** | Fiches H, avec exemples React quand un pattern se montre mieux en code (validation en ligne, interface optimiste, focus) | Fiches H publiées |
+| **7 · Applications IA** | Recherche dédiée, fiches F, assistant IA ajouté au fil rouge | Fiches F publiées |
+| **8 · Outils de décision et kit consultant** | Fonctionnalités v2 | — |
 
 ## 11. Questions ouvertes
 

@@ -12,6 +12,7 @@
 	--hue-system: 205;
 	--hue-app: 262;
 	--hue-patterns: 168;
+	--hue-ux: 100;
 	--hue-ai: 32;
 	--hue-decide: 340;
 
@@ -47,6 +48,7 @@
 [data-level='system'] { --hue: var(--hue-system); }
 [data-level='app'] { --hue: var(--hue-app); }
 [data-level='patterns'] { --hue: var(--hue-patterns); }
+[data-level='ux'] { --hue: var(--hue-ux); }
 [data-level='ai'] { --hue: var(--hue-ai); }
 [data-level='decide'] { --hue: var(--hue-decide); }
 [data-level] {

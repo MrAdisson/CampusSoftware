@@ -319,8 +319,73 @@ levels:
           - { id: deref-polymorphism, title: Deref Polymorphism, usage: specialized }
           - { id: lava-flow, title: Lava Flow, usage: specialized }
 
-  - id: ai
+  - id: ux
     num: 4
+    label: Interface et UX
+    zoom: "Ce que l'utilisateur voit, comprend et manipule"
+    families:
+      - id: heuristiques
+        label: Heuristiques et principes
+        items:
+          - { id: nielsen-heuristics, title: Nielsen's 10 Usability Heuristics, fr: Les 10 heuristiques de Nielsen, usage: essential }
+          - { id: norman-principles, title: "Affordances, Signifiers & Feedback", fr: Principes de Norman, usage: essential }
+          - { id: shneiderman-golden-rules, title: Shneiderman's Eight Golden Rules, fr: Les 8 règles d'or de Shneiderman, usage: common }
+          - { id: heuristic-evaluation, title: Heuristic Evaluation, fr: Évaluation heuristique, usage: common }
+      - id: lois
+        label: Lois et perception
+        items:
+          - { id: gestalt-principles, title: Gestalt Principles, fr: Principes de la Gestalt, usage: essential }
+          - { id: cognitive-load, title: Cognitive Load, fr: Charge cognitive, usage: essential }
+          - { id: jakobs-law, title: Jakob's Law, fr: Loi de Jakob, usage: essential }
+          - { id: fitts-law, title: Fitts's Law, fr: Loi de Fitts, usage: common }
+          - { id: hicks-law, title: Hick's Law, fr: Loi de Hick, usage: common }
+          - { id: teslers-law, title: Tesler's Law, fr: Conservation de la complexité, usage: common }
+          - { id: doherty-threshold, title: Doherty Threshold, fr: Seuil de Doherty, usage: specialized }
+          - { id: peak-end-rule, title: Peak-End Rule, fr: Règle pic-fin, usage: specialized }
+          - { id: von-restorff-effect, title: Von Restorff Effect, fr: Effet d'isolement, usage: specialized }
+          - { id: aesthetic-usability-effect, title: Aesthetic-Usability Effect, usage: specialized }
+          - { id: millers-law, title: Miller's Law, fr: "Loi de Miller (7 ± 2)", usage: historical }
+      - id: interaction
+        label: Patterns d'interaction
+        items:
+          - { id: progressive-disclosure, title: Progressive Disclosure, fr: Divulgation progressive, usage: essential }
+          - { id: undo-over-confirmation, title: Undo over Confirmation, fr: Annuler plutôt que confirmer, usage: essential }
+          - { id: loading-feedback, title: "Loading Feedback (spinner, skeleton, progress bar)", fr: Indicateurs de chargement, usage: essential }
+          - { id: inline-validation, title: Inline Form Validation, fr: Validation de formulaire en ligne, usage: essential }
+          - { id: empty-states, title: Empty States, fr: États vides, usage: common }
+          - { id: optimistic-ui, title: Optimistic UI, fr: Interface optimiste, usage: common }
+          - { id: wizard, title: Wizard, fr: Assistant pas à pas, usage: common }
+          - { id: modal-vs-nonmodal, title: Modal vs Non-modal Dialog, fr: Fenêtre modale ou non, usage: common }
+          - { id: navigation-patterns, title: "Navigation (tabs, breadcrumbs, sidebar)", fr: Patterns de navigation, usage: common }
+          - { id: search-autocomplete, title: Search & Autocomplete, fr: Recherche et autocomplétion, usage: common }
+          - { id: pagination-infinite-scroll, title: Pagination vs Infinite Scroll, usage: common }
+          - { id: notifications-toasts, title: "Notifications (toast, banner, inline)", usage: common }
+          - { id: autosave, title: Autosave, fr: Enregistrement automatique, usage: specialized }
+          - { id: command-palette, title: Command Palette, fr: Palette de commandes, usage: specialized }
+      - id: accessibilite
+        label: Accessibilité
+        items:
+          - { id: wcag, title: WCAG (POUR), fr: Règles d'accessibilité du W3C, usage: essential }
+          - { id: semantic-html, title: Semantic HTML first, fr: HTML sémantique d'abord, usage: essential }
+          - { id: keyboard-focus, title: Keyboard & Focus Management, fr: Clavier et gestion du focus, usage: essential }
+          - { id: aria-patterns, title: ARIA Authoring Practices (APG), fr: Composants accessibles du W3C, usage: common }
+          - { id: color-contrast, title: Color Contrast, fr: Contraste des couleurs, usage: common }
+      - id: design-systems
+        label: Design systems
+        items:
+          - { id: design-system, title: Design System, usage: essential }
+          - { id: design-tokens, title: Design Tokens, usage: common }
+          - { id: atomic-design, title: Atomic Design, usage: common }
+          - { id: headless-components, title: Headless Components, fr: Composants sans style, usage: common }
+          - { id: platform-guidelines, title: "Platform Guidelines (Material, HIG)", fr: Guides des plateformes, usage: common }
+      - id: anti-patterns
+        label: Anti-patterns
+        items:
+          - { id: deceptive-patterns, title: Deceptive Patterns, fr: Dark patterns, usage: essential }
+          - { id: warning-fatigue, title: Warning Fatigue, fr: Avertissements à répétition, usage: common }
+
+  - id: ai
+    num: 5
     label: Applications IA
     zoom: Construire des applications avec des LLM, du système au code
     families:
@@ -359,7 +424,7 @@ levels:
           - { id: human-in-the-loop, title: Human-in-the-Loop, usage: common }
 
   - id: decide
-    num: 5
+    num: 6
     label: Décider et documenter
     zoom: La méthode pour choisir, justifier et garder la trace
     families:
