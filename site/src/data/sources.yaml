@@ -591,3 +591,35 @@ python-logging:
   author: Python Software Foundation
   url: https://docs.python.org/3/library/logging.html
   type: doc
+fowler-2005-ioc:
+  title: Inversion Of Control
+  author: Martin Fowler
+  year: 2005
+  url: https://martinfowler.com/bliki/InversionOfControl.html
+  type: article
+  note: Principe d'Hollywood, son origine, et Template Method comme exemple
+spring-jdbc-core:
+  title: Using the JDBC Core Classes to Control Basic JDBC Processing and Error Handling (Spring Framework Reference)
+  author: Spring
+  url: https://docs.spring.io/spring-framework/reference/data-access/jdbc/core.html
+  type: doc
+spring-once-per-request-filter:
+  title: Class OncePerRequestFilter (Spring Framework Javadoc)
+  author: Spring
+  url: https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/web/filter/OncePerRequestFilter.html
+  type: doc
+jakarta-generic-servlet:
+  title: Class GenericServlet (Jakarta Servlet 6.1)
+  author: Eclipse Foundation
+  url: https://jakarta.ee/specifications/servlet/6.1/apidocs/jakarta.servlet/jakarta/servlet/GenericServlet.html
+  type: doc
+python-typing-final:
+  title: typing.final
+  author: Python Software Foundation
+  url: https://docs.python.org/3/library/typing.html#typing.final
+  type: doc
+rust-book-traits:
+  title: Defining Shared Behavior with Traits (The Rust Programming Language)
+  author: The Rust Project
+  url: https://doc.rust-lang.org/book/ch10-02-traits.html
+  type: doc
