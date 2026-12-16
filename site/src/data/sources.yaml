@@ -752,3 +752,43 @@ mdn-structured-clone:
   author: MDN Web Docs
   url: https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Structured_clone_algorithm
   type: doc
+
+# ── Principes : composition plutôt qu'héritage ────────────────────
+gamma-2005-composition:
+  title: "Design Principles from Design Patterns (entretien avec Erich Gamma)"
+  author: Bill Venners, Artima
+  year: 2005
+  url: https://www.artima.com/articles/design-principles-from-design-patterns
+  type: article
+  note: Un auteur du GoF explique le principe et le malentendu courant
+mikhajlov-sekerinski-1998-fragile-base-class:
+  title: A Study of The Fragile Base Class Problem
+  author: Leonid Mikhajlov & Emil Sekerinski (ECOOP)
+  year: 1998
+  url: https://www.cas.mcmaster.ca/~emil/Publications_files/MikhajlovSekerinski98FragileBaseClassProblem.pdf
+  type: article
+jdk-abstract-collection:
+  title: "AbstractCollection (Java SE 25)"
+  author: Oracle
+  url: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/AbstractCollection.html
+  type: doc
+jdk-properties:
+  title: "Properties (Java SE 25)"
+  author: Oracle
+  url: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Properties.html
+  type: doc
+rust-book-inheritance:
+  title: Characteristics of Object-Oriented Languages (The Rust Programming Language)
+  author: The Rust Project
+  url: https://doc.rust-lang.org/book/ch18-01-what-is-oo.html
+  type: doc
+typescript-mixins:
+  title: Mixins (TypeScript Handbook)
+  author: Microsoft
+  url: https://www.typescriptlang.org/docs/handbook/mixins.html
+  type: doc
+react-composition-vs-inheritance:
+  title: Composition vs Inheritance
+  author: React (ancienne documentation)
+  url: https://legacy.reactjs.org/docs/composition-vs-inheritance.html
+  type: doc
