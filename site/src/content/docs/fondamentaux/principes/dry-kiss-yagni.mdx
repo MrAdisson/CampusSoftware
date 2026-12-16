@@ -1,0 +1,178 @@
+---
+title: DRY · KISS · YAGNI
+description: Trois principes courts et souvent mal cités. DRY porte sur la connaissance, pas sur le texte du code ; KISS demande la simplicité ; YAGNI interdit de construire pour un besoin supposé.
+aka: ["Don't Repeat Yourself", "Keep It Simple, Stupid", "You Aren't Gonna Need It"]
+tldr: "**DRY** : chaque connaissance (une règle, un taux, un schéma) a une seule représentation dans le système. Deux bouts de code identiques ne sont pas forcément un doublon. **KISS** : la solution la plus simple qui marche. **YAGNI** : ne pas construire aujourd'hui ce qu'on suppose utile demain, sans jamais négliger la qualité du code. Quand ils se contredisent, la lisibilité passe avant la factorisation."
+signals:
+  - Une règle métier change, et il faut la modifier à plusieurs endroits, sous plusieurs formes (code, schéma, documentation)
+  - Deux écrans ou deux services donnent un résultat différent pour la même règle
+  - "Une fonction partagée a gagné des paramètres booléens et des `if` qui ne servent chacun qu'à un appelant"
+  - "Du code « pour plus tard » : paramètres jamais utilisés, interfaces avec une seule implémentation, options de configuration que personne ne règle"
+  - "Une revue de code refuse deux fonctions identiques sans se demander si elles changeront ensemble"
+useWhen:
+  - "DRY : la même règle ou la même donnée est écrite à plusieurs endroits et doit rester identique partout"
+  - "KISS : on hésite entre une solution directe et une solution « générique » pour un seul cas"
+  - "YAGNI : on s'apprête à construire une fonctionnalité ou un point d'extension pour un besoin supposé"
+avoidWhen:
+  - "DRY à la lettre : factoriser deux morceaux qui se ressemblent mais changent pour des raisons différentes. On crée la mauvaise abstraction"
+  - "YAGNI à la lettre : refuser les tests, le refactoring ou la livraison continue au nom de « on n'en a pas besoin ». Ils rendent le code facile à changer, ce dont YAGNI a besoin"
+  - "YAGNI à la lettre : repousser ce qui coûte peu maintenant et très cher plus tard (un format de données publié, une API ouverte à des tiers)"
+  - "KISS à la lettre : simplifier en retirant ce qui protège (validation, gestion d'erreurs, sécurité)"
+contexts: [backend, frontend, data, infra, library]
+seenIn:
+  - where: Ruby on Rails
+    how: "Le guide de démarrage cite DRY parmi les deux grands principes de Rails, avec la formulation de Hunt et Thomas"
+  - where: Django
+    how: "Ses principes de conception le reprennent : chaque concept ou donnée doit vivre à un seul endroit"
+  - where: Contrats d'API
+    how: "Un schéma OpenAPI ou une base de données dont on génère le code : la représentation de référence est unique, le reste en dérive"
+  - where: Extreme Programming
+    how: "YAGNI vient de cette méthode, avec les quatre règles de conception simple de Kent Beck"
+related:
+  - { id: premature-abstraction, rel: confused-with, note: "DRY appliqué au texte du code mène à l'abstraction prématurée" }
+  - { id: coupling-cohesion, rel: combined-with, note: "factoriser deux règles distinctes les couple : un changement de l'une touche l'autre" }
+  - { id: solid-srp, rel: combined-with, note: "deux morceaux identiques qui changent pour des raisons différentes ne sont pas un doublon" }
+  - { id: solid-ocp, rel: combined-with, note: "OCP invite à prévoir des points d'extension ; YAGNI demande d'attendre le besoin réel pour les placer" }
+  - { id: information-hiding, rel: combined-with, note: "une connaissance cachée dans un seul module n'est écrite qu'une fois" }
+  - { id: money, rel: combined-with, note: "l'arrondi des montants est une connaissance à n'écrire qu'à un endroit" }
+code:
+  ts: patterns/ts/src/principes/dry-kiss-yagni/rules.ts
+  java: patterns/java/core/src/main/java/patterns/principes/dry_kiss_yagni/Rules.java
+  python: patterns/python/src/patterns/principes/dry_kiss_yagni.py
+  rust: patterns/rust/src/principes/dry_kiss_yagni.rs
+sources: [hunt-thomas-pragmatic-dry, fowler-2015-yagni, lockheed-kelly-johnson, hunt-thomas-2003-dry, metz-2016-wrong-abstraction, fowler-2015-beck-design-rules, refactoring-guru-when, django-design-philosophies]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+La billetterie ajoute 5 % de frais de service. Le panier les calcule billet par billet, chacun arrondi au centime. La facture, écrite par une autre équipe, prend un vingtième du total. Les deux codes ne se ressemblent pas, et aucun outil de détection de copier-coller ne les rapprochera. Pourtant, ils expriment **la même règle**.
+
+<div class="pseudo">
+
+Avant : une règle, deux écritures
+
+```text
+panier.frais   ← somme(arrondi(prix × 5 %) pour chaque billet)
+facture.frais  ← arrondi(somme(prix) ÷ 20)
+
+3 billets à 3,33 €
+panier   : 3 × arrondi(0,1665 €) = 3 × 0,17 € = 0,51 €
+facture  : arrondi(9,99 € ÷ 20)             = 0,50 €
+// Le client voit 10,50 € dans son panier et 10,49 € sur sa facture.
+```
+
+</div>
+
+Deux autres dérives guettent, en sens inverse :
+
+- **Trop factoriser.** Le remboursement et l'échange disent tous deux « jusqu'à 14 jours avant ». On en fait une seule fonction. Puis les adhérents obtiennent l'échange jusqu'à 2 jours avant, et un spectacle annulé est toujours remboursé : la fonction partagée gagne un paramètre et un `if` à chaque règle.
+- **Construire pour plus tard.** « On vendra sûrement à l'étranger » : on ajoute un champ devise, des taux de change, un sélecteur. Un an après, la billetterie ne vend qu'en euros, et chaque évolution du prix doit traverser ce code qui ne sert pas.
+
+## Solution
+
+### DRY : une connaissance, une représentation
+
+Andy Hunt et Dave Thomas, *The Pragmatic Programmer* (1999), cité ici d'après la 2e édition :
+
+> Every piece of knowledge must have a single, unambiguous, authoritative representation within a system.
+
+« Chaque connaissance doit avoir une représentation unique, non ambiguë et qui fait autorité, dans un système. » Le mot clé est **connaissance** : une règle métier, un taux, un schéma de données, un format. Pas une suite de caractères.
+
+Les auteurs le précisent dans la 2e édition : ils avaient mal expliqué le principe, et beaucoup l'ont lu comme « ne pas copier-coller de lignes ». Ce n'en est, disent-ils, qu'une partie minime. Leur test : quand un seul aspect doit changer, faut-il modifier plusieurs endroits, sous plusieurs formes ? Et l'inverse est vrai : deux fonctions identiques qui valident deux choses différentes (un âge, une quantité) ne sont pas un doublon, mais une **coïncidence**.
+
+### KISS : la solution la plus simple qui marche
+
+KISS (*Keep It Simple, Stupid*) n'a pas de formulation d'origine en informatique. Le sigle est souvent attribué à Kelly Johnson, ingénieur en chef du Skunk Works de Lockheed. Lockheed Martin le présente comme sa maxime favorite, sans dire s'il l'a inventé.
+
+En logiciel, sa forme la plus précise vient d'Extreme Programming : les quatre règles de conception simple de Kent Beck, **dans l'ordre de priorité**, telles que les exprime Martin Fowler :
+
+1. le code passe les tests ;
+2. il révèle l'intention ;
+3. il n'a pas de duplication ;
+4. il a le moins d'éléments possible.
+
+### YAGNI : ne pas construire pour un besoin supposé
+
+YAGNI (*You Aren't Gonna Need It*) vient aussi d'Extreme Programming. Selon Martin Fowler, la formule est née sur le projet C3 : Chet Hendrickson proposait des fonctionnalités dont le système aurait bientôt besoin, et Kent Beck répondait à chaque fois « you aren't going to need it ».
+
+Fowler compte **quatre coûts** d'une fonctionnalité construite d'avance :
+
+| Coût | Ce qu'on paie |
+|---|---|
+| Construction | analyser, coder, tester une fonctionnalité qui ne servira peut-être pas |
+| Retard | ce qu'on n'a pas livré à la place |
+| Portage | la complexité ajoutée rend chaque autre évolution plus lente |
+| Réparation | la bonne fonctionnalité, mal construite : on a appris depuis, il faut la reprendre |
+
+Et il borne le principe. YAGNI vise les fonctionnalités et les abstractions **supposées**. Il ne s'applique pas à ce qui rend le code facile à changer : refactoring, tests automatisés, livraison continue. Dans ses mots : YAGNI n'est pas une excuse pour négliger la santé du code, il en a besoin. Et une préparation qui n'ajoute pas de complexité (des messages d'erreur dans une table plutôt qu'en dur, qui faciliteront la traduction) ne tombe pas sous YAGNI.
+
+### Quand ils se contredisent
+
+```mermaid
+flowchart TD
+  A["Deux morceaux de code se ressemblent"] --> B{"Si la règle change,<br/>les deux doivent-ils changer ?"}
+  B -->|oui| C["Même connaissance :<br/>une seule définition (DRY)"]
+  B -->|non| D["Coïncidence :<br/>on garde les deux (KISS)"]
+  B -->|on ne sait pas encore| E["On attend un troisième cas<br/>(règle de trois, YAGNI)"]
+```
+
+<div class="pseudo">
+
+L'essentiel, en règles
+
+```text
+même connaissance, écrite deux fois      une seule définition
+même texte, raisons de changer distinctes  on laisse les deux
+fonction partagée pleine de drapeaux     on la redécoupe
+besoin supposé                           on attend le besoin réel
+ce qui rend le code facile à changer     on le fait maintenant
+conflit lisibilité / factorisation       la lisibilité gagne
+```
+
+</div>
+
+- **DRY contre KISS.** Factoriser deux règles qui ne sont pas la même produit ce que Sandi Metz appelle **la mauvaise abstraction**. Chaque nouveau cas ajoute un paramètre et une condition, jusqu'à un code que personne ne comprend. Sa conclusion : *duplication is far cheaper than the wrong abstraction*, la duplication coûte bien moins cher que la mauvaise abstraction. Et pour en sortir, réintroduire la duplication : recopier le code partagé chez chaque appelant, puis supprimer ce qui ne le concerne pas.
+- **DRY contre YAGNI.** Extraire un composant « réutilisable » dès le premier usage, c'est construire pour un besoin supposé. La **règle de trois**, souvent attribuée à Don Roberts par le livre *Refactoring* de Martin Fowler, donne un seuil : la première fois, on écrit ; la deuxième, on tolère la copie ; la troisième, on factorise.
+- **Pour trancher.** Dans les règles de Beck, l'intention passe avant l'absence de duplication. Fowler note la tension entre ces deux règles, et Beck lui a répondu que, dans les rares cas de conflit (il ne se souvenait que d'exemples dans les tests), l'empathie pour le lecteur l'emporte.
+
+## Code
+
+Le doublon de connaissance : deux calculs qui ne se ressemblent pas et donnent 51 et 50 centimes pour le même panier.
+
+<CodeTabs region="duplicated" />
+
+Une seule définition, qui fixe le taux, l'assiette **et** l'arrondi. Le panier et la facture l'utilisent tous les deux, et les tests vérifient qu'ils sont d'accord :
+
+<CodeTabs region="single">
+	<Fragment slot="python">
+		**En Python**, `round` arrondit les cas « pile au milieu » au nombre **pair** : `round(52.5)` vaut 52. La règle est donc écrite en entiers, `(somme × 5 + 50) // 100`, qui arrondit 0,5 vers le haut. Un test le montre. C'est exactement le genre de détail qui diverge quand la règle est écrite deux fois.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, passer d'un entier à un flottant exige un `as f64` explicite. L'erreur des deux calculs du dessus se voit donc dans le code. La version unique reste en entiers, sans flottant ni fonction d'arrondi.
+	</Fragment>
+</CodeTabs>
+
+La mauvaise abstraction : remboursement et échange réunis dans une fonction à drapeaux. Chaque appelant passe un argument qui ne le concerne pas :
+
+<CodeTabs region="flags" />
+
+Après : deux fonctions, chacune avec sa règle. Les tests parcourent tous les cas et vérifient qu'elles répondent exactement comme l'ancienne fonction :
+
+<CodeTabs region="inlined" />
+
+## Compromis
+
+- **Gagné** : avec DRY, une règle change en un seul endroit, et deux écrans ne peuvent plus se contredire. Avec KISS et YAGNI, moins de code à lire, à tester et à porter, et des livraisons plus tôt.
+- **Payé** : DRY crée des dépendances. Tous les utilisateurs de la définition unique changent quand elle change, et une mauvaise factorisation coûte plus cher qu'une copie. YAGNI parie que le changement sera possible plus tard, ce qui exige des tests et un code qu'on refactorise sans peur.
+- **Au-delà du code** : DRY vaut pour la documentation, les schémas et les contrats d'API. Le moyen habituel est une représentation de référence dont on **génère** le reste. Entre services, une copie délibérée d'une donnée peut être un choix d'architecture, pour ne pas coupler deux équipes. Il faut alors un propriétaire unique de la donnée, et une seule source qui fait autorité.
+
+## Pièges courants
+
+- **Appliquer DRY au texte.** Fusionner `validerÂge` et `validerQuantité` parce que leurs corps sont identiques. Le jour où l'âge minimum passe à 18 ans, la quantité minimum change aussi. Se demander : ces deux morceaux changeront-ils ensemble ?
+- **Garder une mauvaise abstraction par respect du travail fait.** Une fonction partagée qui accumule paramètres et conditions est à redécouper, même si elle a coûté cher. Sandi Metz parle d'erreur des coûts irrécupérables.
+- **Invoquer YAGNI contre les tests ou le refactoring.** Fowler est explicite : ils ne sont pas visés, ils sont la condition pour que YAGNI marche.
+- **Invoquer YAGNI pour ce qui sera coûteux à changer.** Un format de fichier publié, une API utilisée par des partenaires, un identifiant stocké : les changer plus tard demande une migration. Y réfléchir maintenant n'est pas construire pour rien.
+- **Confondre simple et simpliste.** Retirer une validation ou une gestion d'erreur rend le code plus court, pas plus simple. Dans les règles de Beck, « passe les tests » vient en premier, et « le moins d'éléments possible » en dernier.
+- **Confondre avec <Ref id="premature-abstraction" />.** L'abstraction prématurée est le résultat d'un DRY mal compris, ou d'un YAGNI ignoré. Le principe DRY, lui, ne demande aucune abstraction : il demande une seule source pour une connaissance.

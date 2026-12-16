@@ -1,0 +1,190 @@
+---
+title: Architecture Characteristics
+description: Les qualités qu'un système doit avoir en plus de ses fonctionnalités (scalabilité, disponibilité, évolutivité…), comment en choisir peu, et comment les rendre mesurables.
+aka: ["Caractéristiques d'architecture", "« -ilities »", Quality attributes, Exigences non fonctionnelles]
+tldr: "Une caractéristique d'architecture est une qualité dont dépend le succès du système, sans être une fonctionnalité : tenir le pic d'ouverture des ventes, rester disponible, se modifier vite. On en retient **peu** (Mark Richards conseille 7 au plus, dont 3 prioritaires), on les écrit comme des **scénarios mesurables**, et on accepte qu'elles s'opposent : c'est leur choix qui oriente l'architecture."
+signals:
+  - "Les exigences disent « rapide, scalable, sécurisé, disponible » sans un seul chiffre"
+  - "Deux architectes défendent deux styles différents, et aucun ne peut dire ce qui départagerait"
+  - "Le système marche en recette et s'effondre le jour de l'ouverture des ventes"
+  - "On choisit [[microservices|des microservices]] « pour la scalabilité » sans savoir quelle charge est attendue"
+  - "Une qualité se dégrade d'une version à l'autre, et personne ne s'en aperçoit avant la production"
+useWhen:
+  - "Avant de choisir un style d'architecture : c'est la liste des caractéristiques qui départage les styles"
+  - "Pour arbitrer entre deux solutions : on compare ce que chacune coûte sur les caractéristiques retenues"
+  - "Pour écrire des [[fitness-functions|tests d'architecture]] et des [[slo-error-budget|SLO]] : il faut d'abord savoir quoi mesurer"
+avoidWhen:
+  - "Remplir toute la liste de la norme ISO/IEC 25010 et tout noter : une grille où tout compte n'aide à rien décider"
+  - "Fixer des chiffres précis avant d'avoir le moindre usage réel. Mieux vaut un objectif large, resserré ensuite"
+  - "Un atelier formel pour un prototype jetable ou un script : quelques phrases suffisent"
+contexts: [backend, frontend, data, infra]
+seenIn:
+  - where: Richards et Ford
+    how: "Une fiche de travail : au plus 7 caractéristiques motrices, 3 prioritaires, et des caractéristiques implicites (sécurité, faisabilité, maintenabilité, observabilité)"
+  - where: ISO/IEC 25010
+    how: "Le modèle de qualité produit de la norme : 9 caractéristiques depuis l'édition 2023, chacune découpée en sous-caractéristiques"
+  - where: SEI (Carnegie Mellon)
+    how: "Les scénarios d'attributs de qualité en six parties, utilisés dans ses ateliers d'architecture"
+  - where: Google SRE
+    how: "Les SLO : quelques objectifs chiffrés, en centiles plutôt qu'en moyennes, qui mesurent en production une partie de ces caractéristiques"
+related:
+  - { id: fitness-functions, rel: combined-with, note: "le test automatique qui vérifie qu'une caractéristique tient, à chaque changement" }
+  - { id: tradeoff-analysis, rel: combined-with, note: "comparer des solutions sur les caractéristiques retenues" }
+  - { id: adr, rel: combined-with, note: "garder la trace des caractéristiques retenues et de ce qu'on a sacrifié" }
+  - { id: slo-error-budget, rel: combined-with, note: "la mesure en production de la disponibilité et de la latence" }
+  - { id: cap-pacelc, rel: combined-with, note: "un compromis forcé entre disponibilité et cohérence, quand le réseau se coupe" }
+  - { id: conways-law, rel: combined-with, note: "l'autonomie des équipes est une caractéristique, et elle dépend de l'organisation" }
+  - { id: microservices, rel: combined-with, note: "un style qui achète scalabilité et déployabilité au prix de la simplicité" }
+sources: [richards-ford-fundamentals, richards-ford-2020-chapter1, head-first-software-architecture-excerpt, richards-characteristics-worksheet, iso-25010-2023, iso25000-25010, sei-qaw-2003, sei-atam-1998, thoughtworks-fitness-function, google-sre-slo]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Le cahier des charges de la billetterie dit : « Le système doit être rapide, scalable, sécurisé, hautement disponible et évolutif. » Tout le monde est d'accord, et personne ne peut s'en servir.
+
+<div class="pseudo">
+
+Avant : des adjectifs, sans priorité ni mesure
+
+```text
+exigences : rapide, scalable, sécurisé, disponible, évolutif
+
+architecte A : microservices,      « pour la scalabilité »
+architecte B : monolithe modulaire, « pour l'évolutivité »
+// Qui a raison ? Rien dans les exigences ne permet de trancher.
+
+jour de l'ouverture des ventes : 10 h 00, la charge est × 100
+// « rapide » voulait dire quoi ? pour combien d'acheteurs ?
+```
+
+</div>
+
+Les adjectifs ne disent ni **combien**, ni **dans quelles conditions**, ni **lequel compte le plus** quand il faut choisir. Or il faut presque toujours choisir.
+
+## Solution
+
+### Ce qu'est une caractéristique d'architecture
+
+Mark Richards et Neal Ford (*Fundamentals of Software Architecture*) décrivent l'architecture d'un système par quatre dimensions : sa structure (le style), ses **caractéristiques**, ses décisions et ses principes de conception. Les caractéristiques définissent **les critères de succès** du système, en général indépendants de ses fonctionnalités.
+
+Le même sujet a plusieurs noms : exigences non fonctionnelles, attributs de qualité (le terme du SEI), caractéristiques de qualité (celui de la norme ISO/IEC 25010), ou « -ilities », parce qu'en anglais beaucoup finissent par ce suffixe. Dans *Head First Software Architecture*, Raju Gandhi, Mark Richards et Neal Ford préfèrent « caractéristiques d'architecture » : ce sont elles qui donnent son caractère à l'architecture.
+
+### La référence normalisée : ISO/IEC 25010:2023
+
+La norme a été révisée en novembre 2023. Son modèle de qualité produit compte désormais **neuf** caractéristiques :
+
+| Caractéristique | Quelques sous-caractéristiques |
+|---|---|
+| Adéquation fonctionnelle | complétude, exactitude |
+| Efficacité de performance | temps de réponse, utilisation des ressources, capacité |
+| Compatibilité | coexistence, interopérabilité |
+| Capacité d'interaction (ex-utilisabilité) | apprentissage, protection contre les erreurs, inclusivité |
+| Fiabilité | absence de faute, disponibilité, tolérance aux fautes, récupérabilité |
+| Sécurité (*security*) | confidentialité, intégrité, authenticité, résistance |
+| Maintenabilité | modularité, réutilisabilité, analysabilité, modifiabilité, testabilité |
+| Flexibilité (ex-portabilité) | adaptabilité, **scalabilité**, installabilité, remplaçabilité |
+| Sûreté (*safety*), nouvelle | contraintes d'exploitation, mode de repli sûr, alerte de danger |
+
+Ce qui a changé depuis 2011, d'après l'avant-propos de la norme : la sûreté est ajoutée ; l'utilisabilité devient la capacité d'interaction, et la portabilité devient la flexibilité ; la scalabilité apparaît, sous la flexibilité ; la maturité devient l'absence de faute (*faultlessness*). Le modèle de qualité en usage part dans une autre norme, ISO/IEC 25019. L'édition 2011 en comptait huit.
+
+La norme sert de **liste de contrôle** pour ne rien oublier. Ce n'est pas une liste à remplir.
+
+### En choisir peu
+
+Toutes ces qualités ne peuvent pas être maximales à la fois. Le rapport du SEI sur l'analyse de compromis le dit ainsi :
+
+> These attributes can interact or conflict—improving one often comes at the price of worsening one or more of the others.
+
+« Ces attributs peuvent interagir ou se contredire : en améliorer un se paie souvent en en dégradant un ou plusieurs autres. » Ses exemples : la performance touche la modifiabilité, la disponibilité touche la sûreté, la sécurité touche la performance, et tout touche le coût. Richards et Ford en font leur première loi : *Everything in software architecture is a tradeoff*, tout en architecture logicielle est un compromis.
+
+D'où la consigne de la fiche de travail de Mark Richards : retenir **au plus 7** caractéristiques motrices, et parmi elles **3 prioritaires**. Les autres vont dans une liste « envisagées ». Certaines sont **implicites** (sécurité, faisabilité, maintenabilité, observabilité) : présentes par défaut, elles ne deviennent motrices que si elles sont un enjeu critique. Ces chiffres sont une règle pratique, pas un résultat d'étude.
+
+### Les rendre mesurables : le scénario
+
+Le SEI écrit chaque attribut sous forme de **scénario** : une courte histoire, avec une mesure. Il le justifie ainsi : avec assez de temps et d'argent, toute modification est possible. Sans mesure de la réponse, « modifiable » ne dit donc rien.
+
+Un scénario complet a six parties : la **source** du stimulus, le **stimulus**, l'**environnement**, l'**artefact** touché, la **réponse** et la **mesure** de la réponse.
+
+```mermaid
+flowchart LR
+  S["Source<br/>200 000 fans"] --> T["Stimulus<br/>demandes de réservation<br/>à l'ouverture des ventes"]
+  T --> A["Artefact<br/>service de réservation<br/>et stock de places"]
+  E["Environnement<br/>10 h 00, charge × 100<br/>en une minute"] -.-> A
+  A --> R["Réponse<br/>une place ou un refus clair,<br/>jamais de survente"]
+  R --> M["Mesure<br/>99 % des réponses en moins de 2 s,<br/>0 place vendue deux fois"]
+```
+
+Le scénario du pic d'ouverture des ventes, en entier. Les valeurs sont un exemple, à fixer avec le métier :
+
+| Partie | Billetterie, ouverture des ventes d'un concert |
+|---|---|
+| Source | 200 000 personnes connectées au moment de l'ouverture |
+| Stimulus | 50 000 demandes de réservation dans la première minute |
+| Environnement | fonctionnement normal, charge multipliée par 100 en une minute |
+| Artefact | le service de réservation et le stock de places de l'événement |
+| Réponse | chaque demande reçoit une place ou un refus clair ; le catalogue reste consultable |
+| Mesure | 99 % des réponses en moins de 2 s ; aucune place vendue deux fois ; moins de 0,1 % d'erreurs |
+
+Ce seul scénario met en jeu quatre caractéristiques, qui tirent dans des sens différents :
+
+- l'**élasticité** : absorber la charge × 100, puis revenir à la normale ;
+- la **performance** : 2 secondes au 99e centile ;
+- la **cohérence des données** : aucune survente, donc un stock qui ne peut pas être modifié par deux acheteurs à la fois ;
+- le **coût** : une capacité taillée pour le pic reste inutilisée le reste de l'année.
+
+Le stock unique est un point de contention : il favorise la cohérence et freine l'élasticité. Cette tension, écrite noir sur blanc, est ce qui fera choisir l'architecture : file d'attente à l'entrée, réservation temporaire des places, découpage du stock par catégorie.
+
+<div class="pseudo">
+
+L'essentiel, en règles
+
+```text
+qualité vague      → scénario : source, stimulus, environnement,
+                     artefact, réponse, mesure
+liste longue       → au plus 7, dont 3 prioritaires
+mesure en moyenne  → mesure en centiles (99 % en moins de 2 s)
+deux qualités qui s'opposent → l'écrire, et dire laquelle gagne
+caractéristique retenue → un test qui la vérifie à chaque changement
+```
+
+</div>
+
+### Les garder vraies dans le temps
+
+Une caractéristique écrite une fois s'érode à chaque changement. Une <Ref id="fitness-functions">fitness function</Ref>, au sens de *Building Evolutionary Architectures*, est selon le Technology Radar de Thoughtworks une évaluation objective de l'intégrité d'une caractéristique. Elle peut prendre la forme d'un test unitaire, d'une métrique ou d'une sonde. Pour le scénario : un test de charge avant chaque ouverture de ventes, un test de concurrence qui tente de vendre deux fois la même place, et un <Ref id="slo-error-budget">SLO</Ref> sur la latence en production.
+
+### Le lien avec la grille du site
+
+Les fiches du site portent souvent une grille de compromis notée de 1 à 5 (5 = très bon pour ce critère). Ses critères sont communs à tout le site, pour que deux fiches restent comparables. Ce sont des caractéristiques d'architecture, ramenées à celles qui départagent le plus souvent les styles :
+
+| Critère de la grille | Richards (fiche de travail) | ISO/IEC 25010:2023 |
+|---|---|---|
+| Évolutivité du domaine | extensibility, adaptability | Maintenabilité (modularité, modifiabilité) |
+| Déployabilité indépendante | deployability | pas d'équivalent direct |
+| Scalabilité fine | scalability, elasticity | Flexibilité › scalabilité ; Efficacité › capacité |
+| Isolation des pannes | fault tolerance | Fiabilité › tolérance aux fautes |
+| Cohérence des données | data consistency | pas d'équivalent direct |
+| Simplicité opérationnelle | pas d'équivalent direct | pas d'équivalent direct |
+| Coût d'exploitation | feasibility (délais, budget, compétences), qui vise plutôt la construction | en partie : Efficacité › utilisation des ressources |
+| Autonomie des équipes | pas d'équivalent direct | pas d'équivalent direct |
+
+Deux critères de la grille n'ont d'équivalent nulle part : l'autonomie des équipes et la simplicité d'exploitation. Ils viennent de l'organisation plus que du produit. C'est la <Ref id="conways-law" /> qui les relie à l'architecture.
+
+La grille est une aide à la lecture, pas une mesure : la note d'un style dépend du système. Pour un système donné, les scénarios et leurs mesures remplacent la grille.
+
+## Compromis
+
+- **Gagné** : une discussion d'architecture devient vérifiable. On compare deux solutions sur trois ou quatre critères chiffrés, au lieu d'opposer des préférences. Les mêmes scénarios servent ensuite de tests et d'objectifs en production.
+- **Payé** : écrire et chiffrer des scénarios demande du temps et des gens du métier. Les chiffres engagent, et il faut les revoir quand l'usage change.
+- **La limite** : une caractéristique non retenue n'est pas sans importance. Elle est seulement jugée suffisante par défaut. Il faut le dire dans la décision (un <Ref id="adr" />), pour que le choix ne soit pas redécouvert comme une erreur.
+
+## Pièges courants
+
+- **Tout vouloir.** Une liste de quinze caractéristiques, toutes « importantes », ne départage aucune solution. En retenir peu, et dire lesquelles passent en premier.
+- **Des adjectifs à la place de mesures.** « Rapide » ou « hautement disponible » ne se testent pas. Écrire « 99 % des réponses en moins de 2 s, pendant l'ouverture des ventes ».
+- **Mesurer une moyenne.** Une moyenne de 300 ms peut cacher 5 % d'acheteurs qui attendent 10 secondes. Le livre SRE de Google préfère les centiles, qui montrent la traîne.
+- **Oublier l'environnement.** Une latence tenue à 10 acheteurs ne dit rien de l'ouverture des ventes. Le même scénario peut être facile en charge normale et très difficile au pic.
+- **Confondre scalabilité et élasticité.** Dans la fiche de Richards, la scalabilité tient la croissance dans le temps, l'élasticité absorbe un pic soudain. Une billetterie a surtout besoin de la seconde.
+- **Confondre caractéristique et fonctionnalité.** « Le client peut annuler sa commande » est une fonctionnalité. « Une annulation est prise en compte en moins d'une minute, même pendant le pic » est une caractéristique.
+- **Les fixer une fois pour toutes.** L'usage change, la charge aussi. Les caractéristiques retenues se revoient, et une <Ref id="fitness-functions">fitness function</Ref> signale quand l'une d'elles se dégrade.

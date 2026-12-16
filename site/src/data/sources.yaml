@@ -752,3 +752,203 @@ mdn-structured-clone:
   author: MDN Web Docs
   url: https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Structured_clone_algorithm
   type: doc
+
+# ── Principes : composition plutôt qu'héritage ────────────────────
+gamma-2005-composition:
+  title: "Design Principles from Design Patterns (entretien avec Erich Gamma)"
+  author: Bill Venners, Artima
+  year: 2005
+  url: https://www.artima.com/articles/design-principles-from-design-patterns
+  type: article
+  note: Un auteur du GoF explique le principe et le malentendu courant
+mikhajlov-sekerinski-1998-fragile-base-class:
+  title: A Study of The Fragile Base Class Problem
+  author: Leonid Mikhajlov & Emil Sekerinski (ECOOP)
+  year: 1998
+  url: https://www.cas.mcmaster.ca/~emil/Publications_files/MikhajlovSekerinski98FragileBaseClassProblem.pdf
+  type: article
+jdk-abstract-collection:
+  title: "AbstractCollection (Java SE 25)"
+  author: Oracle
+  url: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/AbstractCollection.html
+  type: doc
+jdk-properties:
+  title: "Properties (Java SE 25)"
+  author: Oracle
+  url: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Properties.html
+  type: doc
+rust-book-inheritance:
+  title: Characteristics of Object-Oriented Languages (The Rust Programming Language)
+  author: The Rust Project
+  url: https://doc.rust-lang.org/book/ch18-01-what-is-oo.html
+  type: doc
+typescript-mixins:
+  title: Mixins (TypeScript Handbook)
+  author: Microsoft
+  url: https://www.typescriptlang.org/docs/handbook/mixins.html
+  type: doc
+react-composition-vs-inheritance:
+  title: Composition vs Inheritance
+  author: React (ancienne documentation)
+  url: https://legacy.reactjs.org/docs/composition-vs-inheritance.html
+  type: doc
+
+# ── Principes : DRY, KISS, YAGNI ──────────────────────────────────
+hunt-thomas-pragmatic-dry:
+  title: "The Pragmatic Programmer, 20th Anniversary Edition : Topic 9, « DRY—The Evils of Duplication » (extrait)"
+  author: David Thomas & Andrew Hunt
+  url: https://media.pragprog.com/titles/tpp20/dry.pdf
+  type: book
+  origin: true
+  note: "1re édition en 1999. L'extrait de la 2e édition corrige le malentendu « DRY = ne pas copier-coller »"
+hunt-thomas-2003-dry:
+  title: "Orthogonality and the DRY Principle (entretien avec Andy Hunt et Dave Thomas)"
+  author: Bill Venners, Artima
+  year: 2003
+  url: https://www.artima.com/articles/orthogonality-and-the-dry-principle
+  type: article
+fowler-2015-yagni:
+  title: Yagni
+  author: Martin Fowler
+  year: 2015
+  url: https://martinfowler.com/bliki/Yagni.html
+  type: article
+  origin: true
+metz-2016-wrong-abstraction:
+  title: The Wrong Abstraction
+  author: Sandi Metz
+  year: 2016
+  url: https://sandimetz.com/blog/2016/1/20/the-wrong-abstraction
+  type: article
+fowler-2015-beck-design-rules:
+  title: Beck Design Rules
+  author: Martin Fowler
+  year: 2015
+  url: https://martinfowler.com/bliki/BeckDesignRules.html
+  type: article
+lockheed-kelly-johnson:
+  title: "Kelly Johnson: Architect of Air"
+  author: Lockheed Martin
+  url: https://www.lockheedmartin.com/en-us/news/features/history/johnson.html
+  type: article
+refactoring-guru-when:
+  title: When to refactor (Rule of Three)
+  author: Refactoring.Guru
+  url: https://refactoring.guru/refactoring/when
+  type: doc
+django-design-philosophies:
+  title: Design philosophies
+  author: Django
+  url: https://docs.djangoproject.com/en/stable/misc/design-philosophies/
+  type: doc
+
+# ── Qualités et organisation : loi de Conway ──────────────────────
+conway-1968-committees:
+  title: How Do Committees Invent?
+  author: Melvin E. Conway (Datamation)
+  year: 1968
+  url: https://www.melconway.com/Home/Committees_Paper.html
+  type: article
+  origin: true
+conway-law-page:
+  title: Conway's Law
+  author: Melvin E. Conway
+  url: https://www.melconway.com/Home/Conways_Law.html
+  type: article
+  note: "L'auteur raconte le refus de la Harvard Business Review et le nom donné par Fred Brooks"
+fowler-2022-conways-law:
+  title: Conway's Law
+  author: Martin Fowler
+  year: 2022
+  url: https://martinfowler.com/bliki/ConwaysLaw.html
+  type: article
+maccormack-2008-mirroring:
+  title: "Exploring the Duality between Product and Organizational Architectures: A Test of the « Mirroring » Hypothesis"
+  author: Alan MacCormack, John Rusnak & Carliss Baldwin (Harvard Business School, Working Paper 08-039)
+  year: 2008
+  url: https://www.hbs.edu/ris/Publication%20Files/08-039_1861e507-1dc1-4602-85b8-90d71559d85b.pdf
+  type: article
+  note: Version révisée en 2011, publiée dans Research Policy en 2012
+colfer-baldwin-2016-mirroring:
+  title: "The mirroring hypothesis: theory, evidence, and exceptions"
+  author: Lyra J. Colfer & Carliss Y. Baldwin (Industrial and Corporate Change)
+  year: 2016
+  url: https://ideas.repec.org/a/oup/indcch/v25y2016i5p709-738..html
+  type: article
+nagappan-2008-org-structure:
+  title: "The Influence of Organizational Structure on Software Quality: An Empirical Case Study"
+  author: Nachiappan Nagappan, Brendan Murphy & Victor R. Basili (ICSE)
+  year: 2008
+  url: https://www.cs.umd.edu/users/basili/publications/proceedings/P125.pdf
+  type: case-study
+thoughtworks-2014-inverse-conway:
+  title: Inverse Conway Maneuver (Technology Radar)
+  author: Thoughtworks
+  year: 2014
+  url: https://www.thoughtworks.com/radar/techniques/inverse-conway-maneuver
+  type: article
+infoq-2019-team-topologies:
+  title: "Q&A on the Book Team Topologies"
+  author: InfoQ, avec Matthew Skelton & Manuel Pais
+  year: 2019
+  url: https://www.infoq.com/articles/book-review-team-topologies/
+  type: article
+team-topologies-key-concepts:
+  title: Key Concepts
+  author: Team Topologies (Matthew Skelton & Manuel Pais)
+  url: https://teamtopologies.com/key-concepts
+  type: doc
+
+# ── Qualités et organisation : caractéristiques d'architecture ────
+richards-ford-2020-chapter1:
+  title: "Fundamentals of Software Architecture, chapitre 1 (extrait gratuit, 1re éd.)"
+  author: Mark Richards & Neal Ford
+  year: 2020
+  url: https://www.thoughtworks.com/content/dam/thoughtworks/documents/books/bk_Fundamentals_of_Software_Architecture_Free_Chapter_en.pdf
+  type: book
+richards-characteristics-worksheet:
+  title: Architecture Characteristics Worksheet
+  author: Mark Richards (DeveloperToArchitect)
+  year: 2024
+  url: https://www.developertoarchitect.com/downloads/architecture-characteristics-worksheet.pdf
+  type: doc
+  note: "« Identify no more than 7 driving characteristics. Pick the top 3 »"
+iso-25010-2023:
+  title: "ISO/IEC 25010:2023, Product quality model (aperçu officiel : avant-propos et domaine d'application)"
+  author: ISO/IEC, via VDE Verlag
+  year: 2023
+  url: https://www.vde-verlag.de/iec-normen/preview-pdf/info_isoiec25010%7Bed2.0%7Den.pdf
+  type: doc
+  note: Liste des changements par rapport à l'édition 2011
+iso25000-25010:
+  title: ISO/IEC 25010 (caractéristiques et sous-caractéristiques)
+  author: iso25000.com
+  url: https://iso25000.com/index.php/en/iso-25000-standards/iso-25010
+  type: doc
+sei-qaw-2003:
+  title: Quality Attribute Workshops (QAWs), Third Edition (CMU/SEI-2003-TR-016)
+  author: Barbacci, Ellison, Lattanze, Stafford, Weinstock & Wood (SEI)
+  year: 2003
+  url: https://www.sei.cmu.edu/documents/716/2003_005_001_14249.pdf
+  type: doc
+sei-atam-1998:
+  title: "Steps in an Architecture Tradeoff Analysis Method: Quality Attribute Models and Analysis (CMU/SEI-97-TR-029)"
+  author: Barbacci, Feiler, Klein, Lipson, Longstaff, Weinstock & Carriere (SEI)
+  year: 1998
+  url: https://www.sei.cmu.edu/documents/1179/1998_005_001_16604.pdf
+  type: doc
+thoughtworks-fitness-function:
+  title: Architectural fitness function (Technology Radar)
+  author: Thoughtworks
+  url: https://www.thoughtworks.com/radar/techniques/architectural-fitness-function
+  type: article
+google-sre-slo:
+  title: "Site Reliability Engineering, chapitre 4 : Service Level Objectives"
+  author: Google
+  url: https://sre.google/sre-book/service-level-objectives/
+  type: book
+head-first-software-architecture-excerpt:
+  title: "Head First Software Architecture, chapitre 1 (extrait)"
+  author: Raju Gandhi, Mark Richards & Neal Ford
+  url: https://www.thoughtworks.com/content/dam/thoughtworks/documents/books/head-first-software-architecture_excerpt.pdf
+  type: book

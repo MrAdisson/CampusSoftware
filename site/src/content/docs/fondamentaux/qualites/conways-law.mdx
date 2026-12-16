@@ -1,0 +1,157 @@
+---
+title: Conway's Law
+description: Un système finit par reproduire la structure de communication de l'organisation qui le conçoit. On en tient compte, ou on s'en sert.
+aka: [Loi de Conway, Mirroring hypothesis, Hypothèse du miroir]
+tldr: "Melvin Conway, 1968 : une organisation qui conçoit un système en produit un dont la structure **copie sa structure de communication**. Deux équipes qui se parlent peu produisent deux modules peu couplés ; une équipe produit un seul bloc. On ne choisit donc pas une architecture sans regarder les équipes. Et l'inverse se tente : organiser les équipes comme l'architecture voulue (« inverse Conway maneuver »)."
+signals:
+  - "Les frontières du code suivent l'organigramme (front, back, base de données) plutôt que le métier"
+  - "Chaque fonctionnalité demande des réunions et des transferts entre trois équipes"
+  - "Des services « indépendants » doivent toujours être livrés ensemble, parce que les mêmes personnes les changent ensemble"
+  - "Une interface entre deux équipes éloignées est rigide et mal comprise, une interface interne à une équipe change sans cesse"
+  - "On découpe en microservices sans toucher aux équipes"
+useWhen:
+  - "On choisit ou on fait évoluer une architecture qui sera construite par plusieurs équipes"
+  - "On réorganise des équipes : c'est aussi une décision d'architecture"
+  - "On découpe un monolithe, ou on fixe les frontières de [[bounded-context|contextes métier]]"
+avoidWhen:
+  - "En faire une fatalité : des projets open source et des entreprises qui imposent des frontières modulaires « cassent le miroir »"
+  - "Réorganiser les équipes d'un système rigide en espérant que l'architecture suive vite. Le code ne change pas avec l'organigramme"
+  - "Découper une petite équipe (une à deux douzaines de personnes) pour obtenir des services : elle communique bien, un [[monolith|monolithe]] lui convient"
+contexts: [backend, frontend, infra]
+seenIn:
+  - where: "[[microservices|Microservices]]"
+    how: "Lewis et Fowler (2014) organisent les services autour des capacités métier, avec des équipes pluridisciplinaires qui possèdent un produit"
+  - where: Team Topologies
+    how: "Quatre types d'équipes (alignée sur un flux, plateforme, facilitatrice, sous-système complexe) et trois modes d'interaction, pour concevoir l'organisation avec l'architecture"
+  - where: DDD
+    how: "Un contexte délimité a son propre langage, partagé par un groupe de personnes : un découpage qui sert aussi aux équipes"
+related:
+  - { id: microservices, rel: combined-with, note: "des services indépendants demandent des équipes qui le sont aussi" }
+  - { id: modular-monolith, rel: combined-with, note: "un module par équipe, sans payer la distribution" }
+  - { id: bounded-context, rel: combined-with, note: "une frontière de langage métier, qui peut devenir une frontière d'équipe" }
+  - { id: coupling-cohesion, rel: combined-with, note: "le couplage du code suit la facilité à se parler" }
+  - { id: layered, rel: combined-with, note: "des équipes par couche technique produisent des couches techniques" }
+  - { id: module-boundaries, rel: combined-with, note: "une frontière entre équipes doit être une frontière de module explicite" }
+  - { id: architecture-characteristics, rel: combined-with, note: "l'autonomie des équipes est une caractéristique d'architecture à part entière" }
+sources: [conway-1968-committees, conway-law-page, fowler-2022-conways-law, maccormack-2008-mirroring, colfer-baldwin-2016-mirroring, nagappan-2008-org-structure, thoughtworks-2014-inverse-conway, infoq-2019-team-topologies, team-topologies-key-concepts, lewis-fowler-2014-microservices]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+La billetterie veut trois services indépendants : catalogue, réservation, paiement. Mais les développeurs sont rangés par métier technique : une équipe front, une équipe back, une équipe base de données.
+
+<div class="pseudo">
+
+Avant : des équipes par couche, des services voulus par métier
+
+```text
+équipes  : Front · Back · Base de données
+services : Catalogue · Réservation · Paiement
+
+nouvelle règle « place PMR à côté d'un accompagnateur »
+    Front  modifie l'écran de choix des places
+    Back   modifie Réservation et Catalogue
+    Base   modifie le schéma partagé
+    → 3 équipes, 2 services, 1 livraison commune
+```
+
+</div>
+
+Chaque fonctionnalité traverse les trois équipes. Les frontières qui comptent vraiment sont celles entre équipes : l'API entre le front et le back, et le schéma de base qui devient partagé. Les services, eux, changent toujours ensemble, puisque ce sont les mêmes personnes qui les modifient. On a des microservices sur le papier et un <Ref id="distributed-monolith">monolithe distribué</Ref> dans les faits.
+
+## Solution
+
+### La formulation de Conway
+
+Melvin Conway a soumis l'article « How Do Committees Invent? » à la *Harvard Business Review* en 1967. Elle l'a refusé, faute de preuve de la thèse. Le magazine *Datamation* l'a publié en avril 1968. La thèse est à la fin de l'article :
+
+> The basic thesis of this article is that organizations which design systems (in the broad sense used here) are constrained to produce designs which are copies of the communication structures of these organizations.
+
+« Les organisations qui conçoivent des systèmes (au sens large) sont contraintes de produire des conceptions qui copient leurs structures de communication. » Conway en donne sur son site une forme plus courte, qu'on cite souvent :
+
+> Any organization that designs a system (defined broadly) will produce a design whose structure is a copy of the organization's communication structure.
+
+Son raisonnement : deux parties d'un système ne communiquent que si les deux groupes qui les conçoivent ont négocié une interface. Et l'organisation fige les choix : une équipe ne peut pas explorer une conception qui demande de parler à des gens avec qui elle ne parle pas. Son exemple : huit personnes doivent écrire un compilateur COBOL et un compilateur ALGOL. On en met cinq sur COBOL, trois sur ALGOL. Le compilateur COBOL tourne en cinq phases, l'ALGOL en trois.
+
+Le nom « loi de Conway » vient de Fred Brooks, qui a cité l'article dans *The Mythical Man-Month*. C'est Conway lui-même qui le rapporte.
+
+La conséquence qu'il en tire compte autant que la loi : la première conception n'est presque jamais la meilleure, et elle devra changer. **L'organisation doit donc rester souple**, et se structurer selon les besoins de communication.
+
+```mermaid
+flowchart LR
+  subgraph O1["Équipes par couche"]
+    direction TB
+    F[Front] --- B[Back] --- D[Base]
+  end
+  subgraph S1["Système obtenu"]
+    direction TB
+    UI[Interface] --> API[API] --> DB[(Schéma partagé)]
+  end
+  subgraph O2["Équipes par domaine"]
+    direction TB
+    TC[Équipe Catalogue]
+    TR[Équipe Réservation]
+    TP[Équipe Paiement]
+  end
+  subgraph S2["Système obtenu"]
+    direction TB
+    C[Catalogue] -.->|API| R[Réservation] -.->|événement| P[Paiement]
+  end
+  O1 ==> S1
+  O2 ==> S2
+```
+
+<div class="pseudo">
+
+L'essentiel, en règles
+
+```text
+deux équipes qui se parlent peu       → interface étroite et stable
+une seule équipe                      → un seul bloc, couplé à volonté
+architecture voulue ≠ organisation    → l'organisation gagne
+avant de découper le système          → regarder qui parle à qui
+pour obtenir une architecture         → organiser les équipes pareil
+                                        (inverse Conway maneuver)
+```
+
+</div>
+
+### Trois façons d'y répondre
+
+Martin Fowler en distingue trois (2022) :
+
+| Réponse | Ce qu'on fait |
+|---|---|
+| L'ignorer | on dessine l'architecture sans regarder les équipes, et elle se déforme |
+| L'accepter | l'architecture évite d'aller contre la communication réelle des équipes |
+| *Inverse Conway maneuver* | on change l'organisation pour obtenir l'architecture voulue |
+
+Exemple d'acceptation, rapporté par Fowler : un architecte chargé d'un projet de six équipes dans six villes annonce sa première décision, six sous-systèmes, avant même de savoir lesquels. Des équipes séparées par des fuseaux horaires se parleront peu : leurs composants doivent avoir des interactions limitées et bien définies.
+
+L'*inverse Conway maneuver* a été nommé par Jonny LeRoy et Matt Simons dans un article du *Cutter IT Journal* (décembre 2010), selon Fowler. Le Technology Radar de Thoughtworks l'a placé en « Trial » en juillet 2014. *Team Topologies* (Matthew Skelton et Manuel Pais) en fait une méthode, qu'ils appellent *reverse Conway maneuver* : définir d'abord l'architecture qui permet de livrer vite, souvent par contextes métier, puis former des équipes dont les communications lui correspondent. Les auteurs préviennent que cela ne garantit pas une livraison efficace : cela évite surtout de lutter contre l'organisation.
+
+### Ce que disent les études
+
+| Étude | Ce qu'elle a mesuré | Résultat | Limites |
+|---|---|---|---|
+| MacCormack, Rusnak et Baldwin (Harvard Business School, 2008, révisée en 2011) | 5 paires de logiciels de même fonction : un open source, un commercial (Linux et Solaris, Gnumeric et StarCalc…) | Dans toutes les paires, le produit open source, fait par une organisation moins couplée, est plus modulaire. L'écart va jusqu'à un facteur 8 sur la propagation possible d'un changement | 5 paires seulement ; logiciels non contemporains ; équivalence fonctionnelle non vérifiée ; l'étude ne sépare pas « le code imite l'organisation » de « l'open source choisit les conceptions modulaires » |
+| Nagappan, Murphy et Basili (Microsoft Research, 2008) | 3 404 binaires de Windows Vista, huit mesures de l'organisation (nombre d'ingénieurs, nombre de départs, fréquence des modifications, propriété du code…) | Ces mesures prédisent les binaires sujets aux pannes mieux que les mesures du code (volume de modifications, complexité, couverture, dépendances) et que les bugs avant livraison : précision 86,2 % et rappel 84,0 %, contre 78,6 % et 79,9 % pour le volume de modifications | Un seul système, très grand ; les auteurs ne supposent pas que le résultat se généralise. L'étude relie l'organisation à la **qualité**, pas à la **structure** du code |
+| Colfer et Baldwin (2016) | Revue de 142 études empiriques | Le miroir est fréquent mais pas universel. Des entreprises le « cassent » volontairement par des frontières modulaires internes | Les études de projets collaboratifs ouverts, surtout logiciels, ne soutiennent pas l'hypothèse |
+
+Ces études parlent d'**hypothèse du miroir** (*mirroring hypothesis*), le nom de la loi de Conway en économie des organisations. Elles montrent une corrélation forte et fréquente, pas une loi physique.
+
+## Compromis
+
+- **Gagné** : en alignant équipes et architecture, chaque équipe change et livre sa partie sans coordination lourde. Les interfaces entre équipes, rares et stables, deviennent de vraies frontières.
+- **Payé** : une frontière entre équipes est coûteuse à déplacer. Si elle est posée au mauvais endroit, il faut réorganiser **et** refactoriser. Une interface entre équipes se négocie, ce qui ralentit les changements qui la traversent.
+- **La limite** : Fowler insiste sur ce point. Pour un système existant et rigide, changer l'organisation n'est pas une solution immédiate : on obtient d'abord des équipes qui ne correspondent plus au code. Architecture et organisation évoluent ensemble, par petits pas.
+
+## Pièges courants
+
+- **Découper le code sans découper les équipes.** Des <Ref id="microservices" /> modifiés par les mêmes équipes transverses restent couplés. Ils deviennent un <Ref id="distributed-monolith" />.
+- **Organiser les équipes par couche technique.** Front, back et base de données produisent une <Ref id="layered">architecture en couches</Ref>, et chaque fonctionnalité demande la coordination de toutes les équipes.
+- **Croire que la réorganisation suffit.** L'organigramme change en un jour, le code non. Fowler le rappelle : l'*inverse Conway maneuver* n'est pas tout-puissant.
+- **Laisser la réorganisation aux seuls managers.** Skelton et Pais le disent : quiconque décide de l'organisation agit aussi en architecte. Une réorganisation sans l'avis des architectes est une décision d'architecture prise sans eux.
+- **Oublier la communication réelle.** C'est la communication qui compte, pas l'organigramme. Fowler note qu'en travail à distance, la loi s'applique aux échanges en ligne, et que les fuseaux horaires pèsent toujours.
+- **Confondre avec le <Ref id="modular-monolith" />, ou croire qu'il faut des services.** La loi parle de frontières entre équipes, pas de déploiement. Plusieurs équipes peuvent posséder chacune un module d'un même déployable, si les frontières sont explicites et vérifiées.
