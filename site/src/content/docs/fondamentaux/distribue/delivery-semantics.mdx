@@ -1,0 +1,187 @@
+---
+title: Delivery Semantics
+description: Au plus une fois, au moins une fois, exactement une fois. Ce qu'un système de messages peut promettre, et ce qu'il faut ajouter pour qu'un effet n'ait lieu qu'une fois.
+aka: [Sémantiques de livraison, At-most-once, At-least-once, Exactly-once, Effectively-once]
+tldr: "Quand un message ou sa confirmation peut se perdre, il faut choisir : ne jamais renvoyer (**au plus une fois**, on peut perdre) ou renvoyer jusqu'à confirmation (**au moins une fois**, on peut doubler). « Exactement une fois » n'est pas une propriété du réseau : c'est un **effet** qu'on obtient avec au moins une fois **plus** un traitement idempotent, ou un effet et sa confirmation écrits dans la même transaction. Le choix se fait surtout en plaçant l'**accusé de réception** avant ou après l'effet."
+signals:
+  - "Un billet a été émis deux fois après le redémarrage d'un consommateur"
+  - "Un message a disparu : il était acquitté, mais le traitement a planté"
+  - "Une documentation promet « exactly-once » et on ne sait pas jusqu'où va la promesse"
+  - "On hésite entre acquitter dès réception et acquitter après traitement"
+useWhen:
+  - "Un consommateur de file ou de topic produit un effet : écrire, payer, envoyer un e-mail ou un billet"
+  - "On évalue un broker (Kafka, RabbitMQ, SQS, Pub/Sub) et ce qu'il garantit vraiment"
+  - "Un service publie des événements dont la perte ou le doublon a un coût métier"
+avoidWhen:
+  - "Viser « exactement une fois » de bout en bout quand rendre l'effet [[idempotency|idempotent]] coûte moins : au moins une fois suffit alors"
+  - "Payer le coût d'au moins une fois (stockage, nouveaux essais, déduplication) pour des données qu'on peut perdre : une métrique échantillonnée, une position GPS remplacée une seconde plus tard"
+  - "Activer l'« exactly-once » de Kafka en croyant couvrir un e-mail ou un appel HTTP fait pendant le traitement : la garantie s'arrête aux topics et aux stores de Kafka"
+contexts: [backend, infra, data]
+seenIn:
+  - where: Apache Kafka
+    how: "Au moins une fois par défaut ; producteur idempotent (par défaut depuis Kafka 3.0) et transactions pour « exactly-once » de Kafka à Kafka ; `processing.guarantee=exactly_once_v2` dans Kafka Streams"
+  - where: RabbitMQ
+    how: "Avec les accusés de réception, au moins une fois ; sans, au plus une fois. Un message renvoyé porte le drapeau `redelivered`"
+  - where: Amazon SQS
+    how: "Files standard : au moins une fois, avec des doublons possibles. Files FIFO : pas de doublon introduit par un nouvel envoi dans un intervalle de 5 minutes"
+  - where: Google Cloud Pub/Sub
+    how: "Option « exactly-once delivery » : pas de nouvelle livraison après un acquittement réussi, dans une même région et pour les abonnements pull seulement"
+related:
+  - { id: idempotency, rel: combined-with, note: "au moins une fois + effet idempotent : l'effet n'a lieu qu'une fois" }
+  - { id: idempotent-consumer, rel: combined-with, note: "le consommateur garde les identifiants déjà traités, dans la même transaction que l'effet" }
+  - { id: transactional-outbox, rel: combined-with, note: "côté producteur : publier au moins une fois ce qui a été validé en base" }
+  - { id: retry, rel: combined-with, note: "au moins une fois, c'est renvoyer jusqu'à confirmation" }
+  - { id: publish-subscribe, rel: combined-with, note: "la garantie se négocie entre le broker et chaque abonné" }
+  - { id: event-driven, rel: part-of, note: "chaque flèche d'une architecture orientée événements a sa sémantique de livraison" }
+code:
+  ts: patterns/ts/src/distribue/delivery-semantics/delivery.ts
+  java: patterns/java/core/src/main/java/patterns/distribue/delivery_semantics/Delivery.java
+  python: patterns/python/src/patterns/distribue/delivery_semantics.py
+  rust: patterns/rust/src/distribue/delivery_semantics.rs
+sources: [gray-1978-notes-db-os, halpern-moses-1990-common-knowledge, fekete-1993-reliable-communication, saltzer-1984-end-to-end, kafka-design-delivery-semantics, kafka-producer-javadoc, kafka-streams-exactly-once, rabbitmq-reliability, aws-sqs-at-least-once, gcp-pubsub-exactly-once, rabbitmq-effectively-once, gcp-dataflow-exactly-once]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Quand une commande est payée, le service de commande publie « commande 42 payée ». Le service des billets consomme ce message et émet le billet. Le consommateur reçoit le message, puis s'arrête (déploiement, mémoire saturée) avant d'avoir tout fini. Au redémarrage, deux issues possibles : le billet n'est jamais émis, ou il l'est deux fois. Laquelle des deux dépend d'une seule ligne : **quand** le consommateur dit au broker « c'est bon ». Supposer qu'aucune panne ne tombe entre les deux, c'est la première des <Ref id="fallacies-of-distributed-computing">illusions du distribué</Ref>.
+
+<div class="pseudo">
+
+Avant : l'accusé de réception placé sans y penser
+
+```text
+message ← broker.recevoir()
+broker.acquitter(message)     // le broker l'oublie
+émettre_billet(message)       // panne ici : billet perdu
+
+// ou bien, dans l'autre ordre :
+émettre_billet(message)
+broker.acquitter(message)     // panne avant : message relivré,
+                              // billet émis deux fois
+```
+
+</div>
+
+## Solution
+
+### Les trois promesses
+
+La documentation de Kafka les définit ainsi :
+
+- **au plus une fois** (*at most once*) : « les messages peuvent être perdus, mais ne sont jamais relivrés » ;
+- **au moins une fois** (*at least once*) : « les messages ne sont jamais perdus, mais peuvent être relivrés » ;
+- **exactement une fois** (*exactly once*) : « chaque message est traité une fois et une seule ».
+
+Elle ajoute aussitôt : *« Many systems claim to provide "exactly-once" delivery semantics, but it is important to read the fine print »*. Beaucoup de systèmes l'annoncent, il faut lire les conditions.
+
+### Pourquoi « exactement une fois » ne se garantit pas sur le réseau seul
+
+Trois résultats, du plus ancien au plus récent :
+
+- **Le paradoxe des deux généraux** (Jim Gray, 1978). Deux camps ne communiquent que par des messagers qui peuvent se perdre. Gray montre qu'aucun protocole **de longueur fixe** ne leur permet d'être sûrs d'attaquer ensemble : le dernier messager peut toujours se perdre. Halpern et Moses (1984, revu en 1990) généralisent : sur un réseau qui peut perdre des messages, la connaissance commune (« je sais que tu sais que je sais… ») ne s'atteint pas. Chaque accusé de réception peut lui-même se perdre : aucun nombre fini d'échanges ne donne aux deux camps une certitude partagée.
+- **La panne des processus** (Fekete, Lynch, Mansour et Spinelli, 1993). Ils prouvent qu'aucun protocole de communication fiable ne résiste aux pannes des machines qui l'exécutent, si rien ne survit à la panne. Leur exigence est pourtant faible : chaque message livré au plus une fois, et ceux envoyés après la dernière panne livrés exactement une fois. Les protocoles réels s'en sortent avec une mémoire **non volatile** (disque, numéro d'incarnation) ou une horloge, ou acceptent de rares erreurs.
+- **L'argument de bout en bout** (Saltzer, Reed et Clark, 1984). Même si le réseau supprimait les doublons, l'application en crée elle-même par ses propres nouveaux essais, et ceux-là ressemblent à des messages différents. La suppression des doublons doit donc se faire **dans l'application**, qui seule sait reconnaître deux fois la même intention.
+
+Gray donne aussi la sortie : en acceptant un nombre de messages non borné et une mémoire durable de chaque côté, le **commit à deux phases** fait aboutir les deux camps ensemble. « Exactement une fois » devient possible quand l'effet et la trace de l'effet sont écrits **ensemble**, de façon durable, chez celui qui reçoit. C'est une propriété de l'**effet**, construite par les deux bouts, pas une propriété de la livraison.
+
+### Effectivement une fois
+
+D'où une formule souvent employée :
+
+<div class="pseudo">
+
+L'essentiel, en règles
+
+```text
+au plus une fois     acquitter, PUIS traiter     perte possible
+au moins une fois    traiter, PUIS acquitter     doublon possible
+« exactement une fois » de l'effet =
+    au moins une fois
+  + effet idempotent, ou déduplication par identifiant MÉTIER
+    écrite dans la même transaction que l'effet
+```
+
+</div>
+
+La documentation de RabbitMQ appelle cela *effectively-once* : le résultat apparaît une fois, jamais doublé, jamais perdu, **sans** que le traitement soit exécuté une seule fois. Après une panne, il peut être relancé. Elle précise que le « exactly-once » transactionnel de Kafka a la même propriété : ce qui est garanti, c'est l'effet validé en aval, pas le nombre d'exécutions. La documentation de Google Cloud Dataflow le dit dans les mêmes termes : traité au moins une fois, validé exactement une fois.
+
+```mermaid
+sequenceDiagram
+  participant B as Broker
+  participant C as Consommateur
+  participant D as Base des billets
+  B->>C: « commande 42 payée » (livraison 1)
+  C->>D: billet pour order-42 (s'il n'existe pas)
+  Note over C: panne avant l'acquittement
+  B->>C: « commande 42 payée » (livraison 2)
+  C->>D: billet pour order-42 (s'il n'existe pas)
+  D-->>C: déjà là : rien à faire
+  C->>B: acquitter
+```
+
+### Où placer l'accusé de réception
+
+| Ordre | Panne entre les deux | Sémantique | Pour quoi |
+|---|---|---|---|
+| Acquitter, puis traiter | message perdu | au plus une fois | métriques, données remplacées très vite |
+| Traiter, puis acquitter | message relivré | au moins une fois | tout effet qui compte, avec un traitement idempotent |
+| Effet et position lue dans la même transaction | ni perte ni doublon | exactement une fois de l'effet | quand l'effet et la position vont dans le même stockage |
+
+RabbitMQ le dit sans détour : un consommateur ne devrait pas acquitter un message avant d'en avoir fait ce qu'il devait (l'enregistrer, le transmettre). La troisième ligne est celle de la documentation du consommateur Kafka : ranger la position lue (*offset*) **dans le même stockage** que le résultat, en une seule écriture atomique.
+
+### Ce que Kafka appelle « exactly-once »
+
+D'après sa documentation (version 4.4) :
+
+1. **Le producteur idempotent** (depuis Kafka 0.11, activé par défaut depuis 3.0) : le broker donne un identifiant au producteur et écarte les doublons grâce à un numéro de séquence. Un nouvel essai **du client Kafka** ne crée plus de doublon dans le journal. Limites écrites dans la Javadoc : l'idempotence ne vaut que **pour une même session** du producteur, et un renvoi **par l'application** n'est pas dédupliqué.
+2. **Les transactions** : écrire dans plusieurs partitions, et enregistrer la position du consommateur, en une seule transaction. C'est ce qui rend « lire, traiter, écrire » exact **de Kafka à Kafka**. Le consommateur doit lire en `read_committed` ; le niveau par défaut, `read_uncommitted`, montre aussi les messages des transactions annulées.
+3. **Kafka Streams** : `processing.guarantee=exactly_once_v2` (le défaut est `at_least_once`). La garantie porte sur le topic de sortie et les *state stores*.
+4. **Vers un autre système** : la documentation dit qu'exactement une fois vers d'autres destinations « demande en général la coopération de ces systèmes », par exemple ranger la position avec le résultat. Un e-mail envoyé ou une API appelée pendant le traitement peut être répété : Kafka ne le voit pas.
+
+## Code
+
+Une simulation sans réseau. Le broker garde un message tant qu'il n'est pas acquitté. Une panne est simulée entre les deux étapes du consommateur.
+
+Le broker, et l'identifiant qu'il donne à chaque envoi :
+
+<CodeTabs region="broker" />
+
+Les deux ordres possibles, qui ne diffèrent que par la place de `ack` :
+
+<CodeTabs region="consumers">
+	<Fragment slot="ts">
+		**En TypeScript**, la panne est une exception levée par `between`. Le test vérifie qu'elle remonte, puis rappelle le consommateur, comme après un redémarrage.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, `between` est un `Runnable` ; la panne est une `IllegalStateException`. Le code des deux consommateurs est identique à deux lignes près : c'est tout le propos.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, `between` est n'importe quel appelable, et l'opérateur `:=` reçoit et teste le message en une ligne.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, la panne est une valeur, `Err(Crash)`, et l'opérateur `?` interrompt la fonction à cet endroit. Le compilateur oblige l'appelant à traiter le `Result` : un arrêt en cours de route ne peut pas passer inaperçu.
+	</Fragment>
+</CodeTabs>
+
+Deux effets. Le premier ajoute un billet à chaque appel. Le second est idempotent : il s'appuie sur l'identifiant **métier** (la commande), pas sur l'identifiant du message. Le test le montre : quand le producteur renvoie, le broker crée un **nouveau** message, avec un autre identifiant.
+
+<CodeTabs region="effects" />
+
+Ici, l'idempotence tient à une liste en mémoire. En vrai, le test « déjà émis ? » et l'émission doivent être une seule écriture : une contrainte d'unicité sur la commande, ou la table des messages traités du <Ref id="idempotent-consumer" />, dans la même transaction que l'effet. Les détails sont dans la fiche <Ref id="idempotency" />.
+
+## Compromis
+
+- **Gagné** (avec au moins une fois + idempotence) : aucune perte, aucun double effet, avec un broker ordinaire et sans transaction distribuée.
+- **Payé** : chaque consommateur doit être idempotent, et chaque message porter un identifiant métier stable. Il faut stocker et purger les identifiants traités. Au plus une fois coûte moins, mais perd des messages à chaque panne.
+- **La limite** : les garanties « exactly-once » des brokers s'arrêtent à leur frontière (Kafka à Kafka, une région Pub/Sub, une fenêtre de 5 minutes pour SQS FIFO). Dès que l'effet sort, la responsabilité revient au consommateur.
+
+## Pièges courants
+
+- **Acquitter trop tôt.** Un client qui acquitte automatiquement à la réception (ou un *auto-commit* de position avant la fin du traitement) donne au plus une fois sans qu'on l'ait choisi. La Javadoc du consommateur Kafka prévient : avec l'*auto-commit*, il faut avoir traité tout ce que `poll` a renvoyé avant l'appel suivant, sinon des messages manquent.
+- **Dédupliquer sur l'identifiant du message.** Un renvoi par le producteur, ou une publication doublée par une <Ref id="transactional-outbox">outbox</Ref>, crée un message neuf avec un identifiant neuf. Seul un identifiant **métier** (commande 42) reconnaît la même intention.
+- **Croire qu'« exactly-once » couvre les effets de bord.** Kafka Streams, Dataflow et les streams RabbitMQ garantissent le résultat écrit **chez eux**. Le traitement peut être rejoué : un e-mail ou un appel HTTP fait au milieu peut partir deux fois. Dataflow va jusqu'à écrire qu'un effet de bord peut causer une perte de données.
+- **Faire confiance au drapeau « déjà livré ».** RabbitMQ pose `redelivered` sur un message renvoyé, mais le message a pu ne jamais atteindre un consommateur. Sa documentation recommande un consommateur idempotent plutôt qu'une déduplication fondée sur ce drapeau.
+- **Confondre livraison et traitement.** « Livré exactement une fois » au consommateur ne dit rien de ce qu'il en fait : s'il plante après l'effet, le problème revient. C'est l'effet qu'il faut rendre unique.
+- **Confondre avec la cohérence.** Recevoir chaque message une fois ne dit pas **quand** les autres services voient le résultat, ni dans quel ordre. C'est le sujet des <Ref id="consistency-models">modèles de cohérence</Ref>.

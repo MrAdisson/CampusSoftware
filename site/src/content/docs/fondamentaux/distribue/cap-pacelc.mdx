@@ -1,0 +1,159 @@
+---
+title: CAP & PACELC
+description: "Pendant une coupure réseau, un système réparti doit choisir entre répondre partout et rester linéarisable. Hors coupure, PACELC ajoute le choix entre latence et cohérence."
+aka: [Théorème CAP, Conjecture de Brewer, PACELC]
+tldr: "**CAP** (Brewer, 2000 ; prouvé par Gilbert et Lynch, 2002) : quand le réseau coupe le système en deux, on ne peut pas à la fois répondre sur tout nœud en état de marche (**A**) et rester **linéarisable** (**C**). Le C n'est pas celui d'ACID. « Choisir 2 sur 3 » est trompeur : on ne choisit qu'**au moment d'une coupure**, et opération par opération. **PACELC** (Abadi) complète : s'il y a coupure, A ou C ; **sinon**, latence (L) ou cohérence (C), un choix qui se paie tous les jours."
+signals:
+  - "Quelqu'un justifie un choix de base de données par « elle est AP » ou « elle est CP »"
+  - "On réplique entre deux régions et on veut à la fois des écritures partout et aucune survente"
+  - "Une partie du système devient indisponible quand le lien entre deux centres de données coupe"
+  - "La latence d'écriture augmente dès qu'on active la réplication synchrone"
+useWhen:
+  - "On conçoit une réplication entre centres de données ou entre régions"
+  - "On choisit le comportement d'une opération quand une copie ne répond plus : refuser ou répondre avec une donnée peut-être périmée"
+  - "On compare des bases de données réparties sur leurs réglages de cohérence et de latence"
+avoidWhen:
+  - "Classer une base entière en « CP » ou « AP » : le classement dépend de l'opération et du réglage, et beaucoup de systèmes ne sont ni l'un ni l'autre au sens du théorème"
+  - "Raisonner avec CAP sur des transactions qui touchent plusieurs objets, des pannes de nœuds ou la latence : le théorème ne parle que d'un registre et de coupures réseau. Voir [[consistency-models]]"
+  - "Une seule base sans réplique : il n'y a pas de coupure entre copies à arbitrer"
+contexts: [backend, data, infra]
+seenIn:
+  - where: etcd
+    how: "Lectures linéarisables par défaut ; pendant une coupure, le côté minoritaire ne répond plus et le côté majoritaire continue : le comportement que CAP appelle « C plutôt que A »"
+  - where: Apache Cassandra
+    how: "Niveau de cohérence choisi par requête (`ONE`, `QUORUM`, `LOCAL_QUORUM`…) : le même cluster arbitre différemment selon l'opération"
+  - where: Amazon DynamoDB
+    how: "Tables globales : réplication éventuelle entre régions par défaut, ou forte en option, qui attend une autre région avant de répondre"
+related:
+  - { id: consistency-models, rel: combined-with, note: "le C de CAP n'est qu'un modèle parmi d'autres, le plus fort pour un objet" }
+  - { id: fallacies-of-distributed-computing, rel: combined-with, note: "« le réseau est fiable » : CAP dit ce qu'il en coûte quand il ne l'est pas" }
+  - { id: compensating-transaction, rel: combined-with, note: "choisir A pendant la coupure, puis compenser les erreurs à la reprise" }
+  - { id: leader-election, rel: combined-with, note: "le côté qui a la majorité continue, l'autre s'arrête : C plutôt que A" }
+  - { id: read-replicas, rel: combined-with, note: "le choix « ELC » au quotidien : lire vite une copie, ou attendre la copie à jour" }
+  - { id: architecture-characteristics, rel: part-of, note: "disponibilité, cohérence et latence sont des caractéristiques à arbitrer" }
+sources: [brewer-2000-podc-keynote, gilbert-lynch-2002-cap, brewer-2012-cap-twelve-years, kleppmann-2015-cp-ap, abadi-2010-pacelc-blog, abadi-2012-pacelc, gilbert-lynch-2012-perspectives, etcd-failure-modes, etcd-api-guarantees, cassandra-guarantees, dynamodb-read-consistency]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+La billetterie s'étend à deux centres de données, Paris et Lyon, chacun avec une copie du stock de places. Un soir de mise en vente, le lien entre les deux tombe. Chaque centre continue de recevoir des acheteurs. Il ne reste qu'une place pour le concert.
+
+<div class="pseudo">
+
+Avant : on veut tout, partout, tout le temps
+
+```text
+Paris : vendre(place 1)     // Lyon ne le saura pas avant la reprise
+Lyon  : vendre(place 1)     // vendue deux fois
+// ou bien
+Lyon  : refuser les ventes  // Lyon marche, mais ne répond plus
+```
+
+</div>
+
+Il n'y a pas de troisième voie : pendant la coupure, soit Lyon répond avec ce qu'il sait (et peut se tromper), soit il refuse de répondre. C'est le contenu du théorème CAP. L'ignorer, c'est découvrir le choix en production, le soir où il se fait par défaut.
+
+## Solution
+
+### Ce que dit le théorème
+
+**Brewer, 2000.** Eric Brewer énonce la conjecture dans sa conférence invitée au symposium PODC du 19 juillet 2000, « Towards Robust Distributed Systems ». La diapositive dit :
+
+> **The CAP Theorem.** Consistency, Availability, Tolerance to network Partitions. *« Theorem: You can have at most two of these properties for any shared-data system »*
+
+Brewer précise en 2012 que l'idée date de l'automne 1998 et a été publiée en 1999, avant cette conférence. Sur les mêmes diapositives, elle prolonge son opposition entre ACID et BASE (*Basically Available, Soft state, Eventual consistency*).
+
+**Gilbert et Lynch, 2002.** Seth Gilbert et Nancy Lynch (MIT) en donnent une version formelle et la prouvent. Leur théorème 1 : *« It is impossible in the asynchronous network model to implement a read/write data object that guarantees the following properties: Availability, Atomic consistency, in all fair executions (including those in which messages are lost). »* Les trois lettres y ont un sens précis :
+
+- **C, cohérence** : la donnée est **atomique**, c'est-à-dire **linéarisable**. Il existe un ordre total des opérations, chacune semblant avoir lieu en un instant ; une lecture qui commence après la fin d'une écriture voit cette écriture ou une plus récente (voir <Ref id="consistency-models" />).
+- **A, disponibilité** : *« every request received by a non-failing node in the system must result in a response »*. **Tout** nœud non défaillant qui reçoit une requête doit répondre, sans limite de temps. Qu'un seul nœud réponde ne suffit pas.
+- **P, tolérance au partitionnement** : le réseau peut perdre autant de messages qu'il veut entre deux groupes de nœuds.
+
+La preuve tient en quelques lignes : un groupe reçoit une écriture, l'autre une lecture, aucun message ne passe. La lecture doit répondre (A) et ne peut pas connaître l'écriture : elle renvoie l'ancienne valeur, ce qui viole C. Gilbert et Lynch notent aussi que Brewer n'exigeait au départ qu'une réponse pour **presque** toutes les requêtes. Dix ans plus tard (2012), ils présentent CAP comme un cas d'un résultat plus général : dans un système réparti peu fiable, on ne peut pas garantir à la fois la **sûreté** (aucune réponse fausse : C) et la **vivacité** (toute requête finit par avoir une réponse : A).
+
+**Le C de CAP n'est pas le C d'ACID.** Dans ACID, la cohérence veut dire qu'une transaction respecte les règles de la base (clés uniques, contraintes). Dans CAP, c'est la linéarisabilité d'un seul objet. Gilbert et Lynch le signalent dès 2002. Brewer (2012) décrit le C de CAP comme une cohérence « à copie unique », sous-ensemble strict de la cohérence d'ACID ; Kleppmann (2015) écrit plus sèchement qu'il n'a *« nothing to do with the C in ACID »*.
+
+### Pourquoi « choisir 2 sur 3 » est trompeur
+
+Brewer lui-même, en 2012 : *« The "2 of 3" formulation was always misleading because it tended to oversimplify the tensions among properties. »* Il donne trois raisons :
+
+1. **Les coupures sont rares.** Hors coupure, rien n'oblige à renoncer à C ou à A. CAP n'interdit qu'une toute petite partie des conceptions possibles : la disponibilité et la cohérence parfaites **pendant** une coupure.
+2. **Le choix se fait finement** : par sous-système, par opération, voire par donnée ou par utilisateur.
+3. **Les trois propriétés sont continues**, pas binaires : la disponibilité va de 0 à 100 %, il existe de nombreux niveaux de cohérence, et les nœuds peuvent même ne pas s'accorder sur l'existence d'une coupure.
+
+Il ajoute qu'on ne « choisit » pas vraiment P : on ne décide pas qu'il n'y aura pas de coupure. Un système « CA » qui en subit une doit bien choisir entre C et A à ce moment-là. En pratique, la coupure se décide sur un **délai dépassé** : annuler l'opération (moins de A) ou la poursuivre (risque sur C). Brewer propose donc de **gérer** la coupure : la détecter, passer dans un mode qui limite certaines opérations, puis rétablir la cohérence et **compenser** les erreurs à la reprise. Son exemple : la surréservation des avions, corrigée à l'embarquement par une compensation des passagers en trop.
+
+### La critique de Kleppmann
+
+Dans « Please stop calling databases CP or AP » (2015), Martin Kleppmann montre que les étiquettes CP et AP décrivent mal les systèmes réels :
+
+- le modèle de CAP est **un seul registre** en lecture et écriture : les transactions sur plusieurs objets sont hors sujet ;
+- la seule panne considérée est la **coupure réseau**, pas la panne de nœud ni le disque plein ;
+- CAP ne dit **rien de la latence** : un système « disponible » au sens de CAP peut mettre deux minutes à répondre ;
+- une base à **un seul leader** n'est pas disponible au sens de CAP (le côté coupé du leader ne peut pas écrire), et si l'on y lit des réplicas asynchrones, elle n'est pas linéarisable non plus : **ni CP ni AP** ;
+- même ZooKeeper, rangé d'habitude en « CP », ne fait pas de lectures linéarisables par défaut ; il faut un `sync` avant la lecture.
+
+Sa conclusion : *« The fact that we haven't been able to classify even one datastore as unambiguously "AP" or "CP" should be telling us something »*. Il propose de parler plutôt de modèles de cohérence précis et de latence.
+
+### PACELC
+
+Daniel Abadi propose PACELC dans un billet de blog d'avril 2010, puis le formalise dans *IEEE Computer* en février 2012 :
+
+> *« if there is a partition (P), how does the system trade off availability and consistency (A and C); else (E), when the system is running normally in the absence of partitions, how does the system trade off latency (L) and consistency (C)? »*
+
+Son argument : dès qu'on réplique, garder les copies cohérentes demande d'attendre (une copie lointaine, un quorum, un leader). Ce coût en **latence** existe **en permanence**, alors que CAP ne parle que des rares coupures. Pour Abadi, ce compromis quotidien a plus pesé sur la conception des bases réparties que CAP lui-même.
+
+```mermaid
+flowchart TD
+  Q{Coupure réseau<br/>entre les copies ?}
+  Q -- oui : P --> A1[A : répondre partout,<br/>données peut-être périmées]
+  Q -- oui : P --> C1[C : rester linéarisable,<br/>le côté coupé refuse]
+  Q -- non : E --> L2[L : répondre vite<br/>depuis la copie proche]
+  Q -- non : E --> C2[C : attendre la copie<br/>à jour ou le quorum]
+```
+
+<div class="pseudo">
+
+L'essentiel, en règles
+
+```text
+pendant une coupure (P)    A : répondre partout, risquer le périmé
+                           C : rester linéarisable, refuser d'un côté
+sinon (E)                  L : répondre vite depuis une copie
+                           C : attendre la coordination
+le choix se fait           par opération, pas par base
+```
+
+</div>
+
+### Classer une base : avec la source et le réglage
+
+Les classements ci-dessous valent **pour la configuration indiquée**, d'après la source citée. Ils ne disent rien des autres réglages ni des versions plus récentes.
+
+| Système | Ce qu'en dit la source | Configuration |
+|---|---|---|
+| Dynamo, Cassandra, Riak | PA/EL selon Abadi (2012) | versions **par défaut** de 2012 ; réglables avec R + W, sans atteindre la cohérence de Gilbert et Lynch selon lui |
+| VoltDB/H-Store, Megastore, BigTable, HBase | PC/EC selon Abadi (2012) | 2012 |
+| PNUTS (Yahoo) | PC/EL selon Abadi (2012) | 2012 |
+| MongoDB | PA/EC selon Abadi (2012) | version de 2012 ; Abadi note qu'elle n'est pas disponible au sens strict de CAP |
+| ZooKeeper | ni CP ni AP par défaut, selon Kleppmann (2015) | CP pour les lectures précédées de `sync` ; AP pour les lectures en mode lecture seule (3.4.0 et plus) |
+| etcd | lectures linéarisables par défaut ; pendant une coupure, le côté minoritaire n'est plus disponible (documentation 3.6) | lectures `serializable` : plus rapides, possiblement périmées |
+| Cassandra | « choisit la disponibilité et la tolérance au partitionnement » selon sa documentation | avec `QUORUM` en lecture et en écriture, la lecture voit l'écriture, mais selon Kleppmann les opérations en quorum ne sont plus disponibles côté minoritaire |
+
+La dernière ligne illustre le problème : le même cluster Cassandra se comporte en « AP » avec `ONE` et ne l'est plus avec `QUORUM`.
+
+## Compromis
+
+- **Gagné** : un vocabulaire pour poser **la** question qui compte en réplication : pendant une coupure, cette opération répond-elle ou attend-elle ? Et hors coupure, combien de latence pour quelle cohérence ?
+- **Payé** : le théorème est étroit (un registre, des coupures, pas de latence). Utilisé hors de ce cadre, il donne de fausses certitudes.
+- **La limite** : CAP et PACELC ne remplacent pas le choix d'un modèle de cohérence précis par donnée, ni la conception de la reprise après coupure (fusion des copies, compensation).
+
+## Pièges courants
+
+- **« Choisir CA. »** On ne choisit pas l'absence de coupure. Un système conçu sans y penser fera le choix au hasard le jour où elle arrive. Brewer : choisir CA n'a de sens que si une coupure est bien moins probable que les autres pannes graves.
+- **Confondre le C de CAP et celui d'ACID.** Une base ACID n'est pas « C » au sens de CAP pour autant : Kleppmann rappelle que l'isolation par instantané (*snapshot isolation*) n'est pas linéarisable.
+- **Confondre A de CAP et haute disponibilité.** Un système qui bascule sur un nouveau leader en 30 secondes est « hautement disponible » pour un SLO, mais pas disponible au sens de CAP. Et un système disponible au sens de CAP peut être inutilisable s'il répond trop lentement.
+- **Coller une étiquette à une base entière.** Cassandra avec `ONE` et avec `QUORUM`, etcd avec une lecture linéarisable ou `serializable` : la même base, des comportements différents. Classer l'**opération** et son réglage.
+- **Oublier le « sinon ».** La plupart du temps il n'y a pas de coupure, et c'est la latence de la réplication synchrone ou du quorum qui se paie. C'est le E de PACELC, et c'est souvent lui qui décide.
+- **Croire que A protège les invariants.** Rester disponible pendant la coupure, c'est accepter de violer des invariants (la dernière place vendue deux fois) et de les réparer ensuite. Brewer : il faut alors connaître **tous** ses invariants, ce qui est difficile ; un système cohérent les protège même quand on les ignore.

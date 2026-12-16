@@ -1422,3 +1422,335 @@ fowler-separated-interface:
   url: https://martinfowler.com/eaaCatalog/separatedInterface.html
   type: doc
   note: Déclarer l'interface dans un paquet, l'implémenter dans un autre
+
+rfc9110-idempotent-methods:
+  title: "RFC 9110, HTTP Semantics, §9.2 Common Method Properties"
+  author: Fielding, Nottingham, Reschke (IETF)
+  year: 2022
+  url: https://www.rfc-editor.org/rfc/rfc9110.html#name-common-method-properties
+  type: doc
+  origin: true
+  note: Définitions de « safe » (§9.2.1) et « idempotent » (§9.2.2)
+
+rfc5789-patch:
+  title: "RFC 5789, PATCH Method for HTTP"
+  author: Dusseault, Snell (IETF)
+  year: 2010
+  url: https://www.rfc-editor.org/rfc/rfc5789.html
+  type: doc
+  note: « PATCH is neither safe nor idempotent »
+
+ietf-idempotency-key-draft:
+  title: "The Idempotency-Key HTTP Header Field (draft-ietf-httpapi-idempotency-key-header)"
+  author: Jena, Dalal, Tishkin (IETF, groupe httpapi)
+  year: 2026
+  url: https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/
+  type: doc
+  note: Brouillon de travail, révision -09 du 21 novembre 2026 ; pas encore une RFC
+
+stripe-idempotent-requests:
+  title: Idempotent requests
+  author: Stripe (référence de l'API)
+  url: https://docs.stripe.com/api/idempotent_requests
+  type: doc
+
+stripe-low-level-errors:
+  title: Low-level error handling
+  author: Stripe
+  url: https://docs.stripe.com/error-low-level
+  type: doc
+
+aws-builders-idempotent-apis:
+  title: Making retries safe with idempotent APIs
+  author: Malcolm Featonby (Amazon Builders' Library)
+  url: https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/
+  type: article
+
+brandur-2017-idempotency-keys:
+  title: Implementing Stripe-like Idempotency Keys in Postgres
+  author: Brandur Leach
+  year: 2017
+  url: https://brandur.org/idempotency-keys
+  type: article
+
+postgresql-insert-on-conflict:
+  title: "INSERT, clause ON CONFLICT"
+  author: PostgreSQL Global Development Group
+  url: https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT
+  type: doc
+# — Sémantiques de livraison —
+
+gray-1978-notes-db-os:
+  title: "Notes on Data Base Operating Systems (§5.8.3.3, The Generals Paradox)"
+  author: Jim Gray
+  year: 1978
+  url: https://jimgray.azurewebsites.net/papers/dbos.pdf
+  type: article
+  note: "Dans Operating Systems: An Advanced Course, LNCS 60 ; le paradoxe des deux généraux, puis le commit à deux phases"
+
+halpern-moses-1990-common-knowledge:
+  title: Knowledge and Common Knowledge in a Distributed Environment
+  author: Joseph Y. Halpern, Yoram Moses
+  year: 1990
+  url: https://arxiv.org/abs/cs/0006009
+  type: article
+  note: Journal of the ACM 37(3) ; première version à PODC 1984
+
+fekete-1993-reliable-communication:
+  title: The Impossibility of Implementing Reliable Communication in the Face of Crashes
+  author: Alan Fekete, Nancy Lynch, Yishay Mansour, John Spinelli
+  year: 1993
+  url: https://groups.csail.mit.edu/tds/papers/Lynch/jacm93.pdf
+  type: article
+  note: Journal of the ACM 40(5)
+
+saltzer-1984-end-to-end:
+  title: End-to-End Arguments in System Design
+  author: J. H. Saltzer, D. P. Reed, D. D. Clark
+  year: 1984
+  url: https://web.mit.edu/Saltzer/www/publications/endtoend/endtoend.pdf
+  type: article
+  note: ACM Transactions on Computer Systems 2(4) ; voir « Duplicate message suppression »
+
+kafka-design-delivery-semantics:
+  title: "Kafka Design, Message Delivery Semantics et Using Transactions"
+  author: Apache Kafka (documentation 4.4)
+  url: https://kafka.apache.org/44/design/design/
+  type: doc
+
+kafka-producer-javadoc:
+  title: KafkaProducer (Javadoc, idempotent and transactional producer)
+  author: Apache Kafka (documentation 4.4)
+  url: https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/producer/KafkaProducer.html
+  type: doc
+
+kafka-streams-exactly-once:
+  title: "Kafka Streams Core Concepts, Processing Guarantees"
+  author: Apache Kafka (documentation 4.4)
+  url: https://kafka.apache.org/44/streams/core-concepts/
+  type: doc
+
+rabbitmq-reliability:
+  title: Reliability Guide
+  author: RabbitMQ
+  url: https://www.rabbitmq.com/docs/reliability
+  type: doc
+
+aws-sqs-at-least-once:
+  title: Amazon SQS at-least-once delivery
+  author: Amazon Web Services
+  url: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues-at-least-once-delivery.html
+  type: doc
+
+gcp-pubsub-exactly-once:
+  title: Exactly-once delivery
+  author: Google Cloud Pub/Sub
+  url: https://docs.cloud.google.com/pubsub/docs/exactly-once-delivery
+  type: doc
+
+rabbitmq-effectively-once:
+  title: Effectively-Once Stream Processing
+  author: RabbitMQ (documentation 4.4)
+  url: https://www.rabbitmq.com/docs/stream-effectively-once-processing
+  type: doc
+
+gcp-dataflow-exactly-once:
+  title: Exactly-once in Dataflow
+  author: Google Cloud
+  url: https://docs.cloud.google.com/dataflow/docs/concepts/exactly-once
+  type: doc
+# — Modèles de cohérence —
+
+herlihy-wing-1990-linearizability:
+  title: "Linearizability: A Correctness Condition for Concurrent Objects"
+  author: Maurice P. Herlihy, Jeannette M. Wing
+  year: 1990
+  url: https://cs.brown.edu/people/mph/HerlihyW90/p463-herlihy.pdf
+  type: article
+  origin: true
+  note: ACM Transactions on Programming Languages and Systems 12(3)
+
+terry-1994-session-guarantees:
+  title: Session Guarantees for Weakly Consistent Replicated Data
+  author: Douglas B. Terry, Alan J. Demers, Karin Petersen, Mike J. Spreitzer, Marvin M. Theimer, Brent B. Welch
+  year: 1994
+  url: https://www.cs.cornell.edu/courses/cs734/2000FA/cached%20papers/SessionGuaranteesPDIS_1.html
+  type: article
+  note: PDIS 1994 (Xerox PARC, projet Bayou) ; copie hébergée par Cornell
+
+vogels-2008-eventually-consistent:
+  title: Eventually Consistent, Revisited
+  author: Werner Vogels
+  year: 2008
+  url: https://www.allthingsdistributed.com/2008/12/eventually_consistent.html
+  type: article
+  note: Version revue de l'article paru dans ACM Queue
+
+jepsen-consistency-models:
+  title: Consistency Models
+  author: Jepsen (Kyle Kingsbury)
+  url: https://jepsen.io/consistency/models
+  type: doc
+  note: La carte cliquable des modèles et de leur disponibilité
+
+bailis-2014-linearizability-serializability:
+  title: Linearizability versus Serializability
+  author: Peter Bailis
+  year: 2014
+  url: https://www.bailis.org/blog/linearizability-versus-serializability/
+  type: article
+
+brewer-2012-cap-twelve-years:
+  title: "CAP Twelve Years Later: How the \"Rules\" Have Changed"
+  author: Eric Brewer
+  year: 2012
+  url: https://www.infoq.com/articles/cap-twelve-years-later-how-the-rules-have-changed/
+  type: article
+  note: Paru d’abord dans IEEE Computer ; republié par InfoQ le 30 mai 2012
+
+abadi-2012-pacelc:
+  title: "Consistency Tradeoffs in Modern Distributed Database System Design"
+  author: Daniel J. Abadi
+  year: 2012
+  url: https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf
+  type: article
+  note: IEEE Computer, février 2012 ; l'article qui formalise PACELC
+
+kleppmann-2015-cp-ap:
+  title: Please stop calling databases CP or AP
+  author: Martin Kleppmann
+  year: 2015
+  url: https://martin.kleppmann.com/2015/05/11/please-stop-calling-databases-cp-or-ap.html
+  type: article
+
+postgresql-replication-consistency:
+  title: "Log-Shipping Standby Servers (§26.2.8 Synchronous Replication, §26.2.9 Read-Your-Writes Consistency)"
+  author: PostgreSQL Global Development Group (documentation 19)
+  url: https://www.postgresql.org/docs/current/warm-standby.html
+  type: doc
+
+postgresql-hot-standby:
+  title: Hot Standby
+  author: PostgreSQL Global Development Group
+  url: https://www.postgresql.org/docs/current/hot-standby.html
+  type: doc
+
+dynamodb-read-consistency:
+  title: DynamoDB read consistency
+  author: Amazon Web Services
+  url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html
+  type: doc
+
+mongodb-causal-consistency:
+  title: Causal Consistency and Read and Write Concerns
+  author: MongoDB
+  url: https://www.mongodb.com/docs/manual/core/causal-consistency-read-write-concerns/
+  type: doc
+
+etcd-api-guarantees:
+  title: etcd API guarantees
+  author: etcd (documentation 3.6)
+  url: https://etcd.io/docs/v3.6/learning/api_guarantees/
+  type: doc
+
+spanner-external-consistency:
+  title: TrueTime and external consistency
+  author: Google Cloud Spanner
+  url: https://docs.cloud.google.com/spanner/docs/true-time-external-consistency
+  type: doc
+# — CAP et PACELC —
+
+brewer-2000-podc-keynote:
+  title: Towards Robust Distributed Systems (conférence invitée, PODC 2000)
+  author: Eric A. Brewer
+  year: 2000
+  url: https://people.eecs.berkeley.edu/~brewer/cs262b-2004/PODC-keynote.pdf
+  type: talk
+  origin: true
+  note: Les diapositives du 19 juillet 2000, où apparaît « The CAP Theorem »
+
+gilbert-lynch-2002-cap:
+  title: "Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services"
+  author: Seth Gilbert, Nancy Lynch
+  year: 2002
+  url: https://www.comp.nus.edu.sg/~gilbert/pubs/BrewersConjecture-SigAct.pdf
+  type: article
+  note: ACM SIGACT News 33(2) ; la preuve
+
+gilbert-lynch-2012-perspectives:
+  title: Perspectives on the CAP Theorem
+  author: Seth Gilbert, Nancy A. Lynch
+  year: 2012
+  url: https://groups.csail.mit.edu/tds/papers/Gilbert/Brewer2.pdf
+  type: article
+
+abadi-2010-pacelc-blog:
+  title: "Problems with CAP, and Yahoo's little known NoSQL system"
+  author: Daniel Abadi (DBMS Musings)
+  year: 2010
+  url: https://dbmsmusings.blogspot.com/2010/04/problems-with-cap-and-yahoos-little.html
+  type: article
+  note: Première proposition de PACELC, 23 avril 2010
+
+etcd-failure-modes:
+  title: Failure modes
+  author: etcd (documentation 3.6)
+  url: https://etcd.io/docs/v3.6/op-guide/failures/
+  type: doc
+
+cassandra-guarantees:
+  title: Guarantees
+  author: Apache Cassandra
+  url: https://cassandra.apache.org/doc/latest/cassandra/architecture/guarantees.html
+  type: doc
+# — Illusions de l'informatique répartie —
+
+deutsch-fallacies-nighthacks:
+  title: The Eight Fallacies of Distributed Computing
+  author: Peter Deutsch (page publiée sur le site de James Gosling)
+  url: https://nighthacks.com/jag/res/Fallacies.html
+  type: doc
+  origin: true
+
+vandenhoogen-2004-deutsch-fallacies:
+  title: "Deutsch's Fallacies, 10 Years After"
+  author: Ingrid Van Den Hoogen (Java Developer's Journal)
+  year: 2004
+  url: https://web.archive.org/web/20070811082651/http://java.sys-con.com/read/38665.htm
+  type: article
+  note: Copie archivée ; le récit avec les témoignages de Deutsch, Gosling et Gingell
+
+se-radio-470-deutsch:
+  title: "Episode 470: L. Peter Deutsch on the Fallacies of Distributed Computing"
+  author: Software Engineering Radio (Jeff Doolittle)
+  year: 2021
+  url: https://se-radio.net/2021/07/episode-470-l-peter-deutsch-on-the-fallacies-of-distributed-computing/
+  type: talk
+  note: Entretien avec Deutsch, transcription en ligne
+
+apnic-2025-fallacies:
+  title: "21 years and counting of 'eight fallacies of distributed computing'"
+  author: George Michaelson (blog de l'APNIC)
+  year: 2025
+  url: https://blog.apnic.net/2025/12/08/21-years-and-counting-of-eight-fallacies-of-distributed-computing/
+  type: article
+
+rotem-gal-oz-fallacies-explained:
+  title: Fallacies of Distributed Computing Explained
+  author: Arnon Rotem-Gal-Oz
+  url: https://lasr.cs.ucla.edu/classes/188_winter15/readings/fallacies.pdf
+  type: article
+  note: Livre blanc tiré de ses billets pour Dr. Dobb's ; copie hébergée par UCLA
+
+thoughtworks-2025-new-fallacies:
+  title: The three new fallacies of distributed computing
+  author: Thoughtworks Technology Podcast (Neal Ford, Mark Richards)
+  year: 2025
+  url: https://www.thoughtworks.com/insights/podcasts/technology-podcasts/three-new-fallacies-distributed-computing
+  type: talk
+
+aws-builders-timeouts-retries:
+  title: Timeouts, retries, and backoff with jitter
+  author: Marc Brooker (Amazon Builders' Library)
+  url: https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/
+  type: article
