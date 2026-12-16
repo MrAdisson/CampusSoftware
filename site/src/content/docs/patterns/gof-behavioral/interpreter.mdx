@@ -1,0 +1,186 @@
+---
+title: Interpreter
+description: Représenter les phrases d'un petit langage par un arbre d'objets, et évaluer cet arbre.
+aka: [Interpréteur]
+tldr: "Une règle comme `quantité >= 10 et catégorie = \"or\"` devient un arbre : un nœud par élément du langage, et chaque nœud sait s'évaluer. Les règles sont alors des **données** qu'on peut stocker, combiner et afficher. Avant d'écrire son propre langage, regarder s'il en existe un qui convient."
+signals:
+  - "Les règles changent sans cesse (promotions, droits d'accès, filtres) et chaque changement demande une mise en production"
+  - "Une même famille de conditions revient partout, combinée avec des « et », « ou », « non »"
+  - Une table de configuration gagne sans arrêt des colonnes pour exprimer de nouveaux cas
+  - "Quelqu'un propose de passer la saisie d'un utilisateur à `eval`"
+useWhen:
+  - Le langage est petit, stable, et ses phrases se combinent
+  - "Les règles doivent être stockées, affichées ou écrites hors du code"
+  - On veut limiter strictement ce qu'une règle peut lire et faire
+avoidWhen:
+  - "Les règles sont écrites par des développeurs, dans le code. Des fonctions qu'on combine suffisent"
+  - "La grammaire devient complexe. Utiliser un générateur d'analyseurs ou un langage existant"
+  - "JsonLogic, CEL ou SpEL couvrent le besoin"
+contexts: [backend, library]
+seenIn:
+  - where: Spring
+    how: "SpEL, par exemple dans `@PreAuthorize(\"hasAuthority('…')\")`. L'expression devient un arbre de `SpelNode`, et chaque nœud a une méthode `getValue`"
+  - where: Kubernetes, Google Cloud IAM
+    how: "Des règles de validation et des conditions d'accès écrites en CEL"
+  - where: JsonLogic
+    how: "La règle est un arbre écrit en JSON, partagé entre le front et le back"
+  - where: Python (Django)
+    how: "Les objets `Q` : `Q(…) | ~Q(…)` construit une condition, que Django traduit en SQL"
+  - where: Rust
+    how: "La crate `cel`, un analyseur et un interpréteur de CEL"
+tradeoffs:
+  flexibility: 5
+  testability: 5
+  readability: 3
+  simplicity: 2
+  performance: 2
+related:
+  - { id: composite, rel: combined-with, note: "l'arbre d'expressions est un composite : une règle composée s'utilise comme une règle simple" }
+  - { id: visitor, rel: combined-with, note: "quand l'arbre a plusieurs opérations (évaluer, afficher, vérifier), Visitor les sort des nœuds" }
+  - { id: specification, rel: confused-with, note: "Specification est un critère métier ; combinée avec « et », « ou », « non », elle devient un petit interpréteur" }
+  - { id: strategy, rel: alternative, note: "quand les règles sont peu nombreuses et écrites dans le code" }
+  - { id: query-object, rel: confused-with, note: "un Query Object est un interpréteur qui produit du SQL au lieu d'un résultat" }
+  - { id: discriminated-unions, rel: combined-with, note: "en TypeScript, la façon directe de décrire les nœuds de l'arbre" }
+code:
+  ts: patterns/ts/src/gof-behavioral/interpreter/promo-rules.ts
+  java: patterns/java/core/src/main/java/patterns/gof_behavioral/interpreter/PromoRules.java
+  python: patterns/python/src/patterns/gof_behavioral/interpreter.py
+  rust: patterns/rust/src/gof_behavioral/interpreter.rs
+sources: [gof-1994, marshall-pieterse-interpreter, rust-patterns-interpreter, evans-fowler-specifications, spring-spel-evaluation, cel-overview, jsonlogic]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Snippet from '../../../../components/Snippet.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Le service marketing invente des promotions : « 15 % à partir de 10 billets en catégorie or », puis « ou si la commande dépasse 1 000 € », puis « sauf pour… ». Chaque règle est une condition dans le code, donc une mise en production. Et le marketing ne peut ni lire ni modifier ses propres règles.
+
+<div class="pseudo">
+
+Avant : chaque règle est du code
+
+```text
+remise(commande)
+    si commande.quantité ≥ 10 et commande.catégorie = "or"
+        renvoyer 15
+    si commande.total ≥ 1 000 € et non commande.catégorie = "or"
+        renvoyer 10
+    // nouvelle promotion → nouveau « si », nouvelle livraison
+```
+
+</div>
+
+## Solution
+
+Toutes ces conditions se ressemblent : des comparaisons, reliées par « et », « ou », « non ». C'est un **petit langage**. On représente chaque phrase de ce langage par un arbre, avec un type de nœud par règle de grammaire. Évaluer la phrase, c'est demander sa valeur au nœud du haut, qui la demande à ses enfants.
+
+```mermaid
+flowchart TD
+  OU["ou"] --> ET["et"]
+  OU --> T["total >= 100000"]
+  ET --> Q["quantité >= 10"]
+  ET --> C["catégorie = or"]
+```
+
+Les rôles du pattern :
+
+- l'**expression abstraite** : ce que tout nœud sait faire, `interpret(contexte)` ;
+- les **expressions terminales** : les feuilles, qui lisent le contexte (`quantité >= 10`) ;
+- les **expressions non terminales** : les nœuds qui contiennent d'autres expressions (`et`, `ou`, `non`) ;
+- le **contexte** : ce que les expressions peuvent lire, ici la commande.
+
+L'arbre est un <Ref id="composite" />, spécialisé dans l'évaluation d'un langage.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+interface Règle
+    interpréter(commande) → vrai ou faux
+
+classe AuMoins(champ, min) est une Règle        // terminale
+    interpréter(c) → c[champ] ≥ min
+classe CatégorieEst(nom) est une Règle          // terminale
+    interpréter(c) → c.catégorie = nom
+classe Et(gauche, droite) est une Règle         // non terminale
+    interpréter(c) → gauche.interpréter(c)
+                     et droite.interpréter(c)
+
+règle ← Et(AuMoins("quantité", 10), CatégorieEst("or"))
+règle.interpréter(commande)    // vrai ou faux
+```
+
+</div>
+
+**Le pattern ne dit pas comment construire l'arbre.** Passer du texte `quantité >= 10 et …` à l'arbre est l'**analyse syntaxique**, un autre sujet. L'arbre peut venir d'un analyseur, d'un formulaire à cases, d'un fichier JSON, ou être écrit directement dans le code.
+
+## Code
+
+Le langage et son évaluation :
+
+<CodeTabs region="expressions">
+	<Fragment slot="ts">
+		**En TypeScript**, l'arbre est une <Ref id="discriminated-unions">union discriminée</Ref> et l'interpréteur une seule fonction. Les nœuds sont de simples objets : une règle se stocke en JSON telle quelle.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, c'est la forme du GoF : un type par règle de grammaire, qui porte sa méthode `interpret`. Les `record` la rendent courte.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, on peut surcharger `&`, `|` et `~` pour écrire une règle presque comme une phrase. C'est ce que font les objets `Q` de Django. Les mots `and`, `or` et `not`, eux, ne se surchargent pas.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, un `enum` décrit la grammaire et `match` l'évalue. `Box` est obligatoire : une règle qui contiendrait directement une autre règle aurait une taille infinie.
+	</Fragment>
+</CodeTabs>
+
+Les promotions deviennent une liste de données :
+
+<CodeTabs region="client" />
+
+Une fonction ne s'affiche pas, un arbre si. Réécrire une règle en texte pour le marketing est une **deuxième opération** sur le même arbre. Quand ces opérations se multiplient, c'est le sujet de <Ref id="visitor" />.
+
+<CodeTabs region="describe" langs={['ts']} />
+
+### Du texte à l'arbre
+
+Voici à quoi ressemble un analyseur écrit à la main pour ce langage. Il est hors du pattern, et déjà plus long que l'interpréteur : c'est le vrai coût d'un langage maison, avec les messages d'erreur.
+
+<CodeTabs region="parser" langs={['ts']} files={{ ts: 'patterns/ts/src/gof-behavioral/interpreter/parser.ts' }} />
+
+## Prendre un langage existant
+
+Trois langages d'expressions couvrent ce genre de règle. La même promotion, dans chacun :
+
+| Langage | La règle | Règle écrite par un utilisateur ? |
+|---|---|---|
+| **JsonLogic** | `{"and": [{">=": [{"var": "quantity"}, 10]}, {"===": [{"var": "category"}, "or"]}]}` | Prévu : pas d'`eval`, lecture seule des données fournies |
+| **CEL** (Google) | `quantity >= 10 && category == "or"` | Prévu : sans effet de bord, ne peut pas boucler sans fin |
+| **SpEL** (Spring) | `quantity >= 10 and category == 'or'` | **Déconseillé** par sa documentation |
+
+- **JsonLogic** convient pour partager une règle entre front et back, ou la construire depuis une interface. La règle est déjà un arbre : aucun texte à analyser.
+- **CEL** se lit mieux, et peut vérifier les types d'une règle avant de l'enregistrer.
+- **SpEL** est déjà là dans une application Spring, pour des règles écrites par l'équipe :
+
+<Snippet file="patterns/java/spring/src/main/java/patterns/spring/gof_behavioral/interpreter/SpelPromoRules.java" region="spring" lang="java" />
+
+Avec un `StandardEvaluationContext`, une expression SpEL peut atteindre n'importe quelle classe Java, comme `T(java.lang.Runtime)`. La documentation de Spring interdit donc ce contexte pour une expression non fiable. Elle précise que `SimpleEvaluationContext` réduit le risque **sans garantir** la sécurité, et conseille d'éviter d'évaluer une expression non fiable, quel que soit le contexte.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : une nouvelle règle n'est plus du code, mais une donnée. Les éléments du langage se testent un par un et se combinent librement. Une règle ne peut faire que ce que le langage permet.
+- **Payé** : un langage est un produit. Il faut l'analyser, signaler les erreurs, le documenter, et garder lisibles les règles déjà enregistrées quand il évolue.
+- **La limite** : le pattern convient aux grammaires simples. Avec un type par règle de grammaire, une grammaire complexe donne une hiérarchie difficile à gérer. Mieux vaut alors un générateur d'analyseurs.
+
+## Pièges courants
+
+- **Utiliser `eval` sur une saisie.** C'est donner à l'auteur de la règle les droits du programme. En Python, retirer `__builtins__` n'y change rien : la documentation précise que ce n'est pas un mécanisme de sécurité.
+- **Lire un champ par son nom, sans liste.** `getattr(order, nom_saisi)` ou `order[nomSaisi]` ouvre l'accès à tout l'objet. N'accepter qu'une liste fermée de champs. En TypeScript, une règle relue depuis du JSON doit être validée : le type `Rule` n'existe plus à l'exécution.
+- **Ne pas borner les règles.** Une règle très longue ou très imbriquée peut épuiser la pile d'appels. Fixer une taille maximale. SpEL le fait aussi : 10 000 caractères et 200 niveaux d'imbrication par défaut dans Spring Framework 7.1.
+- **Laisser grandir le langage.** Après les conditions viennent les variables, puis les fonctions, puis les boucles. À ce stade, adopter un langage existant.
+- **Confondre avec <Ref id="specification" />.** Une spécification est un critère métier nommé (« client fidèle »), utile même seule. Evans et Fowler notent qu'en la combinant avec « et », « ou », « non », on crée de fait un interpréteur. La différence est dans l'intention : Interpreter part d'un langage, Specification d'un concept du métier.
+- **Construire un arbre quand des fonctions suffisent.** Si les règles restent dans le code, `Predicate<Order>` en Java, avec `and`, `or` et `negate`, fait le même travail sans nouvelle classe.

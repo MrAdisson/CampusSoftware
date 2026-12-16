@@ -582,3 +582,31 @@ java-element-visitor:
   author: Oracle
   url: https://docs.oracle.com/en/java/javase/25/docs/api/java.compiler/javax/lang/model/element/ElementVisitor.html
   type: doc
+marshall-pieterse-interpreter:
+  title: "COS121 Lecture Notes L28: Interpreter Design Pattern"
+  author: Linda Marshall & Vreda Pieterse (University of Pretoria)
+  year: 2014
+  url: https://www.cs.up.ac.za/cs/lmarshall/TDP/2014/Notes/L28_Interpreter.pdf
+  type: doc
+  note: Notes de cours qui suivent le livre du GoF et précisent que le pattern ne traite pas l'analyse syntaxique
+evans-fowler-specifications:
+  title: Specifications
+  author: Eric Evans & Martin Fowler
+  url: https://martinfowler.com/apsupp/spec.pdf
+  type: article
+  note: La « Composite Specification » y est décrite comme un interpréteur au sens du GoF
+spring-spel-evaluation:
+  title: SpEL Evaluation (Spring Framework Reference)
+  author: Spring
+  url: https://docs.spring.io/spring-framework/reference/core/expressions/evaluation.html
+  type: doc
+cel-overview:
+  title: Common Expression Language (CEL) Overview
+  author: Google
+  url: https://cel.dev/overview/cel-overview
+  type: doc
+jsonlogic:
+  title: JsonLogic
+  author: Jeremy Wadhams
+  url: https://jsonlogic.com/
+  type: doc
