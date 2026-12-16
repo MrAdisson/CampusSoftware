@@ -594,3 +594,29 @@ spring-statemachine:
   author: Spring
   url: https://docs.spring.io/spring-statemachine/docs/current/reference/
   type: doc
+
+# — Mediator —
+refactoring-guru-mediator-rust:
+  title: Mediator in Rust (Top-Down Ownership)
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/mediator/rust/example
+  type: doc
+
+react-sharing-state:
+  title: Sharing State Between Components
+  author: React
+  url: https://react.dev/learn/sharing-state-between-components
+  type: doc
+
+mediatr-docs:
+  title: MediatR Documentation
+  author: Lucky Penny Software
+  url: https://docs.mediatr.io/en/stable/
+  type: doc
+
+bogard-2022-mediatr:
+  title: You Probably Don't Need to Worry About MediatR
+  author: Jimmy Bogard
+  year: 2022
+  url: https://www.jimmybogard.com/you-probably-dont-need-to-worry-about-mediatr/
+  type: article
