@@ -957,3 +957,42 @@ spanner-external-consistency:
   author: Google Cloud Spanner
   url: https://docs.cloud.google.com/spanner/docs/true-time-external-consistency
   type: doc
+# — CAP et PACELC —
+brewer-2000-podc-keynote:
+  title: Towards Robust Distributed Systems (conférence invitée, PODC 2000)
+  author: Eric A. Brewer
+  year: 2000
+  url: https://people.eecs.berkeley.edu/~brewer/cs262b-2004/PODC-keynote.pdf
+  type: talk
+  origin: true
+  note: Les diapositives du 19 juillet 2000, où apparaît « The CAP Theorem »
+gilbert-lynch-2002-cap:
+  title: "Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services"
+  author: Seth Gilbert, Nancy Lynch
+  year: 2002
+  url: https://www.comp.nus.edu.sg/~gilbert/pubs/BrewersConjecture-SigAct.pdf
+  type: article
+  note: ACM SIGACT News 33(2) ; la preuve
+gilbert-lynch-2012-perspectives:
+  title: Perspectives on the CAP Theorem
+  author: Seth Gilbert, Nancy A. Lynch
+  year: 2012
+  url: https://groups.csail.mit.edu/tds/papers/Gilbert/Brewer2.pdf
+  type: article
+abadi-2010-pacelc-blog:
+  title: "Problems with CAP, and Yahoo's little known NoSQL system"
+  author: Daniel Abadi (DBMS Musings)
+  year: 2010
+  url: https://dbmsmusings.blogspot.com/2010/04/problems-with-cap-and-yahoos-little.html
+  type: article
+  note: Première proposition de PACELC, 23 avril 2010
+etcd-failure-modes:
+  title: Failure modes
+  author: etcd (documentation 3.6)
+  url: https://etcd.io/docs/v3.6/op-guide/failures/
+  type: doc
+cassandra-guarantees:
+  title: Guarantees
+  author: Apache Cassandra
+  url: https://cassandra.apache.org/doc/latest/cassandra/architecture/guarantees.html
+  type: doc
