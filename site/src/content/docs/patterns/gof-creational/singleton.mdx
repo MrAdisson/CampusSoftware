@@ -1,0 +1,186 @@
+---
+title: Singleton
+description: Garantir qu'une classe n'a qu'une instance et y donner un accès global. Le pattern le plus connu, et le plus déconseillé sous sa forme d'origine.
+tldr: "Avoir une seule instance est souvent légitime (configuration, pool, registre). L'imposer dans la classe et y accéder de partout l'est rarement : on crée l'instance une fois, à l'assemblage, et on l'injecte."
+signals:
+  - Une ressource coûteuse ou partagée ne doit exister qu'une fois (pool de connexions, cache, registre)
+  - "Du code appelle `X.getInstance()` depuis n'importe où"
+  - Des tests qui passent seuls mais échouent ensemble, à cause d'un état partagé
+  - Une dépendance invisible dans la signature d'une classe
+useWhen:
+  - "Une seule instance est nécessaire : la créer une fois à la racine de composition, puis l'injecter"
+  - Un conteneur d'injection gère le cycle de vie (portée « singleton » de Spring, NestJS, .NET)
+  - "Un vrai global est inévitable (journalisation de bas niveau, registre du runtime) : utiliser l'idiome du langage"
+avoidWhen:
+  - Pour éviter de passer un paramètre. C'est une variable globale déguisée
+  - L'objet a un état modifiable que les tests doivent pouvoir réinitialiser
+  - On pourrait un jour avoir besoin de deux instances (deux bases, deux locataires, deux configurations)
+contexts: [backend, frontend, library]
+seenIn:
+  - where: Spring
+    how: "La portée par défaut d'un bean est `singleton`, mais une instance **par conteneur**, et injectée : ce n'est pas le pattern GoF"
+  - where: Java
+    how: "`Runtime.getRuntime()` ; l'enum à une valeur recommandé par *Effective Java*"
+  - where: JavaScript / TypeScript
+    how: "Un module n'est évalué qu'une fois : `export const store = createStore()` est un singleton de fait"
+  - where: Python
+    how: "Le module lui-même, et les objets globaux comme `logging.getLogger(name)`, qui renvoie toujours le même logger pour un nom donné"
+  - where: Rust
+    how: "`static` avec `LazyLock` ou `OnceLock`, et `Mutex` pour la mutation"
+tradeoffs:
+  simplicity: 4
+  testability: 1
+  flexibility: 1
+  readability: 3
+related:
+  - { id: dependency-injection, rel: alternative, note: "la forme recommandée : une instance créée une fois et injectée" }
+  - { id: global-object, rel: alternative, note: "l'idiome Python : une instance au niveau du module" }
+  - { id: enum-singleton, rel: specializes, note: "l'idiome Java quand un vrai singleton est nécessaire" }
+  - { id: service-locator, rel: confused-with, note: "même défaut : la dépendance est cherchée au lieu d'être reçue" }
+  - { id: flyweight, rel: confused-with, note: "Flyweight partage beaucoup d'instances immuables, Singleton une seule" }
+  - { id: lazy-initialization, rel: combined-with, note: "créer l'instance au premier accès" }
+  - { id: object-pool, rel: alternative, note: "quand il faut un nombre limité d'instances, pas une seule" }
+code:
+  ts: patterns/ts/src/gof-creational/singleton/metrics.ts
+  java: patterns/java/core/src/main/java/patterns/gof_creational/singleton/Metrics.java
+  python: patterns/python/src/patterns/gof_creational/singleton.py
+  rust: patterns/rust/src/gof_creational/singleton.rs
+sources: [gof-1994, refactoring-guru-singleton, python-patterns-singleton, python-patterns-global-object, effective-java]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Snippet from '../../../../components/Snippet.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+La billetterie compte les billets vendus par événement, pour le tableau de bord. Le site web et le guichet vendent tous les deux : ils doivent incrémenter **le même** registre. Il en faut donc une seule instance.
+
+La réponse classique est de rendre la classe responsable de son unicité, et de laisser chacun aller la chercher :
+
+<div class="pseudo">
+
+La forme GoF
+
+```text
+classe Métriques
+    privé statique instance
+    privé constructeur()          // personne d'autre ne peut créer
+
+    statique obtenir()
+        si instance absente : instance ← nouveau Métriques()
+        retourner instance
+
+// partout dans le code :
+Métriques.obtenir().incrémenter("vendus.jazz", 2)
+```
+
+</div>
+
+## Ce que la forme GoF fait vraiment
+
+Refactoring.Guru le résume ainsi : le Singleton règle **deux problèmes à la fois**, et c'est précisément ce qui lui est reproché.
+
+1. **Garantir une seule instance.** C'est souvent un vrai besoin.
+2. **Donner un accès global à cette instance.** C'est une variable globale, avec tous ses défauts :
+   - la dépendance est **invisible** : rien dans la signature de `vendre()` ne dit qu'elle touche aux métriques ;
+   - l'état est **partagé entre les tests**, qui dépendent alors de leur ordre d'exécution ;
+   - on ne peut plus **remplacer** l'instance par un faux, ni en avoir **deux** le jour où il le faut ;
+   - en multithread, l'initialisation paresseuse doit être protégée.
+
+```mermaid
+flowchart LR
+  subgraph DI["Forme recommandée : on reçoit"]
+    direction TB
+    M[main : crée une instance] -->|injecte| B1[Vente web]
+    M -->|injecte| B2[Guichet]
+  end
+  subgraph GoF["Forme GoF : chacun va chercher"]
+    direction TB
+    A1[Vente web] -->|Métriques.obtenir| G[(Instance unique)]
+    A2[Guichet] -->|Métriques.obtenir| G
+  end
+```
+
+## Solution recommandée
+
+On garde le besoin (une seule instance) et on abandonne l'accès global. La classe redevient **ordinaire**. L'unicité devient une **décision d'assemblage**, prise une fois dans la racine de composition, et l'instance est **injectée** à ceux qui en ont besoin (<Ref id="dependency-injection" />).
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+classe Métriques                   // ordinaire, constructeur public
+    incrémenter(nom, n)
+
+classe ServiceDeVente(métriques)   // la dépendance est visible
+    vendre(évt, n) = métriques.incrémenter("vendus." + évt, n)
+
+main                               // la racine de composition
+    m ← nouveau Métriques()        // UNE instance, créée ici
+    web     ← ServiceDeVente(m)
+    guichet ← ServiceDeVente(m)    // la même, partagée
+
+test
+    m ← nouveau Métriques()        // une instance neuve par test
+```
+
+</div>
+
+## Code
+
+<CodeTabs region="injected" regions={{ java: 'injected', python: 'pythonic' }}>
+	<Fragment slot="ts">
+		**En TypeScript**, la classe reste ordinaire et l'instance est passée au constructeur. Un module n'étant évalué qu'une fois, `export const metrics = new MetricsRegistry()` donne aussi une instance unique (région `module`), mais avec un accès global.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, la classe reste ordinaire et l'instance est injectée. Dans une application Spring, c'est le conteneur qui s'en charge (voir plus bas).
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, on n'implémente presque jamais le Singleton du GoF (Rhodes). L'idiome est l'**objet global de module** : un module n'est importé qu'une fois. Mieux encore, on passe l'instance en paramètre.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, le service reçoit une **référence** `&MetricsRegistry` : la dépendance est visible, et le compilateur garantit que le registre vit assez longtemps. Le `Mutex` interne permet de le modifier à travers une référence partagée.
+	</Fragment>
+</CodeTabs>
+
+### Quand un vrai singleton est nécessaire
+
+Chaque langage a son idiome, plus sûr que la forme GoF écrite à la main :
+
+<CodeTabs region="classic" regions={{ java: 'enum', rust: 'global' }}>
+	<Fragment slot="ts">
+		La forme GoF, et son effet sur les tests : voir `metrics.test.ts`, où l'on ne peut affirmer qu'un minimum, faute de pouvoir réinitialiser l'état.
+	</Fragment>
+	<Fragment slot="java">
+		*Effective Java* (item 3) recommande l'**enum à une seule valeur** : la JVM garantit l'unicité, même face à la sérialisation et à la réflexion.
+	</Fragment>
+	<Fragment slot="python">
+		La forme avec `__new__` existe, mais trompe le lecteur : `GlobalMetrics()` a l'air de créer un objet neuf et ne le fait pas. Rhodes la déconseille.
+	</Fragment>
+	<Fragment slot="rust">
+		Un `static` avec **`LazyLock`** (bibliothèque standard) : initialisé une fois, au premier accès, de façon thread-safe. Rust n'autorise pas de global modifiable sans synchronisation explicite.
+	</Fragment>
+</CodeTabs>
+
+### Dans les frameworks
+
+<Snippet file="patterns/java/spring/src/main/java/patterns/spring/gof_creational/singleton/MetricsConfig.java" region="spring" lang="java" title="Spring : « singleton » veut dire une instance par conteneur, injectée" />
+
+Le mot est le même, mais l'idée est celle de la forme recommandée : la classe est ordinaire, c'est le conteneur qui décide de l'unicité et qui injecte. Un test peut créer son propre conteneur, ou faire `new MetricsRegistry()`.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné**, avec la forme GoF : un accès simple depuis n'importe où, sans rien passer en paramètre.
+- **Payé** : couplage caché, tests dépendants de leur ordre, impossibilité de remplacer l'instance. Refactoring.Guru ajoute qu'il viole le principe de responsabilité unique et peut masquer une mauvaise conception.
+- **Avec l'injection** : on garde l'unicité, on perd seulement la facilité d'accès. C'est presque toujours le bon échange.
+
+## Pièges courants
+
+- **Le singleton comme raccourci.** « Je ne veux pas passer ce paramètre » n'est pas une raison. C'est une variable globale.
+- **L'état qui fuit entre les tests.** Les tests passent un par un et échouent ensemble. On finit par ajouter une méthode `reset()` réservée aux tests, signe que le design résiste.
+- **Le double verrouillage écrit à la main.** En Java, l'initialisation paresseuse thread-safe est subtile. L'enum ou l'idiome du *holder* évitent de la réécrire.
+- **Confondre la portée « singleton » d'un conteneur et le pattern.** Un bean Spring singleton est une bonne pratique. `MaClasse.getInstance()` appelé partout ne l'est pas.

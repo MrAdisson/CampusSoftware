@@ -1,0 +1,145 @@
+---
+title: Prototype
+description: Créer un objet en copiant un modèle existant, plutôt qu'en le reconstruisant de zéro.
+aka: [Clone]
+tldr: "On part d'un objet déjà configuré et on le copie, puis on change ce qui diffère. Tout l'enjeu est de savoir ce que la copie partage encore avec l'original."
+signals:
+  - "« Dupliquer » est une action du produit (dupliquer un événement, un modèle, un projet)"
+  - Créer l'objet de zéro demande beaucoup de configuration, alors qu'un objet presque identique existe déjà
+  - Le code doit copier un objet dont il ne connaît que l'interface, pas la classe
+  - Une modification sur une copie change aussi l'original (bug de copie superficielle)
+useWhen:
+  - Un objet configuré sert de modèle à d'autres, qui ne diffèrent que par quelques champs
+  - On doit copier un objet sans connaître sa classe concrète
+  - Des sous-classes ne diffèrent que par leurs valeurs d'initialisation (des modèles pré-configurés suffisent)
+avoidWhen:
+  - "Les objets sont immuables : on les partage, ou on crée une copie modifiée (`with…`, `replace`, `copy()`)"
+  - L'objet contient des références circulaires ou des ressources (connexion, fichier ouvert)
+  - Créer l'objet de zéro est simple et peu coûteux
+contexts: [frontend, backend, library]
+seenIn:
+  - where: JavaScript / TypeScript
+    how: "`structuredClone(obj)` pour une copie profonde de données (la classe est perdue), `{ ...obj }` pour une copie superficielle"
+  - where: Python
+    how: "Le module `copy` (`copy.copy`, `copy.deepcopy`, et les méthodes `__copy__` / `__deepcopy__`), `dataclasses.replace`"
+  - where: Rust
+    how: "Le trait `Clone` et `#[derive(Clone)]`, plus la syntaxe `Struct { champ, ..modele.clone() }`"
+  - where: Kotlin, Java
+    how: "`data class` et sa méthode `copy(champ = …)` en Kotlin ; en Java, des « withers » sur un `record`, ou `@With` de Lombok"
+  - where: Produits
+    how: "Toute fonction « Dupliquer » : un événement, un modèle de document, une campagne"
+tradeoffs:
+  simplicity: 4
+  flexibility: 3
+  performance: 4
+  readability: 4
+related:
+  - { id: factory-method, rel: alternative, note: "créer par sous-classe plutôt que par copie d'un modèle" }
+  - { id: abstract-factory, rel: combined-with, note: "une famille peut être définie par un jeu de prototypes à copier" }
+  - { id: builder, rel: alternative, note: "construire à partir de rien, étape par étape" }
+  - { id: memento, rel: confused-with, note: "Memento copie un état pour le restaurer plus tard, pas pour créer un nouvel objet" }
+  - { id: flyweight, rel: alternative, note: "partager un objet immuable au lieu de le copier" }
+  - { id: clone-to-satisfy-borrow-checker, rel: confused-with, note: "en Rust, `clone()` pour faire taire le compilateur est un anti-pattern" }
+code:
+  ts: patterns/ts/src/gof-creational/prototype/event.ts
+  java: patterns/java/core/src/main/java/patterns/gof_creational/prototype/TourDate.java
+  python: patterns/python/src/patterns/gof_creational/prototype.py
+  rust: patterns/rust/src/gof_creational/prototype.rs
+sources: [gof-1994, refactoring-guru-prototype, python-patterns-prototype, effective-java]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Une tournée passe par dix villes. Chaque date reprend la configuration de la précédente (tarifs, étiquettes, conditions) et ne change que la ville, la date et la capacité. Reconstruire chaque date de zéro est long et source d'oublis. On veut **dupliquer**.
+
+La copie naïve a un piège : elle copie les champs, mais les objets imbriqués (la liste des tarifs) restent **partagés**.
+
+<div class="pseudo">
+
+Avant : la copie superficielle
+
+```text
+lyon ← copie(paris)              // copie les champs du premier niveau
+lyon.ville ← "Lyon"              // OK : une chaîne, copiée
+lyon.tarifs[0].prix ← 39 €       // la liste est PARTAGÉE avec paris…
+paris.tarifs[0].prix             // → 39 € : Paris a changé aussi
+```
+
+</div>
+
+## Solution
+
+Le GoF confie la copie à **l'objet lui-même** : il expose une méthode `clone()`. C'est lui qui sait quoi dupliquer (les listes, les objets imbriqués) et quoi partager. L'appelant copie un objet sans connaître sa classe ni sa structure interne.
+
+```mermaid
+classDiagram
+  direction LR
+  class Prototype {
+    <<interface>>
+    +clone()
+  }
+  class TourDate {
+    -tiers
+    +clone(changes)
+  }
+  Prototype <|.. TourDate
+  Client --> Prototype : copie sans connaître la classe
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+classe DateDeTournée
+    ville, date, capacité, tarifs, étiquettes
+
+    cloner(changements)
+        retourner nouvelle DateDeTournée(
+            changements.ville ou ville, …,
+            copie de chaque tarif,         // ce qui est modifiable
+            copie des étiquettes)          // est dupliqué
+
+lyon ← paris.cloner(ville: "Lyon", capacité: 800)
+lyon.tarifs[0].prix ← 39 €               // paris ne bouge pas
+```
+
+</div>
+
+**Et si l'objet est immuable ?** Le problème disparaît. Un objet immuable peut être **partagé** sans risque, puisque personne ne peut le modifier. La « copie » devient une **copie modifiée** : `withCity("Lyon")` en Java, `replace(...)` en Python, `copy(city = "Lyon")` en Kotlin. C'est la forme moderne la plus fréquente du pattern.
+
+## Code
+
+<CodeTabs region="prototype" regions={{ python: 'pythonic' }}>
+	<Fragment slot="ts">
+		**En TypeScript**, `clone()` duplique explicitement ce qui est modifiable. `structuredClone` ferait une copie profonde, mais perdrait la classe : on récupérerait un objet sans méthodes. Le piège de la copie superficielle est montré dans la région `before` et dans le test.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, *Effective Java* (item 13) déconseille `Cloneable` et `clone()`, fragiles et mal conçus. On préfère un **`record` immuable** avec des copies défensives (`List.copyOf`) et des méthodes de copie modifiée. Les listes immuables sont partagées sans risque.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python, le pattern est inutile** (Rhodes) : le module `copy` existe. Il faut seulement choisir entre `copy.copy` (superficielle) et `copy.deepcopy` (profonde), puis appliquer les changements avec `dataclasses.replace`.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust, le pattern est dans le langage** : le trait `Clone`. Les `Vec` et `String` étant possédés, `clone()` les duplique. Partager des données modifiables demanderait de l'écrire explicitement (`Rc<RefCell<…>>`) : le bug de la copie superficielle ne peut pas arriver par accident.
+	</Fragment>
+</CodeTabs>
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : on crée un objet configuré en une ligne, à partir d'un modèle. On copie sans connaître la classe concrète, et on remplace des sous-classes qui ne différaient que par leur initialisation par des modèles pré-configurés.
+- **Payé** : il faut décider, champ par champ, de ce qui est copié et de ce qui est partagé. Les références circulaires et les ressources (connexion, fichier ouvert) sont difficiles à copier correctement.
+- **La simplification** : avec des objets immuables, la question du partage disparaît.
+
+## Pièges courants
+
+- **La copie superficielle.** `{ ...obj }`, `Object.assign`, `copy.copy` ou un `clone()` par défaut copient le premier niveau seulement. Les listes et objets imbriqués restent partagés.
+- **`Cloneable` en Java.** L'interface ne déclare même pas `clone()`, et `Object.clone()` contourne les constructeurs. *Effective Java* conseille un constructeur ou une fabrique de copie.
+- **Confondre avec la portée `prototype` de Spring.** `@Scope("prototype")` veut dire « une nouvelle instance à chaque demande » : le conteneur crée l'objet, il ne copie rien.
+- **Confondre avec les prototypes JavaScript.** `Object.create(proto)` crée un objet qui **hérite** d'un autre, il ne le copie pas. Modifier le prototype modifie tous les objets qui en héritent.
+- **En Rust, `clone()` partout.** Copier pour satisfaire le vérificateur d'emprunts est un anti-pattern (voir <Ref id="clone-to-satisfy-borrow-checker" />). Le Prototype est une copie *voulue*, pas un contournement.

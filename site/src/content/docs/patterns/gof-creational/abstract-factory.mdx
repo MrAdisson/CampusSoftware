@@ -1,0 +1,156 @@
+---
+title: Abstract Factory
+description: Créer des familles d'objets qui vont ensemble, sans que le code client connaisse leurs classes concrètes.
+aka: [Kit]
+tldr: "Un seul objet, la fabrique, crée tous les objets d'une même famille. Le client reçoit la fabrique et ne peut donc pas mélanger deux familles par erreur."
+signals:
+  - Plusieurs objets doivent toujours venir du même fournisseur, thème ou plateforme
+  - Des `if (provider === …)` se répètent à plusieurs endroits pour créer chaque objet
+  - On veut remplacer toute une famille d'un coup (production, test, autre plateforme)
+  - Un bug vient d'un mélange (un outil du fournisseur A utilisé avec les données du fournisseur B)
+useWhen:
+  - Le code manipule des familles de produits liés, et leur cohérence compte
+  - La famille se choisit une fois (configuration, environnement, client) et vaut pour tout le reste
+  - On veut une famille de test complète, sans réseau
+avoidWhen:
+  - "Il n'y a qu'un produit par famille : une Factory Method ou une fonction suffit"
+  - Les familles changent souvent de composition (ajouter un produit oblige à modifier toutes les fabriques)
+  - Il n'y a qu'une famille, sans perspective d'en ajouter
+contexts: [backend, library, frontend]
+seenIn:
+  - where: Java (JDBC)
+    how: "Une `Connection` crée les `Statement` et `PreparedStatement` de son propre driver"
+  - where: Django
+    how: "Chaque backend de base de données fournit sa famille : `ops_class`, `features_class`, `introspection_class`, `creation_class`"
+  - where: Spring
+    how: "Les profils (`@Profile(\"test\")`) remplacent toute une famille de beans d'un coup"
+  - where: Interfaces graphiques
+    how: "L'exemple du GoF : un kit de widgets par look-and-feel (boutons, menus et barres de défilement assortis)"
+tradeoffs:
+  flexibility: 4
+  testability: 5
+  simplicity: 2
+  boilerplate: 2
+related:
+  - { id: factory-method, rel: part-of, note: "une abstract factory est souvent un ensemble de factory methods" }
+  - { id: builder, rel: alternative, note: "Builder construit un objet complexe en plusieurs étapes, Abstract Factory livre tout de suite" }
+  - { id: dependency-injection, rel: combined-with, note: "le conteneur choisit et injecte la famille" }
+  - { id: adapter, rel: combined-with, note: "chaque famille adapte souvent un SDK externe" }
+  - { id: anti-corruption-layer, rel: combined-with, note: "derrière la fabrique, on traduit le modèle du prestataire" }
+  - { id: prototype, rel: alternative, note: "une famille définie par des modèles à copier plutôt que par des classes" }
+code:
+  ts: patterns/ts/src/gof-creational/abstract-factory/payment.ts
+  java: patterns/java/core/src/main/java/patterns/gof_creational/abstract_factory/Payment.java
+  python: patterns/python/src/patterns/gof_creational/abstract_factory.py
+  rust: patterns/rust/src/gof_creational/abstract_factory.rs
+sources: [gof-1994, refactoring-guru-abstract-factory, python-patterns-abstract-factory]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+La billetterie accepte le paiement par carte et par virement, via deux prestataires. Chacun fournit **plusieurs objets qui vont ensemble** : de quoi ouvrir une session de paiement, et de quoi vérifier la signature des notifications (webhooks) qu'il renvoie ensuite. Sans structure, le choix du prestataire se répète partout :
+
+<div class="pseudo">
+
+Avant : le choix du prestataire est éparpillé
+
+```text
+fonction démarrer(commande)
+    si prestataire = "carte"    → SessionCarte(commande)
+    sinon                       → SessionVirement(commande)
+
+fonction surNotification(contenu, signature)
+    si prestataire = "carte"    → VérificateurCarte.vérifier(…)
+    sinon                       → VérificateurVirement.vérifier(…)
+
+// Un oubli dans un des deux if, et on vérifie une signature « carte »
+// avec l'outil « virement » : paiement refusé, ou pire, accepté.
+```
+
+</div>
+
+## Solution
+
+On regroupe la création de **toute la famille** dans une seule interface, la fabrique abstraite, avec une méthode par produit. Chaque prestataire en fournit une implémentation. Le client reçoit **une** fabrique et ne peut plus mélanger les familles.
+
+```mermaid
+classDiagram
+  direction LR
+  class PaymentProvider {
+    <<interface>>
+    +createSession(order, amount)
+    +createVerifier()
+  }
+  class Checkout {
+    +start(order, amount)
+    +onWebhook(payload, sig)
+  }
+  Checkout --> PaymentProvider : reçoit une famille
+  PaymentProvider <|.. CardProvider
+  PaymentProvider <|.. TransferProvider
+  CardProvider ..> CardSession : crée
+  CardProvider ..> CardVerifier : crée
+  TransferProvider ..> TransferSession : crée
+  TransferProvider ..> TransferVerifier : crée
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+interface Prestataire                  // la fabrique abstraite
+    créerSession(commande, montant) → Session
+    créerVérificateur()             → Vérificateur
+
+PrestataireCarte    : sessions et vérificateurs « carte »
+PrestataireVirement : sessions et vérificateurs « virement »
+PrestataireFactice  : la même famille, pour les tests
+
+Caisse(prestataire)               // choisi une fois, à l'assemblage
+    démarrer(c)        = prestataire.créerSession(c, total).url
+    surNotification(…) = prestataire.créerVérificateur().vérifier(…)
+```
+
+</div>
+
+**Factory Method ou Abstract Factory ?** Une <Ref id="factory-method" /> fait varier **un** objet créé, souvent par une sous-classe. Une Abstract Factory fait varier **une famille** d'objets, par un objet qu'on passe au client. En pratique, une abstract factory est souvent un ensemble de factory methods.
+
+## Code
+
+<CodeTabs region="abstract-factory" regions={{ python: 'pythonic' }}>
+	<Fragment slot="ts">
+		**En TypeScript**, la fabrique est une interface, et chaque famille un simple objet littéral (voir la région `families` du fichier). Aucune classe n'est nécessaire.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, chaque produit est une interface à une méthode, donc une lambda suffit pour l'implémenter dans chaque famille.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, Rhodes conseille d'éviter la hiérarchie de fabriques : des *callables* suffisent. Une famille devient un simple objet qui regroupe les fonctions qui vont ensemble.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, les **types associés** (`type Session`, `type Verifier`) lient chaque produit à sa famille. Le compilateur garantit qu'une session et un vérificateur viennent du même prestataire, sans aucun coût à l'exécution.
+	</Fragment>
+</CodeTabs>
+
+### Les familles concrètes
+
+<CodeTabs region="families" langs={['ts', 'java', 'rust']} />
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : les produits d'une famille sont garantis compatibles. Changer de famille (prestataire, plateforme, environnement de test) se fait en un seul endroit, et le client ne dépend d'aucune classe concrète.
+- **Payé** : beaucoup d'interfaces et de classes. Surtout, **ajouter un nouveau type de produit** (par exemple un outil de remboursement) oblige à modifier l'interface et toutes les familles existantes.
+- **Le bon test** : si la cohérence entre objets n'est pas un risque réel, une simple <Ref id="dependency-injection">injection</Ref> des objets suffit.
+
+## Pièges courants
+
+- **Une fabrique abstraite pour un seul produit.** C'est une factory method déguisée, ou simplement une fonction.
+- **Une fabrique qui grossit sans fin.** Si elle crée des objets sans rapport entre eux, ce n'est plus une famille, c'est un service locator (voir <Ref id="service-locator" />).
+- **Le choix de la famille éparpillé.** Le but est de choisir la famille **une seule fois**, à l'assemblage de l'application. Un `if (provider === …)` restant ailleurs annule le bénéfice.
+- **Laisser fuir les types du prestataire.** Si `CardSession` expose des champs propres au SDK de la carte, le client finit par en dépendre. Ce qui sort de la fabrique doit rester dans les termes de l'application.
