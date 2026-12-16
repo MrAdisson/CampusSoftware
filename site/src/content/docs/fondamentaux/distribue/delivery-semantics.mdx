@@ -45,7 +45,7 @@ import Ref from '../../../../components/Ref.astro';
 
 ## Problème
 
-Quand une commande est payée, le service de commande publie « commande 42 payée ». Le service des billets consomme ce message et émet le billet. Le consommateur reçoit le message, puis s'arrête (déploiement, mémoire saturée) avant d'avoir tout fini. Au redémarrage, deux issues possibles : le billet n'est jamais émis, ou il l'est deux fois. Laquelle des deux dépend d'une seule ligne : **quand** le consommateur dit au broker « c'est bon ».
+Quand une commande est payée, le service de commande publie « commande 42 payée ». Le service des billets consomme ce message et émet le billet. Le consommateur reçoit le message, puis s'arrête (déploiement, mémoire saturée) avant d'avoir tout fini. Au redémarrage, deux issues possibles : le billet n'est jamais émis, ou il l'est deux fois. Laquelle des deux dépend d'une seule ligne : **quand** le consommateur dit au broker « c'est bon ». Supposer qu'aucune panne ne tombe entre les deux, c'est la première des <Ref id="fallacies-of-distributed-computing">illusions du distribué</Ref>.
 
 <div class="pseudo">
 

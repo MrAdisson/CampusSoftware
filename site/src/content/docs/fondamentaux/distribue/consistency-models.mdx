@@ -62,7 +62,7 @@ afficher(réplica.lire("order-42"))       // "en attente"
 
 </div>
 
-Rien n'est en panne : c'est le fonctionnement normal d'une réplication asynchrone. La documentation de PostgreSQL le dit de ses réplicas : les données y arrivent avec un délai, et deux requêtes presque simultanées sur le primaire et le réplica peuvent donner des résultats différents. *« We say that data on the standby is eventually consistent with the primary. »*
+Rien n'est en panne : c'est le fonctionnement normal d'une réplication asynchrone, et l'illusion « la latence est nulle » (voir <Ref id="fallacies-of-distributed-computing" />) appliquée aux copies. La documentation de PostgreSQL le dit de ses réplicas : les données y arrivent avec un délai, et deux requêtes presque simultanées sur le primaire et le réplica peuvent donner des résultats différents. *« We say that data on the standby is eventually consistent with the primary. »*
 
 ## Solution
 
