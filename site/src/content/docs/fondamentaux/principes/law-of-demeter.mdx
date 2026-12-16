@@ -1,0 +1,195 @@
+---
+title: Law of Demeter
+description: "Une méthode ne parle qu'à ses proches : son objet, ses arguments, ses attributs et les objets qu'elle crée. Pas aux objets qu'on lui renvoie."
+aka: [Loi de Déméter, Principle of Least Knowledge, Principe de connaissance minimale, LoD]
+tldr: "Formulée à Northeastern University en 1987-1988 : une méthode n'envoie de messages qu'à son propre objet, à ses arguments, à ses attributs et aux objets qu'elle crée. Pas aux objets récupérés en traversant les autres (`commande.client.contact.email`). Ce n'est pas une règle de comptage des points : une chaîne de transformations qui crée de nouvelles valeurs, ou une structure de données dont la forme est le contrat, ne la violent pas. Le prix : des méthodes de délégation."
+signals:
+  - "Une ligne traverse trois ou quatre objets pour atteindre une donnée : `commande.client.contact.email`"
+  - "Une règle métier (un contact désigné, une remise) est oubliée par un appelant qui navigue lui-même"
+  - "Un test doit construire un objet, son attribut, l'attribut de son attribut… et des mocks qui renvoient des mocks"
+  - "Changer la structure interne d'une classe casse du code dans des modules qui ne l'utilisent pas directement"
+useWhen:
+  - "Dans du code orienté objet dont les classes portent des règles : appeler l'objet qui sait, pas ses parties"
+  - "En revue de code, pour repérer un couplage à la structure d'objets éloignés"
+  - "Quand un même chemin de navigation se répète chez plusieurs appelants : il mérite une méthode"
+avoidWhen:
+  - "Sur des chaînes de transformations qui créent de nouvelles valeurs : `filter`, `map`, un [[builder]], une [[fluent-interface|API fluide]]"
+  - "Sur une structure de données dont la forme est le contrat : un message, un [[dto]], un fichier de configuration lu"
+  - "Quand chaque chemin devient une méthode de délégation : la classe se remplit d'intermédiaires qui ne décident rien"
+contexts: [backend, frontend, library]
+seenIn:
+  - where: Analyse statique
+    how: "La règle `LawOfDemeter` de PMD (Java), qui mesure une « distance » par appel de getter ; ses auteurs la disent sujette à de nombreux faux positifs"
+  - where: Tests
+    how: "Des doublures qui renvoient des doublures (`when(a.getB()).thenReturn(b)`) signalent une chaîne qui traverse plusieurs objets"
+  - where: Refactoring
+    how: "Les refactorings *Hide Delegate* et *Remove Middle Man*, inverses l'un de l'autre, déplacent le curseur entre chaînes et délégations"
+related:
+  - { id: tell-dont-ask, rel: combined-with, note: "au lieu d'aller chercher une donnée au bout d'une chaîne, demander à l'objet proche de faire le travail" }
+  - { id: coupling-cohesion, rel: specializes, note: "ses auteurs la présentent comme un cas plus précis du principe de faible couplage" }
+  - { id: information-hiding, rel: specializes, note: "elle cache une chose précise : la structure des objets (« structure hiding »)" }
+  - { id: fluent-interface, rel: confused-with, note: "une API fluide enchaîne beaucoup d'appels sans violer la loi : chacun renvoie le même objet ou un objet neuf" }
+  - { id: dto, rel: confused-with, note: "un objet de données dont la forme est le contrat : y naviguer ne couple à rien de caché" }
+  - { id: facade, rel: combined-with, note: "une façade évite aux appelants de connaître les objets d'un sous-système" }
+  - { id: anemic-domain-model, rel: combined-with, note: "des objets sans comportement obligent les appelants à naviguer dans leurs champs" }
+code:
+  ts: patterns/ts/src/principes/law-of-demeter/reminder.ts
+  java: patterns/java/core/src/main/java/patterns/principes/law_of_demeter/Reminders.java
+  python: patterns/python/src/patterns/principes/law_of_demeter.py
+  rust: patterns/rust/src/principes/law_of_demeter.rs
+sources: [lieberherr-holland-riel-1988, lieberherr-lod, lieberherr-lod-general, hunt-thomas-2003-enbugging, fowler-2007-mocks-arent-stubs, haack-2009-dot-counting, guo-2011-lod-empirical, pmd-law-of-demeter, refactoring-guru-middle-man]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+La veille d'un concert, la billetterie envoie un rappel à l'acheteur. Le code du rappel va chercher l'adresse au bout de la commande : `commande.client.contact.email`.
+
+Puis arrivent les comités d'entreprise. Un comité achète, mais il désigne un **contact** qui doit recevoir les messages à sa place. Le rappel, l'envoi des billets et la facture naviguent chacun dans la commande à leur façon. Il faut trouver et corriger chacun d'eux ; celui qu'on oublie écrit à la mauvaise personne.
+
+<div class="pseudo">
+
+Avant : l'appelant traverse les objets
+
+```text
+rappel(commande)
+    email ← commande.client.contact.email   // trois objets traversés
+    envoyer(email, "rappel pour " + commande.événement)
+
+// La règle « si un contact est désigné, c'est lui qui reçoit »
+// doit être connue de chaque appelant. L'un d'eux l'oubliera.
+```
+
+</div>
+
+L'appelant dépend de la structure de `Commande`, de celle de `Client` et de celle de `Contact`. Il prend aussi une décision qui appartient au client : à qui écrire.
+
+## Solution
+
+### Le principe, tel qu'il a été formulé
+
+La règle a été trouvée **à l'automne 1987** à Northeastern University (Boston) par **Ian Holland**, pendant le projet **Demeter** de Karl Lieberherr, d'où son nom. Elle est publiée en 1988 : une version courte dans *IEEE Computer* (juin), puis l'article de Lieberherr, Holland et Riel à la conférence OOPSLA (septembre). Leur formulation « par objets » :
+
+> « Pour toute classe C et toute méthode M de C, tous les objets auxquels M envoie un message doivent être : les objets arguments de M, y compris l'objet lui-même (self) ; ou les objets attributs de C. (Les objets créés par M, ou par les fonctions et méthodes que M appelle, et les objets des variables globales sont considérés comme des arguments de M.) »
+> *For all classes C, and for all methods M attached to C, all objects to which M sends a message must be M's argument objects, including the self object or the instance variable objects of C.*
+
+L'article donne aussi une forme « par classes », vérifiable à la compilation, et deux variantes : la loi **forte** exclut les attributs hérités, la loi **faible** les accepte. Plus tard, la page du projet résume l'idée en une devise, *« Only talk to your friends »*, et la généralise : chaque unité ne devrait avoir qu'une connaissance limitée des autres unités, seulement de celles qui lui sont « proches ». La même page présente la loi comme *« a more specific case of the Low Coupling Principle »* (voir <Ref id="coupling-cohesion" />).
+
+Hunt et Thomas l'ont fait connaître dans *The Pragmatic Programmer*, puis dans une colonne d'*IEEE Software* (2003), sous une forme plus simple. Un objet ne devrait appeler que des méthodes : de lui-même ; des paramètres reçus ; des objets qu'il crée ; des objets composants qu'il détient directement.
+
+### L'après
+
+Le rappel ne parle qu'à la commande qu'il reçoit. La commande délègue au client, qui sait à qui écrire.
+
+```mermaid
+flowchart LR
+  subgraph avant[Avant]
+    R1[rappel] --> O1[Commande]
+    R1 --> C1[Client]
+    R1 --> K1[Contact]
+  end
+  subgraph apres[Après]
+    R2[rappel] --> O2[Commande]
+    O2 --> C2[Client]
+    C2 --> K2["contact désigné ?"]
+  end
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+Client.emailDeNotification()
+    si contactDésigné → contactDésigné.emailDeNotification()
+    sinon → email
+
+Commande.emailDeNotification()
+    → client.emailDeNotification()      // délégation
+
+rappel(commande)                        // un seul interlocuteur
+    envoyer(commande.emailDeNotification(), …)
+```
+
+</div>
+
+### Ce que la loi n'interdit pas
+
+**Compter les points ne suffit pas.** Phil Haack l'a résumé par le titre de son billet : *« The Law of Demeter Is Not A Dot Counting Exercise »*. Trois cas reviennent :
+
+- **Les chaînes de transformations.** L'article de 1988 distingue les fonctions d'**accès**, qui renvoient un objet qui existait avant l'appel, des fonctions de **construction**, qui en renvoient un nouveau. La loi interdit d'enchaîner les premières, elle autorise d'enchaîner les secondes. `billets.filter(…).map(…).join(…)` crée une valeur à chaque étape : aucune violation, malgré les points.
+- **Les API fluides et les builders.** Une méthode qui renvoie l'objet lui-même, ou une copie transformée, ne fait pas sortir l'appelant de son cercle d'« amis ». PMD le prévoit explicitement : une expression de transformation comme `expr.withFoo("")` garde la distance de `expr`.
+- **Les structures de données.** La loi cache une chose : la structure des objets (l'article parle de *structure hiding*). Quand la structure **est** le contrat (un message, un objet de transfert, le modèle de cellules d'un tableur), il n'y a rien à cacher. Haack rapporte cet exemple de Michael Feathers : pourquoi cacher une structure qui est exactement ce qui intéresse les appelants, et qui ne changera pas ?
+
+La vraie question n'est donc pas « combien de points ? », mais : **l'appelant dépend-il d'une structure interne, susceptible de changer, ou d'une décision qui appartient à un autre objet ?**
+
+### Le coût : les méthodes de délégation
+
+L'article de 1988 le dit lui-même : suivre la loi réduit les appels imbriqués et simplifie les méthodes, mais **augmente le nombre de méthodes**, et parfois le nombre d'arguments. La page du projet Demeter ajoute que la loi rend les interfaces **étroites** au niveau des méthodes, mais **larges** au niveau des classes, à cause de toutes ces méthodes auxiliaires.
+
+Hunt et Thomas en font le compromis central : on écrit *« many small wrapper methods that do very little but delegate »*. Ils jugent ce coût presque toujours inférieur à celui du couplage, mais ajoutent : quand la vitesse prime et que le couplage est acceptable, *« couple it to the hilt! »*, en documentant pourquoi.
+
+Martin Fowler, plus réservé : *« While method chains are a smell, the opposite problem of middle men objects bloated with forwarding methods is also a smell. »* Il préférerait l'appeler la *« Suggestion of Demeter »*. Le refactoring *Hide Delegate* ajoute une délégation ; *Remove Middle Man*, son inverse, la retire. Les deux existent parce que les deux excès existent.
+
+### Ce que disent les mesures
+
+Une étude de l'université de Zurich (Guo et al., 2011) a compté les violations de la loi dans cinq sous-projets d'Eclipse. Elle conclut qu'elles sont fortement corrélées au nombre de bogues par classe, et qu'elles aident à prédire les classes à risque. C'est une corrélation, sur un seul écosystème Java : un argument, pas une preuve générale.
+
+## Code
+
+L'avant : l'appelant navigue dans trois objets, et ignore le contact désigné.
+
+<CodeTabs region="before">
+	<Fragment slot="ts">
+		**En TypeScript**, des interfaces de données ouvertes : rien n'empêche, ni ne signale, la navigation. Le test montre que le rappel part au comité au lieu de son contact.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, des `record` : chaque composant a son accesseur, et `order.customer().contact().email()` compile sans broncher.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, des `dataclass` ouvertes : la navigation est aussi facile que la lecture d'un champ.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, des champs `pub` : l'appelant traverse la structure directement, sans même un appel de méthode.
+	</Fragment>
+</CodeTabs>
+
+L'après : la règle vit dans `Customer`, la commande délègue, le rappel n'a qu'un interlocuteur.
+
+<CodeTabs region="after">
+	<Fragment slot="ts">
+		**En TypeScript**, les attributs sont `private` et le contact désigné se lit avec `?.` et `??`. `Order.notificationEmail` est la méthode de délégation : c'est le prix payé.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, des classes plutôt que des `record` : un record expose tous ses composants, ce qui inviterait à naviguer. Les méthodes de délégation n'ont pas de modificateur, elles restent dans le paquet.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, des propriétés en lecture seule. `_customer` reste accessible par convention, comme tout attribut préfixé.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, les champs sont privés au module : hors du module, `order.customer` ne compile pas. La méthode renvoie un `&str` emprunté, sans copier l'adresse.
+	</Fragment>
+</CodeTabs>
+
+Ce que la loi n'interdit pas : une chaîne de transformations qui crée une valeur à chaque étape.
+
+<CodeTabs region="allowed">
+	<Fragment slot="python">
+		**En Python**, une expression génératrice remplace la chaîne d'appels ; lire `ticket.seat` sur un objet de données n'est pas une violation.
+	</Fragment>
+</CodeTabs>
+
+## Compromis
+
+- **Gagné** : la règle du contact désigné est écrite une fois, dans la classe qui détient l'information. Le rappel, l'envoi des billets et la facture ne connaissent que la commande. Un changement de structure de `Customer` ne touche que `Customer`.
+- **Payé** : une méthode de délégation dans `Order`, qui ne décide rien. Multipliée par chaque besoin des appelants, elle élargit l'interface de la classe.
+- **La limite** : si `Order` finit par exposer `customerEmail`, `customerName`, `customerCity`, `customerPhone`… elle est devenue un intermédiaire. Mieux vaut alors se demander quel objet devrait **faire** le travail (<Ref id="tell-dont-ask" />), ou accepter de passer le client lui-même en paramètre.
+
+## Pièges courants
+
+- **Compter les points.** `billets.filter(…).map(…)` ou un builder respectent la loi ; `commande.getClient()` suivi, trois lignes plus loin, de `client.getContact().getEmail()` la viole sans un seul enchaînement. La loi porte sur les objets auxquels on parle, pas sur la syntaxe.
+- **Ajouter des getters de délégation pour satisfaire l'outil.** `commande.getClientContactEmail()` cache la chaîne sans rien changer : l'appelant décide toujours à la place du client. La bonne délégation porte une intention (`emailDeNotification`), pas un chemin.
+- **L'appliquer aux structures de données.** Naviguer dans un message JSON, un objet de transfert ou une configuration lue ne couple à rien de caché : la forme est le contrat.
+- **Confondre avec une API fluide.** Une <Ref id="fluent-interface" /> enchaîne beaucoup d'appels sur le même objet ou sur des copies : c'est permis. Ce qui est visé, c'est d'atteindre des objets **existants** au fond d'un autre.
+- **Prendre la règle d'outil au pied de la lettre.** La règle `LawOfDemeter` de PMD est, selon sa documentation, *« prone to many false-positives »* ; son seuil par défaut correspond à la loi d'origine, la plus stricte.

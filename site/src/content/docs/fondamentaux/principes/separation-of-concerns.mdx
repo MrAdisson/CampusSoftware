@@ -1,0 +1,222 @@
+---
+title: Separation of Concerns
+description: "Traiter un aspect d'un problème à la fois, puis ranger le code pour que chaque aspect se lise, se teste et change à part."
+aka: [Séparation des préoccupations, Séparation des responsabilités, SoC]
+tldr: "Dijkstra (1974) : étudier un aspect d'un problème isolément, en sachant qu'on n'en traite qu'un. Appliqué au code : la lecture d'une requête, la règle métier, la mise en forme et la journalisation vivent dans des parties distinctes. Le principe ne dit pas **où** couper ; couper trop, ou selon la technologie plutôt que selon le problème, éparpille ce qui allait ensemble."
+signals:
+  - "Pour tester une règle de calcul, il faut fabriquer une requête HTTP, une session ou un terminal"
+  - "La même fonction lit l'entrée, calcule, met en forme et écrit dans un journal"
+  - "Le journal, les transactions ou les droits d'accès sont recopiés dans chaque méthode"
+  - "Changer l'affichage d'un prix oblige à relire le calcul du prix"
+useWhen:
+  - "Toujours comme réflexe de lecture : quels aspects ce code mélange-t-il ?"
+  - "Quand une règle métier doit servir à plusieurs entrées (site, guichet, API) ou plusieurs sorties"
+  - "Quand une préoccupation traverse toute l'application (journal, transactions, sécurité) : la mettre à un seul endroit"
+avoidWhen:
+  - "Le code est court et ne sert qu'à un endroit : le découper en quatre fichiers coûte plus qu'il ne rapporte"
+  - "Séparer par technologie ce qui change ensemble (gabarit, style et logique d'un même composant) : on éparpille un seul aspect"
+  - "Empiler des couches qui ne font que passer l'appel : chaque couche ajoute de la distance sans séparer de vraie préoccupation"
+contexts: [backend, frontend, library, data]
+seenIn:
+  - where: Architecture applicative
+    how: "Les couches présentation, domaine et données ([[layered]]), les ports d'une [[hexagonal|architecture hexagonale]], le [[functional-core-imperative-shell|cœur fonctionnel et la coquille impérative]]"
+  - where: Spring
+    how: "L'AOP pour les préoccupations transverses : `@Transactional`, la sécurité, la journalisation, appliquées par des proxies"
+  - where: Web
+    how: "HTML, CSS et JavaScript séparés par technologie ; React regroupe au contraire balisage et logique d'affichage dans un composant"
+  - where: Serveurs HTTP
+    how: "Les [[middleware|middlewares]] d'Express ou les filtres de servlet : l'authentification et les journaux autour de chaque requête"
+related:
+  - { id: solid-srp, rel: confused-with, note: "le SRP sépare selon les personnes qui demandent les changements ; la séparation des préoccupations sépare tout aspect, y compris la performance ou la justesse" }
+  - { id: information-hiding, rel: combined-with, note: "Parnas donne le critère pour couper : autour des décisions susceptibles de changer" }
+  - { id: coupling-cohesion, rel: combined-with, note: "une préoccupation bien séparée donne un module cohésif ; ce qui la relie au reste, c'est le couplage" }
+  - { id: layered, rel: evolves-to, note: "la séparation horizontale : présentation, domaine, données" }
+  - { id: vertical-slice, rel: alternative, note: "la séparation verticale : une fonctionnalité de bout en bout par dossier" }
+  - { id: middleware, rel: combined-with, note: "une façon courante de traiter les préoccupations transverses autour d'une requête" }
+  - { id: decorator, rel: combined-with, note: "envelopper un appel pour y ajouter une préoccupation, sans toucher au code enveloppé" }
+  - { id: functional-core-imperative-shell, rel: evolves-to, note: "séparer le calcul pur des effets (lecture, écriture, réseau)" }
+code:
+  ts: patterns/ts/src/principes/separation-of-concerns/quote.ts
+  java: patterns/java/core/src/main/java/patterns/principes/separation_of_concerns/Quotes.java
+  python: patterns/python/src/patterns/principes/separation_of_concerns.py
+  rust: patterns/rust/src/principes/separation_of_concerns.rs
+sources: [dijkstra-1974-ewd447, martin-2014-srp, kiczales-1997-aop, spring-aop-concepts, fowler-2015-presentation-domain-data, react-writing-markup-jsx, htmx-locality-of-behaviour]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Au guichet, l'agent tape `rock-25 12` pour obtenir un devis de groupe : 45,00 € la place, 10 % de remise à partir de 10 billets. Chaque devis est noté dans un journal. La première version tient en une fonction, qui fait tout.
+
+<div class="pseudo">
+
+Avant : quatre préoccupations dans une fonction
+
+```text
+devis(saisie, journal)
+    événement, nombre ← découper(saisie, " ")       // lire
+    si nombre illisible → journal + "demande illisible"
+    centimes ← nombre × 4500                        // calculer
+    si nombre ≥ 10 → centimes ← centimes − 10 %
+    texte ← "12 billets rock-25 : 486.00 €"         // mettre en forme
+    journal.ajouter(saisie → texte)                 // tracer
+    → texte
+```
+
+</div>
+
+Pour tester que la remise démarre bien à 10 billets, il faut écrire une saisie de terminal et relire un texte formaté. Le site web voudrait la même règle de prix : il ne peut pas la prendre sans la lecture du terminal ni la mise en forme. Et chaque nouvelle commande du guichet devra recopier la ligne de journal.
+
+## Solution
+
+### Le principe, tel qu'il a été formulé
+
+Edsger W. Dijkstra, « On the role of scientific thought » (EWD447, daté du 30 août 1974) :
+
+> « Ce qui caractérise toute pensée intelligente, c'est qu'on accepte d'étudier en profondeur un aspect de son sujet isolément, pour sa propre cohérence, en sachant tout le temps qu'on ne s'occupe que de l'un des aspects. […] C'est ce que j'ai parfois appelé "la séparation des préoccupations", qui, même si elle n'est pas parfaitement possible, est pourtant la seule technique que je connaisse pour ordonner efficacement ses pensées. »
+> *It is what I sometimes have called "the separation of concerns", which, even if not perfectly possible, is yet the only available technique for effective ordering of one's thoughts, that I know of.*
+
+Deux choses à retenir du texte d'origine. D'abord, Dijkstra parle de **façon de penser** avant de parler de code : ses exemples séparent la justesse d'un programme de son efficacité (*« we can study its efficiency on another day »*), ou la justesse d'un système de son utilité, la spécification servant d'interface entre ceux qui l'utilisent et ceux qui le construisent. Ensuite, se concentrer sur un aspect *« ne veut pas dire ignorer les autres »* : c'est reconnaître que, du point de vue de cet aspect, les autres ne comptent pas.
+
+Dijkstra écrit « ce que j'ai **parfois** appelé » : l'expression était donc déjà la sienne avant ce texte. Robert C. Martin écrit que ce texte l'a introduite ; EWD447 suggère plutôt qu'il en est une trace écrite, pas la toute première.
+
+### L'après
+
+Appliquée au code, la séparation donne des fonctions qui ne connaissent chacune qu'un aspect, et un assemblage qui les relie.
+
+```mermaid
+flowchart LR
+  S["saisie « rock-25 12 »"] --> P[parseRequest]
+  P --> R["groupPriceCents : règle métier"]
+  R --> F[renderQuote]
+  F --> T[texte]
+  A["audited : journal"] -. enveloppe .-> Q
+  subgraph Q["quote : l'assemblage"]
+    P
+    R
+    F
+  end
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+lire(saisie)         → Demande(événement, nombre) ou rien
+prixGroupe(nombre)   → centimes            // règle seule, sans texte
+afficher(demande, centimes) → texte
+
+devis(saisie)                              // l'assemblage
+    demande ← lire(saisie)
+    si rien → "demande illisible"
+    → afficher(demande, prixGroupe(demande.nombre))
+
+guichet ← journalisé(journal, devis)       // préoccupation transverse
+```
+
+</div>
+
+### Séparation des préoccupations et SRP
+
+Le <Ref id="solid-srp" /> est souvent présenté comme la même idée. Il en est une application plus étroite. Robert C. Martin le formule ainsi : *« Gather together the things that change for the same reasons. Separate those things that change for different reasons. »*, et précise que ces raisons de changer sont **des personnes** : le service financier, l'exploitation, l'équipe technique.
+
+| | Séparation des préoccupations | SRP |
+|---|---|---|
+| Origine | Dijkstra, 1974 | Robert C. Martin, fin des années 1990 |
+| Ce qu'on sépare | N'importe quel aspect : justesse, performance, sécurité, présentation, journal | Ce qui change à la demande de personnes différentes |
+| Portée | La pensée, puis le code à toute échelle | Un module, une classe |
+| Question à poser | « Quels aspects ce code mélange-t-il ? » | « Qui demandera de changer ce code ? » |
+
+Dans le devis, la règle de prix (demandée par le commercial) et la mise en forme (demandée par l'équipe du guichet) relèvent des deux principes. Le journal n'est demandé par personne en particulier : c'est une préoccupation **transverse**.
+
+### Les préoccupations transverses
+
+Certaines préoccupations touchent toute l'application : journal, transactions, sécurité, mesures. Kiczales et ses collègues (ECOOP 1997) les ont nommées : leur code se retrouve *« scattered throughout the code, resulting in "tangled" code »*, parce qu'elles *« cross-cut the system's basic functionality »*. Leur réponse est la programmation orientée aspect. La documentation de Spring reprend le terme : les aspects modularisent des préoccupations *« such as transaction management »* qui traversent plusieurs types et objets.
+
+Sans framework, une fonction qui en enveloppe une autre suffit souvent : c'est ce que fait `audited` dans le code ci-dessous. Les <Ref id="middleware">middlewares</Ref> d'un serveur HTTP et le pattern <Ref id="decorator" /> jouent le même rôle.
+
+### Découper horizontalement ou verticalement
+
+| Découpage | On sépare | Gagné | Payé |
+|---|---|---|---|
+| **Horizontal** (<Ref id="layered">en couches</Ref>) | Présentation, domaine, données | On pense une couche à la fois ; on remplace une présentation sans toucher au domaine | Une fonctionnalité traverse toutes les couches |
+| **Vertical** (<Ref id="vertical-slice">par fonctionnalité</Ref>) | Une fonctionnalité de bout en bout | Un changement métier reste dans un dossier | Les aspects techniques se répètent d'une tranche à l'autre |
+
+Martin Fowler défend la séparation présentation, domaine, données pour une raison qui rappelle Dijkstra : elle *« allows me to reduce the scope of my attention »*. Mais il ajoute qu'elle doit rester à **petite granularité** : quand l'application grandit, le premier niveau de découpage devrait être des modules **métier**, chacun découpé en couches à l'intérieur.
+
+### L'excès inverse
+
+Séparer n'est pas une fin. Trois dérives :
+
+- **Séparer par technologie au lieu de séparer par préoccupation.** Le web a longtemps rangé le contenu en HTML, le style en CSS et la logique en JavaScript, dans des fichiers séparés. La documentation de React explique le choix inverse : comme la logique détermine de plus en plus le contenu, *« rendering logic and markup live together in the same place—components »*. Ce n'est pas l'abandon du principe, c'est un autre découpage : par élément d'interface plutôt que par langage.
+- **Éloigner ce qu'il faut lire ensemble.** Carson Gross (htmx) défend la *localité du comportement* : le comportement d'une unité de code doit être aussi visible que possible en la lisant seule. Il note qu'elle entre en conflit avec la séparation des préoccupations, et qu'il faut arbitrer au cas par cas.
+- **Des couches qui ne font que passer l'appel.** Si une couche n'apporte aucune décision, elle sépare des fichiers, pas des préoccupations.
+
+## Code
+
+L'avant : lire, calculer, mettre en forme et tracer dans une seule fonction.
+
+<CodeTabs region="before">
+	<Fragment slot="ts">
+		**En TypeScript**, rien n'oblige à séparer : une fonction peut tout faire, et le journal arrive en paramètre de toutes les commandes.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, une méthode statique qui mélange la validation (une expression régulière), le calcul en centimes (`long`) et la mise en forme.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, un `match` sur la saisie découpée fait la lecture, mais il est mêlé au calcul et au journal.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, la fonction reçoit `&mut Vec<String>` pour le journal : la signature montre déjà qu'elle fait plus que calculer.
+	</Fragment>
+</CodeTabs>
+
+L'après : trois fonctions qui ne connaissent chacune qu'un aspect, et l'assemblage.
+
+<CodeTabs region="after">
+	<Fragment slot="ts">
+		**En TypeScript**, trois fonctions et un type `GroupRequest`. `quote` est le seul endroit qui connaît les trois.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, `parseRequest` renvoie un `Optional<GroupRequest>` : une demande illisible n'est pas une exception, c'est un résultat possible.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, des fonctions de module suffisent ; la `dataclass` gelée porte la demande lue.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, chaque aspect prend la forme d'un trait standard : `FromStr` pour la lecture (`"rock-25 12".parse()`), `Display` pour la mise en forme. La règle de prix reste une fonction.
+	</Fragment>
+</CodeTabs>
+
+La préoccupation transverse : le journal enveloppe n'importe quelle commande. Les tests vérifient que l'assemblage produit **le même texte et le même journal** que la version d'avant.
+
+<CodeTabs region="crosscutting">
+	<Fragment slot="ts">
+		**En TypeScript**, une fonction d'ordre supérieur : elle reçoit une commande et renvoie une commande qui journalise.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, la commande est un `UnaryOperator<String>`. Dans une application Spring, ce rôle peut revenir à un aspect, appliqué par un proxy.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, c'est un décorateur paramétré, utilisable avec `@audited(journal)` au-dessus d'une fonction.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, une fermeture `move` qui emprunte le journal en écriture tant qu'elle existe : le compilateur interdit de lire le journal pendant ce temps.
+	</Fragment>
+</CodeTabs>
+
+## Compromis
+
+- **Gagné** : la règle de prix se teste avec un nombre, sans saisie ni texte. Le site web peut réutiliser `groupPriceCents` et brancher sa propre lecture et son propre affichage. Le journal est écrit une fois.
+- **Payé** : quatre fonctions et un type au lieu d'une fonction. Pour suivre une demande de bout en bout, il faut lire l'assemblage. Si le code n'a qu'un usage et reste court, la version d'avant se lit plus vite.
+- **À l'échelle d'une application** : la même séparation donne des couches, des ports et adaptateurs (<Ref id="hexagonal" />), ou un <Ref id="functional-core-imperative-shell">cœur fonctionnel entouré d'une coquille impérative</Ref>.
+
+## Pièges courants
+
+- **Confondre avec le SRP.** Le <Ref id="solid-srp" /> est une application de la séparation, centrée sur les personnes qui demandent les changements. Un code peut respecter le SRP et mêler encore justesse et performance, ou métier et journal.
+- **Croire que séparer suffit.** La séparation ne dit pas où couper. Pour choisir les frontières, il faut le critère de Parnas, le <Ref id="information-hiding">masquage d'information</Ref> : couper autour des décisions qui peuvent changer.
+- **Séparer en couches à grande échelle.** Des dossiers `controllers/`, `services/`, `repositories/` à la racine d'une grosse application dispersent chaque fonctionnalité dans trois endroits. Fowler conseille des modules métier en premier, découpés en couches à l'intérieur.
+- **Recopier la préoccupation transverse.** Un `log(…)` ou un `beginTransaction()` en tête de chaque méthode : c'est le code « emmêlé » que décrit Kiczales. L'envelopper (décorateur, middleware, aspect) le met à un seul endroit.
+- **Cacher le comportement trop loin.** Un aspect ou un middleware agit sans que le code appelé le montre. Si personne ne sait qu'une transaction s'ouvre, la séparation a coûté la lisibilité.

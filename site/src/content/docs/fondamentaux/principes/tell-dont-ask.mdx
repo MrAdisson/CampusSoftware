@@ -1,0 +1,197 @@
+---
+title: "Tell, Don't Ask"
+description: "Dire à un objet ce qu'on veut qu'il fasse, plutôt que lui demander son état pour décider à sa place."
+aka: [Dis, ne demande pas, Ordonner plutôt que demander]
+tldr: "« Procedural code gets information then makes decisions. Object-oriented code tells objects to do things » (Alec Sharp, 1997). Si un appelant lit l'état d'un objet, décide, puis modifie cet objet, la décision appartient sans doute à l'objet. Demander reste normal pour afficher, rapporter ou transmettre une information : Fowler met en garde contre ceux qui veulent supprimer tous les getters."
+signals:
+  - "Le même enchaînement « lire l'état, tester, modifier l'état » se répète chez plusieurs appelants, avec des variantes"
+  - "Un appelant oublie une des conditions (une date d'expiration, un plafond) et l'objet ne peut pas l'en empêcher"
+  - "Des classes qui n'ont que des getters et des setters, et des services qui font tout le calcul"
+  - "Un `if (objet.isX()) … else if (objet.isY())` choisit le traitement selon le type ou l'état d'un objet"
+useWhen:
+  - "Quand une règle porte sur les données d'un seul objet : le solde et l'expiration d'une carte, le stock d'un événement"
+  - "Quand l'objet doit garantir un invariant que les appelants pourraient casser"
+  - "Quand un `switch` sur le type ou l'état d'un objet se répète : le polymorphisme lui dit quoi faire"
+avoidWhen:
+  - "Pour afficher, rapporter, exporter : lire l'état est le but, il n'y a rien à décider"
+  - "Quand la décision a besoin des données de plusieurs objets ou d'une politique externe : la mettre dans l'un d'eux le couple à tous les autres"
+  - "Quand la séparation en couches doit primer : on ne met pas l'affichage ni l'accès à la base dans l'objet métier pour éviter un getter"
+contexts: [backend, frontend, library]
+seenIn:
+  - where: Modèles métier
+    how: "Un [[domain-model|modèle du domaine]] riche : `carte.redeem(…)`, `commande.payer(…)`, chaque objet garde ses règles et ses invariants"
+  - where: Smalltalk, Ruby
+    how: "Le vocabulaire de l'envoi de messages, que Hunt et Thomas citent : on demande à l'objet de faire, pas de répondre"
+  - where: Revues de code
+    how: "Le conseil de Kent Beck rapporté par Fowler : se méfier du code qui appelle plusieurs méthodes sur le même objet"
+related:
+  - { id: law-of-demeter, rel: combined-with, note: "Déméter limite à qui l'on parle ; Tell, Don't Ask limite ce qu'on lui demande" }
+  - { id: anemic-domain-model, rel: evolves-to, note: "ce que devient un modèle où les objets ne font que répondre et où les services décident de tout" }
+  - { id: domain-model, rel: combined-with, note: "des objets métier qui portent les données et les règles qui les utilisent" }
+  - { id: information-hiding, rel: combined-with, note: "si l'on ne demande plus l'état pour décider, l'objet n'a plus à l'exposer" }
+  - { id: cqrs, rel: confused-with, note: "la CQS de Meyer sépare commandes et requêtes dans un objet ; CQRS sépare les modèles d'écriture et de lecture d'une application" }
+  - { id: state, rel: combined-with, note: "au lieu de tester l'état d'un objet pour choisir un traitement, lui dire d'agir selon son état" }
+  - { id: service-layer, rel: confused-with, note: "une couche de services qui coordonne est saine ; une couche qui demande l'état pour décider vide les objets métier" }
+code:
+  ts: patterns/ts/src/principes/tell-dont-ask/gift-card.ts
+  java: patterns/java/core/src/main/java/patterns/principes/tell_dont_ask/GiftCards.java
+  python: patterns/python/src/patterns/principes/tell_dont_ask.py
+  rust: patterns/rust/src/principes/tell_dont_ask.rs
+sources: [sharp-1997-smalltalk-by-example, hunt-1998-tell-dont-ask, hunt-thomas-2003-enbugging, fowler-2013-tell-dont-ask, fowler-2006-getter-eradicator, fowler-2003-anemic-domain-model, fowler-2005-cqs]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Une commande peut se payer en partie avec une carte cadeau. La carte couvre ce que permet son solde ; le reste se paie par carte bancaire. Une carte expirée ne couvre rien.
+
+Le site web lit le solde et la date d'expiration de la carte, décide du montant couvert, puis écrit le nouveau solde. Le guichet fait la même chose, recopiée, et **oublie la date d'expiration**. Un client paie au guichet avec une carte expirée : le paiement passe.
+
+<div class="pseudo">
+
+Avant : chaque appelant demande, décide, modifie
+
+```text
+// site web
+si aujourd'hui > carte.expiration → couvert ← 0
+sinon
+    couvert ← min(carte.solde, total)
+    carte.solde ← carte.solde − couvert
+
+// guichet : même chose, sans la date
+couvert ← min(carte.solde, total)
+carte.solde ← carte.solde − couvert     // carte expirée acceptée
+```
+
+</div>
+
+La règle de la carte est écrite hors de la carte, deux fois, et différemment. La carte, elle, ne peut rien garantir : n'importe qui peut écrire son solde.
+
+## Solution
+
+### Le principe, tel qu'il a été formulé
+
+La phrase d'origine vient d'Alec Sharp, *Smalltalk by Example* (McGraw-Hill, 1997). Dans la réédition numérique gratuite du livre, elle figure sous un intertitre « Tell, Don't Ask », au chapitre « Object-Oriented Thinking » :
+
+> « Le code procédural obtient des informations, puis prend des décisions. Le code orienté objet dit aux objets de faire des choses. »
+> *Procedural code gets information then makes decisions. Object-oriented code tells objects to do things.*
+
+Andy Hunt la reprend en 1998 dans un article intitulé « Tell, Don't Ask », puis avec Dave Thomas dans une colonne d'*IEEE Software* (2003). Leur formulation : *« you should endeavor to tell objects what you want them to do; do not ask them questions about their state, make a decision, and then tell them what to do. »* Et la raison : *« The logic you are implementing is probably the called object's responsibility, not yours. »* Ils reprennent une image de David Bock : le livreur de journaux qui prend le portefeuille dans la poche du client pour se payer, au lieu de lui demander de payer.
+
+Martin Fowler (2013) note que le principe est surtout associé à Hunt et Thomas, et le résume ainsi : plutôt que de demander des données à un objet et d'agir dessus, **dire à l'objet quoi faire**, ce qui pousse le comportement vers les données.
+
+### L'après
+
+On dit à la carte de payer. Elle applique ses règles (expiration, solde) et renvoie le montant couvert. Il n'y a plus de setter : seule la carte modifie son solde.
+
+```mermaid
+sequenceDiagram
+  participant G as Guichet
+  participant C as Carte cadeau
+  Note over G,C: Avant
+  G->>C: solde ?
+  C-->>G: 5000
+  G->>G: décide (et oublie l'expiration)
+  G->>C: solde ← 500
+  Note over G,C: Après
+  G->>C: redeem(4500, aujourd'hui)
+  C->>C: expirée ? solde suffisant ?
+  C-->>G: 0 ou montant couvert
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+classe CarteCadeau
+    privé solde, expiration
+    payer(total, aujourd'hui) → montant couvert
+        si aujourd'hui > expiration → 0
+        couvert ← min(solde, total)
+        solde ← solde − couvert
+        → couvert
+    solde()                         // question, sans effet
+
+// site web et guichet
+reste ← total − carte.payer(total, aujourd'hui)
+```
+
+</div>
+
+### Le lien avec Déméter et la séparation commande / requête
+
+Hunt présentait déjà le principe avec deux voisins, dans le même article de 1998 :
+
+- La <Ref id="law-of-demeter">loi de Déméter</Ref> limite **à qui** l'on parle : son objet, ses arguments, ses attributs, ce qu'on crée. Tell, Don't Ask limite **ce qu'on lui demande** : ne pas lire son état pour décider à sa place. Les deux visent le même couplage, l'un par la structure, l'autre par les décisions.
+- La séparation commande / requête, un terme de Bertrand Meyer : une méthode change l'état (commande) ou répond à une question sans effet (requête), pas les deux. Pour Hunt, penser en commandes aide à « dire » ; les requêtes sans effet restent utiles, dans les tests et les assertions. Fowler rappelle que Meyer l'applique de façon absolue, et que lui-même accepte des exceptions comme `pop` sur une pile. Dans le code ci-dessous, `redeem` fait les deux (il modifie le solde et renvoie le montant couvert) : c'est le cas d'un `pop`. Hunt et Thomas l'admettent aussi : une commande *« might also return some useful value as a convenience »*.
+
+### Quand demander est normal
+
+Fowler écrit lui-même qu'il **n'utilise pas** ce principe. Il cherche à rapprocher les données et le comportement, ce qui mène souvent au même résultat. Mais il a vu le principe pousser des développeurs à supprimer toutes les méthodes de requête, alors que *« there are times when objects collaborate effectively by providing information »*, et du code se tordre pour ne faire que « dire » là où une requête simple aurait suffi. Demander est normal :
+
+- **Pour afficher ou rapporter.** Un écran, une facture, un export lisent l'état : ils ne décident rien à la place de l'objet. C'est la fonction `balanceLabel` du code.
+- **Quand l'objet transforme une information pour ses clients.** Fowler cite des objets qui prennent une entrée et la présentent sous une forme plus simple.
+- **Quand la décision n'appartient pas à l'objet.** Une politique qui combine plusieurs objets, ou une règle qui change selon le contexte d'appel, n'a pas sa place dans l'un d'eux.
+- **Quand une autre préoccupation prime.** Fowler le note : même le rapprochement des données et du comportement doit parfois céder, par exemple devant la séparation en couches. Un objet métier ne doit pas savoir s'afficher en HTML pour éviter un getter.
+
+Le signal qui compte n'est pas le getter, c'est la suite **lire, décider, modifier** sur le même objet. Fowler rapporte une règle de Kent Beck dans ce sens : se méfier du code qui appelle plus d'une méthode sur le même objet, et se demander si une seule demande suffirait.
+
+### Tell, Don't Ask et le domaine anémique
+
+Quand on ne fait que demander, les objets métier se vident : des champs, des getters, des setters, et des services qui font tout le calcul. Fowler appelle cela le <Ref id="anemic-domain-model">modèle de domaine anémique</Ref> (2003) et y voit *« really just a procedural style design »*. C'est exactement la description de Sharp : le code procédural obtient des informations, puis décide.
+
+## Code
+
+L'avant : la règle hors de la carte, recopiée et divergente.
+
+<CodeTabs region="before">
+	<Fragment slot="ts">
+		**En TypeScript**, une interface de données dont tous les champs sont modifiables : le guichet écrit le solde sans passer par aucune règle.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, le « sac de données » classique : des getters, un setter, aucune règle. Le test montre que le guichet accepte une carte expirée.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, une `dataclass` ouverte : `card.balance_cents -= covered` est permis à tout le monde.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, les champs `pub` et un `&mut OpenCard` : le compilateur garantit qu'un seul appelant modifie la carte à la fois, pas qu'il respecte ses règles.
+	</Fragment>
+</CodeTabs>
+
+L'après : on dit à la carte de payer. Une seule implémentation de la règle, pour tous les appelants.
+
+<CodeTabs region="after">
+	<Fragment slot="ts">
+		**En TypeScript**, des champs `#` : privés aussi à l'exécution. Le getter `balanceCents` n'a pas de setter associé.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, la carte n'a plus de setter ; `LocalDate.isAfter` rend la règle d'expiration lisible.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, une propriété sans setter : `card.balance_cents = 0` lève une `AttributeError` (un test le vérifie).
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, `redeem` prend `&mut self` et `balance_cents` prend `&self` : la signature dit qui est une commande et qui est une requête. `#[must_use]` signale un appelant qui ignorerait le montant couvert.
+	</Fragment>
+</CodeTabs>
+
+Demander est normal pour afficher : on lit le solde, on ne décide rien à la place de la carte.
+
+<CodeTabs region="ask" />
+
+## Compromis
+
+- **Gagné** : la règle d'expiration est écrite une fois, et aucun appelant ne peut l'oublier. La carte garantit son invariant (le solde ne descend jamais sous zéro, il ne baisse que par `redeem`). Les appelants sont plus courts.
+- **Payé** : la carte doit connaître tout ce dont elle a besoin pour décider, ici la date du jour, passée en argument. Chaque nouvelle façon de l'utiliser demande une nouvelle méthode sur la carte.
+- **La limite** : quand une décision dépend de plusieurs objets (la carte, la commande, une promotion en cours, le pays du client), la placer dans l'un d'eux le couple à tous les autres. On la met alors dans un objet qui coordonne, un <Ref id="domain-service" /> par exemple, qui demande légitimement.
+
+## Pièges courants
+
+- **Supprimer tous les getters.** C'est le « Getter Eradicator » de Fowler : on se prive des requêtes utiles et l'on tord le code pour ne faire que « dire ». Le principe vise la suite lire, décider, modifier, pas la lecture.
+- **Mettre l'affichage dans l'objet métier.** `carte.afficherSurLeTicket()` respecte la lettre du principe et viole la <Ref id="separation-of-concerns" />. Lire le solde pour l'afficher est le bon choix.
+- **Dire sans rien garantir.** Une méthode `setBalance` renommée `updateBalance` reste un setter : l'appelant décide toujours. Une commande porte une intention métier (`redeem`), et l'objet applique ses règles.
+- **Confondre avec la loi de Déméter.** On peut respecter <Ref id="law-of-demeter" /> (ne parler qu'à la carte) et violer Tell, Don't Ask (lire son solde pour décider). L'inverse aussi.
+- **Confondre la CQS avec CQRS.** La séparation commande / requête de Meyer porte sur les méthodes d'un objet ; <Ref id="cqrs" /> sépare les modèles d'écriture et de lecture d'une application entière.
