@@ -28,6 +28,7 @@ JVM: "Java Virtual Machine : la machine virtuelle qui exécute Java, Kotlin, Sca
 KISS: "Keep It Simple, Stupid : préférer la solution la plus simple"
 KWIC: "Key Word In Context : un index qui liste chaque mot d'un titre avec son contexte, l'exemple de Parnas (1972)"
 LLM: "Large Language Model : un grand modèle de langage"
+LoD: "Law of Demeter : la loi de Déméter, « ne parle qu'à tes amis proches »"
 MCP: "Model Context Protocol : un protocole ouvert pour relier un modèle à des outils et des données"
 MVC: "Model-View-Controller : séparer les données, l'affichage et les actions"
 MVP: "Model-View-Presenter : une variante de MVC où le Presenter pilote la vue"

@@ -868,3 +868,54 @@ htmx-locality-of-behaviour:
   year: 2020
   url: https://htmx.org/essays/locality-of-behaviour/
   type: article
+lieberherr-holland-riel-1988:
+  title: "Object-Oriented Programming: An Objective Sense of Style (OOPSLA '88)"
+  author: Karl Lieberherr, Ian Holland, Arthur Riel
+  year: 1988
+  url: https://www2.ccs.neu.edu/research/demeter/papers/law-of-demeter/oopsla88-law-of-demeter.pdf
+  type: article
+  origin: true
+lieberherr-lod:
+  title: "Law of Demeter: Principle of Least Knowledge"
+  author: Karl Lieberherr (Northeastern University)
+  url: https://www.khoury.northeastern.edu/home/lieber/LoD.html
+  type: doc
+lieberherr-lod-general:
+  title: Law of Demeter (General Formulation)
+  author: Karl Lieberherr (Northeastern University)
+  url: https://www2.ccs.neu.edu/research/demeter/demeter-method/LawOfDemeter/general-formulation.html
+  type: doc
+hunt-thomas-2003-enbugging:
+  title: The Art of Enbugging (IEEE Software)
+  author: Andy Hunt, Dave Thomas
+  year: 2003
+  url: https://media.pragprog.com/articles/jan_03_enbug.pdf
+  type: article
+fowler-2007-mocks-arent-stubs:
+  title: Mocks Aren't Stubs
+  author: Martin Fowler
+  year: 2007
+  url: https://martinfowler.com/articles/mocksArentStubs.html
+  type: article
+haack-2009-dot-counting:
+  title: The Law of Demeter Is Not A Dot Counting Exercise
+  author: Phil Haack
+  year: 2009
+  url: https://haacked.com/archive/2009/07/14/law-of-demeter-dot-counting.aspx/
+  type: article
+guo-2011-lod-empirical:
+  title: An Empirical Validation of the Benefits of Adhering to the Law of Demeter (WCRE 2011)
+  author: Yi Guo, Michael Würsch, Emanuel Giger, Harald C. Gall
+  year: 2011
+  url: https://khoury.northeastern.edu/home/lieber/LoD/LoD-2011-Zurich.pdf
+  type: article
+pmd-law-of-demeter:
+  title: "PMD, règle LawOfDemeter (Java, catégorie Design)"
+  author: PMD
+  url: https://docs.pmd-code.org/latest/pmd_rules_java_design.html#lawofdemeter
+  type: doc
+refactoring-guru-middle-man:
+  title: Middle Man (code smell)
+  author: Refactoring.Guru
+  url: https://refactoring.guru/smells/middle-man
+  type: doc
