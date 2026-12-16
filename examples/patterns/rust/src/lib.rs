@@ -2,3 +2,4 @@
 //! Organisation : un module par famille, un fichier par pattern (cf. catalog.yaml).
 
 pub mod gof_behavioral;
+pub mod gof_creational;

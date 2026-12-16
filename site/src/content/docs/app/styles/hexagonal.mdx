@@ -115,16 +115,16 @@ L'essentiel, en pseudo-code
 domaine Événement
     réserver(n) : si n > places disponibles → erreur PlusAssezDePlaces
 
-port entrant  RéserverDesPlaces : exécuter(événement, quantité) → commande
+port entrant  RéserverDesPlaces : exécuter(id, quantité) → commande
 port sortant  DépôtÉvénements   : parId(id), enregistrer(événement)
 
 cas d'usage RéserverDesPlaces(dépôt : DépôtÉvénements)
-    événement ← dépôt.parId(id)      // à travers le port : quelle base ? il l'ignore
-    événement.réserver(quantité)      // la règle reste dans le domaine
+    événement ← dépôt.parId(id)    // via le port, base inconnue ici
+    événement.réserver(quantité)    // la règle reste dans le domaine
     dépôt.enregistrer(événement)
 
 // EXTÉRIEUR : traduit une technologie vers un port
-adaptateur HTTP      POST /events/:id/reservations → RéserverDesPlaces.exécuter
+adaptateur HTTP      POST /events/:id/reservations → exécuter(…)
 adaptateur Postgres  implémente DépôtÉvénements
 adaptateur Mémoire   implémente DépôtÉvénements      // pour les tests
 

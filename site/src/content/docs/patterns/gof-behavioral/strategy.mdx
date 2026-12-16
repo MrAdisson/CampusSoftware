@@ -70,7 +70,7 @@ fonction total(tarif, prix, quantité)
         "prévente"   → prix × quantité × 0,8
         "groupe"     → si quantité ≥ 10 alors prix × quantité × 0,9
                        sinon prix × quantité
-        // tarif étudiant, abonnement… : une branche de plus, ici, à chaque fois
+        // étudiant, abonnement… : une branche de plus, ici
 ```
 
 </div>
@@ -123,12 +123,12 @@ contrat Tarif
 
 Standard : total(p, q) = p × q
 Prévente : total(p, q) = p × q × 0,8
-Groupe(taille, remise) : total(p, q) = si q ≥ taille alors p × q × (1 − remise)
-                                        sinon p × q
+Groupe(taille, remise) : total(p, q) =
+    si q ≥ taille alors p × q × (1 − remise) sinon p × q
 
 Caisse
-    tarif : Tarif                          // ne connaît que le contrat
-    utiliser(t)  : tarif ← t               // changement à l'exécution
+    tarif : Tarif                      // ne connaît que le contrat
+    utiliser(t)  : tarif ← t           // changement à l'exécution
     total(p, q)  : retourner tarif.total(p, q)
 
 caisse ← Caisse(Standard)

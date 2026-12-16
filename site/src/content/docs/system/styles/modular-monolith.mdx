@@ -73,8 +73,9 @@ module = API publique + interne caché
 
 module A → API publique de B           autorisé
 module A → interne ou tables de B      interdit, vérifié en CI
-réaction asynchrone                    événement interne (« commande payée »)
-besoin réel de séparer un module       on l'extrait en service, ses frontières sont prêtes
+réaction asynchrone                    événement interne
+besoin réel de séparer un module       on l'extrait en service :
+                                       ses frontières sont prêtes
 ```
 
 </div>

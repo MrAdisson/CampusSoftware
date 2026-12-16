@@ -5,8 +5,10 @@
  *   1. Noms de concepts écrits en texte brut → à transformer en <Ref id="…" />
  *   2. Fiches prévues les plus citées → les plus attendues, à écrire en priorité
  *   3. Réciprocité : A cite B (publiée), B ne cite pas A → à vérifier dans B
+ *   4. Pseudo-code : lignes trop larges pour la colonne de texte
  *
- * Avec --strict, le script échoue s'il reste des mentions en texte brut (pour la CI).
+ * Avec --strict, le script échoue s'il reste des mentions en texte brut ou du pseudo-code
+ * trop large (pour la CI).
  * Les liens eux-mêmes n'ont jamais besoin d'être repris à la main : <Ref> et `related`
  * deviennent des liens tout seuls à la publication de la fiche cible.
  */
@@ -81,5 +83,20 @@ for (const f of fiches)
 		}
 if (recip === 0) console.log(dim('   rien à signaler'));
 
+// 4. Pseudo-code trop large : au-delà, la ligne passe à la ligne et l'alignement casse.
+const PSEUDO_MAX = 70;
+console.log(bold(`\n4. Lignes de pseudo-code de plus de ${PSEUDO_MAX} caractères`));
+let wide = 0;
+for (const f of walk(docsDir)) {
+	const text = readFileSync(f, 'utf8');
+	for (const block of text.matchAll(/<div class="pseudo">[\s\S]*?```text\n([\s\S]*?)```/g))
+		for (const line of block[1].split('\n'))
+			if ([...line].length > PSEUDO_MAX) {
+				wide++;
+				console.log(`   ${relative(root, f)} (${[...line].length}) ${dim(line.trim())}`);
+			}
+}
+if (wide === 0) console.log(dim('   rien à signaler'));
+
 console.log(dim(`\n${fiches.length} fiches publiées sur ${concepts.length} concepts.\n`));
-if (strict && plain > 0) process.exit(1);
+if (strict && (plain > 0 || wide > 0)) process.exit(1);

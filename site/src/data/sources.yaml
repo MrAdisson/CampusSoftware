@@ -22,6 +22,67 @@ refactoring-guru-strategy:
   author: Refactoring.Guru
   url: https://refactoring.guru/design-patterns/strategy
   type: doc
+refactoring-guru-factory-method:
+  title: Factory Method
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/factory-method
+  type: doc
+refactoring-guru-abstract-factory:
+  title: Abstract Factory
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/abstract-factory
+  type: doc
+refactoring-guru-builder:
+  title: Builder
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/builder
+  type: doc
+refactoring-guru-prototype:
+  title: Prototype
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/prototype
+  type: doc
+refactoring-guru-singleton:
+  title: Singleton
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/singleton
+  type: doc
+python-patterns-factory-method:
+  title: The Factory Method Pattern
+  author: Brandon Rhodes
+  url: https://python-patterns.guide/gang-of-four/factory-method/
+  type: doc
+  note: « A poor fit for Python » ; préférer l'injection d'un callable
+python-patterns-abstract-factory:
+  title: The Abstract Factory Pattern
+  author: Brandon Rhodes
+  url: https://python-patterns.guide/gang-of-four/abstract-factory/
+  type: doc
+python-patterns-builder:
+  title: The Builder Pattern
+  author: Brandon Rhodes
+  url: https://python-patterns.guide/gang-of-four/builder/
+  type: doc
+python-patterns-prototype:
+  title: The Prototype Pattern
+  author: Brandon Rhodes
+  url: https://python-patterns.guide/gang-of-four/prototype/
+  type: doc
+python-patterns-singleton:
+  title: The Singleton Pattern
+  author: Brandon Rhodes
+  url: https://python-patterns.guide/gang-of-four/singleton/
+  type: doc
+python-patterns-global-object:
+  title: The Global Object Pattern
+  author: Brandon Rhodes
+  url: https://python-patterns.guide/python/module-globals/
+  type: doc
+rust-patterns-builder:
+  title: Builder
+  author: rust-unofficial
+  url: https://rust-unofficial.github.io/patterns/patterns/creational/builder.html
+  type: doc
 norvig-1996:
   title: Design Patterns in Dynamic Languages
   author: Peter Norvig

@@ -1,4 +1,5 @@
 ---
+import { inline } from '../lib/inline';
 /**
  * Porte « Par problème » : générée depuis les `signals` des fiches.
  * On part d'un symptôme qu'on reconnaît, pas d'un nom de pattern qu'on connaît déjà.
@@ -30,7 +31,7 @@ const byLevel = levels
 			<ul class="signals-list">
 				{rows.map(({ signal, concept }) => (
 					<li data-search={`${signal} ${concept.title}`.toLowerCase()}>
-						<span class="signal">{signal}</span>
+						<span class="signal" set:html={inline(signal)} />
 						<a href={concept.href} class="signal-target" data-level={concept.level.id}>{concept.title}</a>
 					</li>
 				))}

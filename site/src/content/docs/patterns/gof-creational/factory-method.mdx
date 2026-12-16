@@ -1,0 +1,173 @@
+---
+title: Factory Method
+description: Laisser une sous-classe, ou une fonction passée en paramètre, décider quel objet créer, pendant que le code commun s'occupe du reste.
+aka: [Virtual Constructor]
+tldr: Le code commun ne fait pas `new UneClasse()` lui-même. Il appelle une méthode (ou une fonction) de création que chaque variante fournit.
+signals:
+  - Un algorithme commun contient un `if` ou un `switch` qui choisit la classe à instancier
+  - Ajouter un format, un canal ou un fournisseur oblige à modifier le code qui les utilise
+  - Une bibliothèque ou un framework doit laisser l'utilisateur fournir ses propres objets
+  - On veut remplacer l'objet créé par un faux dans les tests
+useWhen:
+  - Un code commun doit créer des objets dont le type exact dépend du contexte
+  - Une bibliothèque laisse ses utilisateurs brancher leurs propres classes
+  - La création doit pouvoir changer sans toucher à ce qui utilise l'objet créé
+avoidWhen:
+  - Il n'y a qu'un seul type de produit, sans variante prévue
+  - "Le choix se fait une seule fois, à l'assemblage : passer l'objet tout fait suffit (injection de dépendance)"
+  - "Les objets créés forment des familles cohérentes : voir Abstract Factory"
+contexts: [backend, frontend, library]
+seenIn:
+  - where: Java (bibliothèque standard)
+    how: "`Collection.iterator()` : chaque collection crée son propre itérateur. C'est l'exemple que donne le GoF"
+  - where: Spring
+    how: Les méthodes `@Bean` d'une `@Configuration` sont des méthodes de fabrique, qui décident quel objet le conteneur va gérer
+  - where: Django / DRF
+    how: "Méthodes à redéfinir dans les vues : `get_form_class()`, `get_queryset()`, `get_serializer_class()`"
+  - where: React
+    how: "Le composant à créer est passé en prop : `as`, `components` (react-markdown), `slots` (MUI)"
+  - where: Python (bibliothèque standard)
+    how: "`json.loads(..., parse_float=Decimal)` : on passe ce qu'il faut appeler pour créer les nombres"
+tradeoffs:
+  flexibility: 4
+  testability: 4
+  simplicity: 3
+  boilerplate: 2
+related:
+  - { id: abstract-factory, rel: evolves-to, note: "quand il faut créer des familles d'objets qui vont ensemble" }
+  - { id: template-method, rel: part-of, note: "la factory method est souvent l'étape variable d'un template method" }
+  - { id: dependency-injection, rel: alternative, note: "si le choix est fait une fois pour toutes, on injecte l'objet ou sa fabrique" }
+  - { id: strategy, rel: confused-with, note: "Strategy fait varier un calcul, Factory Method fait varier un objet créé" }
+  - { id: static-factory, rel: confused-with, note: "« static factory method » (Effective Java) : un constructeur nommé, sans sous-classes" }
+  - { id: prototype, rel: alternative, note: "créer par copie d'un modèle plutôt que par sous-classe" }
+  - { id: builder, rel: evolves-to, note: "quand la création demande plusieurs étapes" }
+code:
+  ts: patterns/ts/src/gof-creational/factory-method/tickets.ts
+  java: patterns/java/core/src/main/java/patterns/gof_creational/factory_method/Tickets.java
+  python: patterns/python/src/patterns/gof_creational/factory_method.py
+  rust: patterns/rust/src/gof_creational/factory_method.rs
+sources: [gof-1994, refactoring-guru-factory-method, python-patterns-factory-method, norvig-1996]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Snippet from '../../../../components/Snippet.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+La billetterie émet des billets : en PDF au début, puis dans le wallet du téléphone, demain par SMS. L'émission elle-même ne change pas (vérifier les places, refuser un mélange d'événements, numéroter). Mais si elle choisit elle-même la classe à créer, chaque nouveau format rouvre le cœur de l'émission :
+
+<div class="pseudo">
+
+Avant : l'émission connaît tous les formats
+
+```text
+fonction émettre(format, places)
+    vérifier(places)                       // la logique commune
+    pour chaque place
+        si format = "pdf"     → créer BilletPdf(place)
+        si format = "wallet"  → créer PassWallet(place)
+        // SMS, impression… : une branche de plus, ici, à chaque fois
+```
+
+</div>
+
+## Solution
+
+On sépare **ce qui est commun** (l'émission) de **ce qui varie** (la création). Le GoF le formule ainsi : définir une interface de création, mais laisser les sous-classes décider quelle classe instancier.
+
+```mermaid
+classDiagram
+  direction LR
+  class TicketIssuer {
+    <<abstract>>
+    +issue(seats)
+    #createTicket(seat)*
+  }
+  class Ticket {
+    <<interface>>
+    +render()
+  }
+  TicketIssuer <|-- PdfIssuer
+  TicketIssuer <|-- WalletIssuer
+  PdfIssuer ..> PdfTicket : crée
+  WalletIssuer ..> WalletPass : crée
+  Ticket <|.. PdfTicket
+  Ticket <|.. WalletPass
+  TicketIssuer ..> Ticket : utilise
+```
+
+Quatre rôles :
+
+- **Product** : le contrat de ce qui est créé (`Ticket`) ;
+- **ConcreteProduct** : chaque variante (`PdfTicket`, `WalletPass`) ;
+- **Creator** : le code commun, qui appelle la factory method (`TicketIssuer.issue`) ;
+- **ConcreteCreator** : chaque façon de créer (`PdfIssuer`, `WalletIssuer`).
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+abstrait ÉmetteurDeBillets
+    créerBillet(place) → Billet      // LA factory method, à fournir
+
+    émettre(places)                  // logique commune, écrite 1 fois
+        vérifier(places)
+        retourner [créerBillet(p) pour p dans places]
+
+ÉmetteurPdf    : créerBillet(p) = BilletPdf(p)
+ÉmetteurWallet : créerBillet(p) = PassWallet(p)
+
+// Sans héritage : la fabrique est un paramètre
+Émetteur(créerBillet : place → Billet)
+Émetteur(PassWallet).émettre(places)
+```
+
+</div>
+
+**Un mot sur les noms.** Dans le langage courant, on appelle « factory » n'importe quelle fonction qui crée des objets. Le **Factory Method** du GoF est plus précis : c'est un *point d'extension* dans un code commun. Une fonction `create(type)` qui contient un `switch` (souvent appelée *simple factory*) ou un constructeur nommé comme `List.of()` (la <Ref id="static-factory" />) sont des choses différentes.
+
+## Code
+
+La forme GoF avec héritage, puis la forme par composition, plus courante aujourd'hui. Le langage choisi est mémorisé pour tout le site.
+
+<CodeTabs region="factory-method" regions={{ python: 'pythonic' }}>
+	<Fragment slot="ts">
+		**En TypeScript**, la forme GoF s'écrit telle quelle avec une classe `abstract` et une méthode `protected abstract`.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, la méthode `issue` est `final` : les sous-classes peuvent changer la création, pas l'algorithme d'émission. Les produits sont des `record`.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python, le pattern est presque inutile** (Rhodes le juge « a poor fit for Python »). Une classe *est* déjà une fabrique : on l'appelle pour créer un objet. On passe donc simplement ce qu'il faut appeler, comme `json.loads(parse_float=Decimal)`. La forme GoF avec `ABC` est dans la région `classic` du même fichier.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, pas d'héritage : le créateur est un **trait** avec une méthode par défaut (`issue`) et une méthode requise (`create_ticket`). Le type associé `Output` garde un dispatch statique, sans `Box<dyn Ticket>`.
+	</Fragment>
+</CodeTabs>
+
+### Variante : la fabrique en paramètre
+
+Quand le choix se fait à l'assemblage, une fonction suffit. En Java, une référence de constructeur (`WalletPass::new`) est une fabrique.
+
+<CodeTabs region="functional" regions={{ rust: 'closure' }} langs={['ts', 'java', 'rust']} />
+
+### Dans les frameworks
+
+<Snippet file="patterns/ts/src/gof-creational/factory-method/TicketList.tsx" region="react" lang="tsx" title="React : le parent choisit le composant que la liste va créer" />
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : un nouveau produit s'ajoute sans modifier le code commun (Open/Closed). Le code commun ne dépend que de l'interface du produit, et un test peut lui fournir un faux.
+- **Payé** : une classe de créateur par produit dans la forme GoF, et une indirection de plus à suivre en lisant le code.
+- **En pratique** : la forme par héritage a beaucoup reculé. Avec des fonctions de première classe et l'<Ref id="dependency-injection">injection de dépendances</Ref>, on passe la fabrique en paramètre. L'idée reste la même : le code commun ne choisit pas la classe.
+
+## Pièges courants
+
+- **Appeler « Factory Method » un simple `switch`.** Une fonction `createTicket(format)` qui teste le format n'est pas le pattern. Elle reste utile, mais à un seul endroit : l'assemblage de l'application.
+- **Une hiérarchie de créateurs pour rien.** Si chaque sous-classe ne fait que `return new X()`, une fonction passée en paramètre suffit.
+- **Mélanger création et configuration.** Si la création demande dix paramètres et plusieurs étapes, c'est un <Ref id="builder" /> qu'il faut.
+- **Oublier le cas où les produits vont ensemble.** Si le billet PDF exige aussi un reçu PDF et un email assorti, on a une famille : voir <Ref id="abstract-factory" />.
