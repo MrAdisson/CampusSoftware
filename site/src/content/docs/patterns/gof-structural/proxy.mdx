@@ -1,0 +1,186 @@
+---
+title: Proxy
+description: Placer devant un objet un remplaçant qui a la même interface et qui contrôle l'accès à cet objet.
+aka: [Surrogate, Mandataire, Procuration]
+tldr: "Le proxy a **la même interface** que l'objet réel et s'intercale devant lui. Il décide quand et comment l'appel arrive : vérifier un droit, créer l'objet au dernier moment, appeler un serveur distant, mettre en cache. L'appelant ne voit pas la différence."
+signals:
+  - "Un objet coûteux (gros plan de salle, connexion) est créé même quand on ne s'en sert pas"
+  - Des vérifications de droits sont recopiées au début de chaque méthode d'un service
+  - Un objet vit dans un autre processus ou sur un autre serveur, mais on veut l'appeler comme un objet local
+  - "On veut ajouter cache, transaction ou traçage **sans** que le code appelant ni l'objet ne le sachent"
+useWhen:
+  - "Création différée : retarder la création d'un objet coûteux jusqu'au premier usage (proxy virtuel)"
+  - "Contrôle d'accès : vérifier les droits avant de transmettre (proxy de protection)"
+  - "Accès distant : présenter un service réseau comme un objet local (proxy distant, stub)"
+  - "Référence intelligente : compter les références, verrouiller, journaliser, mettre en cache autour d'un accès"
+avoidWhen:
+  - "L'objet est bon marché et accessible directement. Le proxy n'ajoute qu'une indirection"
+  - "Le but est d'**ajouter** des comportements qu'on combine librement. Voir Decorator"
+  - "Cacher un appel réseau derrière un appel d'apparence locale fait oublier la latence et les pannes. Rendre la distance visible est parfois plus honnête"
+contexts: [backend, frontend, library]
+seenIn:
+  - where: Spring
+    how: "`@Transactional`, `@Cacheable`, `@Async` : le bean injecté est un proxy (JDK ou sous-classe CGLIB) qui agit avant de déléguer"
+  - where: Hibernate / JPA
+    how: "Une association `@ManyToOne(fetch = LAZY)` est remplacée par un proxy : la requête SQL part au premier accès"
+  - where: JavaScript
+    how: "L'objet natif `Proxy` intercepte lectures, écritures et appels. Vue 3 l'utilise pour sa réactivité"
+  - where: gRPC, Java RMI
+    how: "Le « stub » client a l'interface du service et transforme chaque appel en requête réseau"
+  - where: Rust
+    how: "`Rc`, `Arc`, `MutexGuard` : des références intelligentes (comptage, verrou) qui donnent accès à la valeur via `Deref`"
+  - where: Python
+    how: "`weakref.proxy(obj)` : un proxy qui ne garde pas l'objet en vie"
+tradeoffs:
+  flexibility: 4
+  simplicity: 3
+  readability: 3
+  performance: 4
+related:
+  - { id: decorator, rel: confused-with, note: "même structure ; Decorator ajoute des responsabilités, Proxy contrôle l'accès et gère souvent la vie de l'objet" }
+  - { id: adapter, rel: confused-with, note: "Adapter donne une autre interface, Proxy garde la même" }
+  - { id: lazy-load, rel: combined-with, note: "chez Fowler, le proxy virtuel est l'une des quatre formes de Lazy Load" }
+  - { id: lazy-initialization, rel: combined-with, note: "le proxy virtuel crée l'objet réel au premier appel" }
+  - { id: cache-aside, rel: combined-with, note: "un proxy de cache applique ce pattern devant un service" }
+  - { id: ambassador, rel: evolves-to, note: "un proxy sorti du processus : un service local qui fait les appels sortants" }
+  - { id: circuit-breaker, rel: combined-with, note: "un proxy distant peut couper les appels quand le service tombe" }
+code:
+  ts: patterns/ts/src/gof-structural/proxy/events.ts
+  java: patterns/java/core/src/main/java/patterns/gof_structural/proxy/Events.java
+  python: patterns/python/src/patterns/gof_structural/proxy.py
+  rust: patterns/rust/src/gof_structural/proxy.rs
+sources: [gof-1994, refactoring-guru-proxy, spring-aop-proxying, mdn-proxy]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Snippet from '../../../../components/Snippet.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Deux besoins dans la billetterie :
+
+- **Annuler un événement** est réservé aux organisateurs. Le service d'administration ne devrait pas avoir à connaître les rôles : il annule, c'est tout.
+- **Le plan de salle** est gros à charger. Beaucoup d'écrans reçoivent un plan mais ne l'utilisent pas toujours. On ne veut le charger que s'il est vraiment consulté.
+
+Dans les deux cas, on veut contrôler **l'accès** à un objet sans changer ni l'objet ni le code qui l'appelle.
+
+## Solution
+
+On place devant l'objet réel un **proxy** qui implémente la même interface. L'appelant reçoit le proxy à la place de l'objet, sans le savoir. Le proxy décide quand et comment l'appel arrive à l'objet réel.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant P as Proxy
+  participant R as Objet réel
+  C->>P: cancel("rock-25")
+  alt droit accordé
+    P->>R: cancel("rock-25")
+    R-->>P: "rock-25 annulé"
+    P-->>C: "rock-25 annulé"
+  else droit refusé
+    P-->>C: erreur, l'objet réel n'est jamais appelé
+  end
+```
+
+Le GoF distingue quatre usages, avec la même structure :
+
+| Variante | Le proxy… | Exemple |
+|---|---|---|
+| **Virtuel** | crée l'objet réel au premier appel | plan de salle, association paresseuse de JPA |
+| **Protection** | vérifie les droits avant de transmettre | annulation réservée aux organisateurs |
+| **Distant** | transforme l'appel en requête réseau | stub gRPC |
+| **Référence intelligente** | ajoute un comptage, un verrou, un cache | `Arc`, `MutexGuard`, `@Cacheable` |
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+classe AdminProtégé(réel, utilisateur) implémente Admin
+    annuler(événement)
+        si utilisateur.rôle ≠ organisateur → erreur "accès refusé"
+        renvoyer réel.annuler(événement)
+
+classe PlanParesseux(salle) implémente Plan
+    réel ← rien
+    placesLibres(zone)
+        si réel = rien → réel ← chargerPlan(salle)  // une seule fois
+        renvoyer réel.placesLibres(zone)
+```
+
+</div>
+
+## Code
+
+Proxy de protection :
+
+<CodeTabs region="protection">
+	<Fragment slot="ts">
+		**En TypeScript**, le proxy implémente la même interface et reçoit l'objet réel. Le service d'administration ne sait rien des rôles.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, un `record` suffit. Le code fourni contient aussi un **proxy dynamique** du JDK (`java.lang.reflect.Proxy`), créé à l'exécution pour n'importe quelle interface. C'est le mécanisme qu'utilise Spring quand le bean a une interface.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, le proxy lève ici `PermissionError`, une exception intégrée prévue pour les droits système. Une application définit souvent sa propre exception.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, le proxy est générique sur l'objet réel (`GuardedEventAdmin<A: EventAdmin>`). Le refus est une valeur `Err`, pas une exception.
+	</Fragment>
+</CodeTabs>
+
+Proxy virtuel :
+
+<CodeTabs region="virtual">
+	<Fragment slot="ts">
+		**En TypeScript**, `??=` crée l'objet réel au premier appel seulement.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, ce proxy virtuel n'est pas sûr entre threads : deux appels simultanés peuvent charger le plan deux fois. Voir les pièges.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, `functools.cached_property` fait le travail : la propriété est calculée au premier accès, puis mémorisée sur l'instance.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, `OnceCell` garantit une seule initialisation, sans `&mut self`. `OnceLock` est sa version partageable entre threads.
+	</Fragment>
+</CodeTabs>
+
+JavaScript a un `Proxy` natif, qui intercepte toutes les opérations sur un objet (lecture, écriture, appel, suppression…) :
+
+<CodeTabs region="native" langs={['ts']} />
+
+## Dans Spring
+
+Spring repose sur ce pattern. Quand un bean porte `@Transactional`, `@Cacheable` ou `@Async`, le conteneur n'injecte pas l'objet lui-même mais un **proxy** qui l'enveloppe :
+
+- si le bean implémente une interface, Spring Framework crée par défaut un proxy dynamique du JDK ;
+- sinon, il crée une sous-classe générée avec CGLIB.
+
+Spring Boot configure CGLIB par défaut.
+
+<Snippet file="patterns/java/spring/src/main/java/patterns/spring/gof_structural/proxy/CatalogConfig.java" region="spring" lang="java" title="Spring : l'appel sur this ne passe pas par le proxy" />
+
+Les tests de l'exemple montrent les trois points à retenir :
+
+- un appel **venant de l'extérieur** passe par le proxy : le cache fonctionne ;
+- un appel **sur `this`**, depuis une autre méthode du même bean, ne passe pas par le proxy : pas de cache, pas de transaction. La documentation de Spring recommande de réorganiser le code pour éviter cette auto-invocation ;
+- seules les **méthodes** sont interceptées. Un champ public lu à travers un proxy CGLIB est celui du proxy, pas celui de l'objet réel : il était `null` dans notre premier essai.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : le contrôle (droits, chargement, cache, transaction) est séparé de l'objet et de l'appelant. On peut l'ajouter ou le retirer à l'assemblage, et le tester seul.
+- **Payé** : une indirection invisible. Le comportement réel d'un appel dépend de ce qui a été injecté, ce qui surprend au débogage (« pourquoi ma transaction ne s'ouvre pas ? »). Un proxy distant cache la latence et les pannes réseau derrière ce qui ressemble à un appel local.
+- **Hors du processus** : la même idée devient un <Ref id="ambassador" /> ou un <Ref id="sidecar" />, qui font les appels réseau à la place du service.
+
+## Pièges courants
+
+- **L'auto-invocation dans Spring.** Une méthode qui en appelle une autre de la même classe contourne le proxy. `@Transactional` ou `@Cacheable` sur la méthode appelée n'ont alors aucun effet. Il faut déplacer la méthode dans un autre bean.
+- **Les méthodes `final` ou `private`.** Un proxy par sous-classe (CGLIB) ne peut pas les redéfinir. Elles échappent au proxy, sans erreur.
+- **Le proxy virtuel et les threads.** Un « si pas encore créé, créer » sans synchronisation peut créer l'objet deux fois. Utiliser l'outil du langage : `OnceLock` en Rust, un holder statique ou un verrou en Java.
+- **Confondre avec Decorator.** La structure est la même. Un <Ref id="decorator" /> est empilé librement pour **ajouter** un comportement. Un proxy **contrôle l'accès** et gère souvent la vie de l'objet réel : il le crée, le retrouve à distance ou le protège.
+- **L'identité.** Le proxy n'est pas l'objet réel : `==`, `instanceof` sur la classe concrète et `getClass()` donnent d'autres résultats.

@@ -236,6 +236,18 @@ graca-2017-chronicles:
   year: 2017
   url: https://herbertograca.com/2017/09/21/onion-architecture/
   type: article
+spring-aop-proxying:
+  title: Proxying Mechanisms (Spring Framework Reference)
+  author: Spring
+  url: https://docs.spring.io/spring-framework/reference/core/aop/proxying.html
+  type: doc
+
+mdn-proxy:
+  title: Proxy (JavaScript)
+  author: MDN Web Docs
+  url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Proxy
+  type: doc
+
 spring-modulith:
   title: Spring Modulith — Reference Documentation
   author: Spring

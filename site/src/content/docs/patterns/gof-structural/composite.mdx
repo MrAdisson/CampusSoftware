@@ -1,0 +1,160 @@
+---
+title: Composite
+description: Organiser des objets en arbre et traiter un objet seul et un groupe d'objets de la même façon.
+aka: [Arbre d'objets, Composite]
+tldr: "Feuilles et groupes partagent la même interface. Un groupe applique l'opération à ses enfants et combine les résultats. L'appelant ne fait jamais la différence entre un siège et une salle entière."
+signals:
+  - "Les données forment naturellement un arbre : plan de salle, menu, dossiers, organigramme, document, formulaire"
+  - "Le code est plein de `if (x est un groupe) parcourir… sinon…`"
+  - La même opération (compter, totaliser, afficher, valider) doit s'appliquer à un élément comme à tout un ensemble
+useWhen:
+  - Il faut représenter des hiérarchies partie-tout d'objets
+  - Les clients doivent ignorer la différence entre objets simples et composés
+  - La profondeur de l'arbre n'est pas connue à l'avance
+avoidWhen:
+  - La structure est plate, ou toujours à deux niveaux fixes. Une liste suffit
+  - Feuilles et groupes ont des opérations très différentes. Forcer une interface commune donne des méthodes vides ou qui lèvent des erreurs
+  - Les nœuds doivent être partagés entre plusieurs parents (c'est un graphe, pas un arbre)
+contexts: [frontend, backend, library]
+seenIn:
+  - where: DOM
+    how: "Un élément contient des nœuds, qui contiennent des nœuds. `element.textContent` réunit le texte de tout le sous-arbre"
+  - where: React
+    how: "Un composant reçoit des `children` qui sont eux-mêmes des éléments, à n'importe quelle profondeur"
+  - where: Java (AWT, Swing)
+    how: "`Container` hérite de `Component` et contient des `Component` : un panneau se dessine comme un bouton"
+  - where: Rust (serde_json)
+    how: "`serde_json::Value` est un `enum` récursif : un tableau ou un objet contient d'autres `Value`"
+  - where: Python
+    how: "Les arbres du module `ast` : `ast.walk` parcourt nœuds et feuilles de la même façon"
+tradeoffs:
+  simplicity: 4
+  flexibility: 4
+  readability: 4
+  performance: 3
+related:
+  - { id: decorator, rel: confused-with, note: "même structure récursive ; un décorateur a un seul enfant et ajoute du comportement" }
+  - { id: iterator, rel: combined-with, note: "pour parcourir l'arbre sans exposer sa structure" }
+  - { id: visitor, rel: combined-with, note: "pour ajouter des opérations sur l'arbre sans modifier ses classes" }
+  - { id: flyweight, rel: combined-with, note: "pour partager des feuilles identiques en grand nombre" }
+  - { id: interpreter, rel: combined-with, note: "l'arbre syntaxique d'un interpréteur est un composite" }
+  - { id: chain-of-responsibility, rel: combined-with, note: "une requête remonte de l'enfant vers ses parents" }
+code:
+  ts: patterns/ts/src/gof-structural/composite/seating.ts
+  java: patterns/java/core/src/main/java/patterns/gof_structural/composite/Seating.java
+  python: patterns/python/src/patterns/gof_structural/composite.py
+  rust: patterns/rust/src/gof_structural/composite.rs
+sources: [gof-1994, refactoring-guru-composite, python-patterns-composite]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Une salle de concert a une fosse et un balcon. Chacun a des rangs, chaque rang a des sièges, et le balcon a aussi des places isolées (PMR). On veut le nombre de places libres pour la salle, pour une zone ou pour un rang. Avec des types séparés, chaque calcul doit savoir à quel niveau il est.
+
+<div class="pseudo">
+
+Avant : le code connaît chaque niveau
+
+```text
+fonction placesLibres(salle)
+    total ← 0
+    pour chaque zone de salle.zones
+        pour chaque élément de zone.éléments
+            si élément est un Rang
+                pour chaque siège de élément.sièges
+                    si libre(siège) → total + 1
+            sinon si élément est un Siège
+                si libre(élément) → total + 1
+    renvoyer total
+// Un niveau de plus (sous-zones) : tout réécrire, pour chaque calcul.
+```
+
+</div>
+
+## Solution
+
+Sièges et groupes implémentent **la même interface** (`Area`). Un siège répond pour lui-même. Un groupe pose la question à chacun de ses enfants et additionne. La récursion suit l'arbre, quelle que soit sa profondeur.
+
+```mermaid
+classDiagram
+  direction LR
+  class Area {
+    <<interface>>
+    +capacity()
+    +available()
+  }
+  class Seat {
+    +capacity() 1
+    +available() 0 ou 1
+  }
+  class Section {
+    -children
+    +add(area)
+    +capacity() somme
+    +available() somme
+  }
+  Area <|.. Seat
+  Area <|.. Section
+  Section o--> "*" Area : enfants
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+interface Zone
+    placesLibres() → entier
+
+classe Siège implémente Zone
+    placesLibres() → si réservé alors 0 sinon 1
+
+classe Groupe(enfants) implémente Zone
+    placesLibres() → somme de e.placesLibres() pour e dans enfants
+
+salle ← Groupe([ Groupe([rangA, rangB]), Groupe([rangM, siègePMR]) ])
+salle.placesLibres()    // un seul appel, toute la profondeur
+```
+
+</div>
+
+**Où déclarer `add` ?** Le GoF présente un choix. Le mettre dans l'interface commune rend feuilles et groupes **transparents** pour le client, mais une feuille doit alors refuser `add`. Le mettre seulement dans le groupe est plus **sûr** (le compilateur empêche d'ajouter à un siège), mais le client doit savoir qu'il a un groupe pour le construire. Le GoF privilégie la transparence dans son exemple. Cette fiche fait le second choix, qui laisse le typage statique attraper l'erreur.
+
+## Code
+
+<CodeTabs region="composite">
+	<Fragment slot="ts">
+		**En TypeScript**, `Seat` et `Section` implémentent `Area`. Seul `Section` a `add`, qui renvoie `this` pour enchaîner les ajouts.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, la feuille est un `record` et le composite une classe qui garde une liste d'enfants. Une `sealed interface` fermerait la hiérarchie si on voulait interdire d'autres types de nœuds.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, Brandon Rhodes résume le pattern par la **symétrie** : feuilles et groupes ont les mêmes méthodes. S'il faut écrire `isinstance` pour savoir si on a un groupe, la conception a dérivé.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, la forme idiomatique est un `enum` récursif. Le compilateur vérifie que chaque `match` traite feuilles et groupes. Un trait avec `Box<dyn Node>` reste possible quand l'arbre doit être **ouvert** à d'autres types de nœuds (variante ci-dessous).
+	</Fragment>
+</CodeTabs>
+
+Variante Rust par trait, quand d'autres crates doivent pouvoir ajouter leurs propres nœuds :
+
+<CodeTabs region="dyn" langs={['rust']} />
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : une opération s'écrit une fois par type de nœud, et marche à toute profondeur. Ajouter un niveau (sous-zones) ne change rien au code existant. Le client manipule une seule abstraction.
+- **Payé** : l'interface commune peut devenir trop générale. Il est difficile d'imposer des contraintes (« un rang ne contient que des sièges ») avec les types seuls. Sur de très gros arbres, recalculer à chaque appel coûte cher : on ajoute alors un cache par groupe, à invalider quand un enfant change.
+- **Pour ajouter beaucoup d'opérations** (prix total, export, rendu), modifier chaque classe devient lourd. Un <Ref id="visitor" /> les sort des nœuds. En Rust, un simple `match` sur l'`enum` joue ce rôle.
+
+## Pièges courants
+
+- **Forcer un arbre là où il n'y en a pas.** Si la structure est toujours salle → sièges, une liste suffit. Composite a un coût de lecture.
+- **Des méthodes de groupe sur les feuilles.** Un `Seat.add()` qui lève une erreur est le prix de la transparence. Si ces erreurs apparaissent souvent, passer à l'option sûre (`add` sur le groupe seulement).
+- **Partager un enfant entre deux parents.** Un siège compté dans deux zones fausse tous les totaux. Si des nœuds doivent être partagés, ce n'est plus un arbre : il faut un graphe et un parcours qui évite les doublons.
+- **Des cycles.** Une zone ajoutée dans sa propre descendance fait boucler la récursion à l'infini. Vérifier à l'ajout si la structure est modifiable par l'utilisateur.
