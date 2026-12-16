@@ -1,0 +1,184 @@
+---
+title: Mediator
+description: Faire passer par un seul objet les échanges entre des composants qui dépendent les uns des autres.
+aka: [Intermediary, Controller, Médiateur]
+tldr: "Plusieurs composants doivent réagir les uns aux autres. Au lieu de se connaître entre eux, chacun signale ce qui lui arrive à un **médiateur**, qui décide de la suite et donne ses ordres aux autres. Les règles communes sont à un seul endroit. Le risque : un médiateur qui finit par tout faire."
+signals:
+  - "Dans un écran, changer un champ oblige à mettre à jour trois autres éléments, et chacun garde une référence vers les autres"
+  - "On ne peut pas réutiliser ni tester un composant seul : il entraîne tous ses voisins"
+  - "Personne ne sait dire où est écrite la règle « le bouton s'active quand… »"
+  - "Corriger une interaction entre deux composants en casse une troisième"
+useWhen:
+  - Plusieurs objets interagissent selon des règles précises, mais devenues difficiles à suivre
+  - On veut réutiliser un composant dans un autre contexte, sans ses voisins
+  - Les règles qui lient les composants changent plus souvent que les composants
+avoidWhen:
+  - "Les réactions sont indépendantes les unes des autres. Voir Observer"
+  - "Il n'y a que deux objets, ou une dépendance dans un seul sens. Un appel direct est plus lisible"
+  - "On cherche seulement un point d'entrée simple devant un sous-système. Voir Facade"
+contexts: [frontend, backend, library]
+seenIn:
+  - where: React
+    how: "L'état remonté dans le parent commun (« lifting state up ») : le parent coordonne des enfants qui ne se connaissent pas"
+  - where: Java (Swing)
+    how: "`ButtonGroup` : quand un bouton est sélectionné, c'est le groupe qui désélectionne le précédent"
+  - where: Django
+    how: "`Form.clean()` : une règle qui porte sur plusieurs champs est écrite dans le formulaire, pas dans un champ"
+  - where: Rust (iced)
+    how: "Les éléments d'interface produisent des messages ; une fonction `update` les traite et modifie l'état"
+  - where: .NET (MediatR)
+    how: "Le même nom pour un rôle différent : distribuer chaque requête au handler qui la traite (voir les pièges)"
+  - where: Architecture événementielle
+    how: "La topologie « mediator » : un composant central pilote les étapes, au lieu de laisser chaque service réagir"
+tradeoffs:
+  flexibility: 4
+  testability: 4
+  readability: 4
+  simplicity: 3
+related:
+  - { id: observer, rel: confused-with, note: "Observer diffuse à des abonnés indépendants ; Mediator décide qui doit faire quoi. Les composants peuvent prévenir leur médiateur **par** Observer" }
+  - { id: facade, rel: confused-with, note: "un sous-système ignore sa façade ; les composants d'un Mediator lui parlent" }
+  - { id: god-object, rel: evolves-to, note: "la dérive : le médiateur absorbe la logique des composants et les règles du métier" }
+  - { id: command-handler, rel: confused-with, note: "MediatR et ses équivalents : un message, un handler. Aucune interaction entre composants à coordonner" }
+  - { id: unidirectional-data-flow, rel: alternative, note: "l'état est à un seul endroit et l'affichage s'en déduit : plus d'ordres à donner à chaque composant" }
+  - { id: orchestration-vs-choreography, rel: evolves-to, note: "la même question entre services : un chef d'orchestre, ou des réactions en chaîne" }
+code:
+  ts: patterns/ts/src/gof-behavioral/mediator/seat-picker.ts
+  java: patterns/java/core/src/main/java/patterns/gof_behavioral/mediator/SeatPicker.java
+  python: patterns/python/src/patterns/gof_behavioral/mediator.py
+  rust: patterns/rust/src/gof_behavioral/mediator.rs
+sources: [gof-1994, refactoring-guru-mediator, refactoring-guru-mediator-rust, react-sharing-state, mediatr-docs, bogard-2022-mediatr]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Snippet from '../../../../components/Snippet.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+L'écran de choix des places a un filtre de catégorie, un plan, un compteur et un bouton « Réserver ». Changer de catégorie redessine le plan et vide la sélection. Cliquer sur une place change le compteur et le total. Le bouton n'est actif qu'entre 1 et 4 places. Si chaque composant prévient directement les autres, tous se connaissent, et les règles sont éparpillées.
+
+<div class="pseudo">
+
+Avant : chaque composant connaît les autres
+
+```text
+classe Filtre(plan, compteur, bouton)
+    choisir(c)  plan.afficher(c)
+                compteur.zéro() ; bouton.désactiver()
+
+classe Plan(compteur, bouton)
+    cliquer(p)  basculer(p) ; compteur.maj(sélection)
+                bouton.actif ← 1 ≤ taille(sélection) ≤ 4
+
+// Réutiliser le plan sur l'écran du guichet, qui n'a pas de
+// bouton "Réserver" ? Impossible sans le modifier.
+```
+
+</div>
+
+## Solution
+
+On place un **médiateur** au centre : ici, l'écran lui-même. Un composant ne connaît plus ses voisins. Quand l'utilisateur agit, il **signale** ce qui s'est passé (« la sélection a changé »). Le médiateur applique la règle et **donne ses ordres** aux composants concernés.
+
+```mermaid
+flowchart LR
+  F[Filtre de catégorie] -->|catégorie choisie| M
+  P[Plan de salle] -->|sélection changée| M
+  B[Bouton Réserver] -->|clic| M
+  M(("Écran<br/>(médiateur)")) -.->|afficher la catégorie| P
+  M -.->|afficher le total| C[Compteur]
+  M -.->|activer ou non| B
+```
+
+Dans les termes du GoF, les composants sont les **collègues** : chacun connaît son médiateur, et lui parle chaque fois qu'il aurait parlé à un autre collègue.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+classe Plan(signaler)                  // ne connaît que "signaler"
+    cliquer(place)      basculer(place) ; signaler(SélectionChangée)
+    afficher(catégorie) …              // un ordre : aucun signal
+
+classe Écran                           // le médiateur
+    filtre, plan, compteur, bouton     // il les connaît tous
+    réagir(événement)
+        CatégorieChoisie(c) → plan.afficher(c) ; rafraîchir()
+        SélectionChangée    → rafraîchir()
+        ClicRéserver        → réserver(plan.sélection)
+    rafraîchir()
+        compteur.afficher(plan.sélection)
+        bouton.actif ← 1 ≤ taille(plan.sélection) ≤ 4
+```
+
+</div>
+
+**Deux voisins à ne pas confondre.**
+
+- Avec <Ref id="observer" />, le sujet diffuse un changement sans savoir ce que les abonnés en font, et leurs réactions sont indépendantes. Ici, le médiateur connaît ses composants et **décide** ce que chacun doit faire. Les deux se combinent : un composant peut prévenir son médiateur par un abonnement.
+- Avec <Ref id="facade" />, la relation est à sens unique : le sous-système ignore la façade. Ici, les composants parlent au médiateur, et il leur répond.
+
+## Code
+
+Les composants. Aucun n'en mentionne un autre :
+
+<CodeTabs region="colleagues">
+	<Fragment slot="ts">
+		**En TypeScript**, un composant reçoit une simple fonction `notify`, pas un objet médiateur. Les événements forment une union discriminée : le médiateur sait tout ce qu'il peut recevoir.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, `Mediator` est une interface à une seule méthode. Un composant accepte donc l'écran réel, ou une lambda dans un test. La `sealed interface` ferme la liste des événements.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, `notify` est n'importe quel appelable. Dans un test, la méthode `append` d'une liste suffit comme faux médiateur.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, un composant ne garde aucune référence vers le médiateur : il lui **renvoie** un événement. Le signal est une valeur de retour, pas un appel.
+	</Fragment>
+</CodeTabs>
+
+Le médiateur, seul endroit où les règles de l'écran sont écrites :
+
+<CodeTabs region="mediator">
+	<Fragment slot="ts">
+		**En TypeScript**, le `switch` sur `event.type` donne accès aux champs propres à chaque événement.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, le `switch` sur une `sealed interface` doit couvrir tous les cas : un nouvel événement oublié ne compile pas.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, `assert_never` demande au vérificateur de types (mypy, pyright) de signaler un événement oublié. À l'exécution, il lève une erreur.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, le médiateur **possède** ses composants, et les actions de l'utilisateur passent par lui (`click_seat`). L'emprunt de `self.map` est terminé quand `react` commence.
+	</Fragment>
+</CodeTabs>
+
+**Pourquoi cette forme en Rust ?** Dans la version classique, le médiateur connaît les composants et chaque composant garde une référence vers lui. Le vérificateur d'emprunts refuse ce cercle. Même passer le médiateur en argument échoue : `self.map.click(self)` demanderait deux emprunts modifiables de l'écran en même temps (erreur E0499 ; un test du dépôt vérifie que cela ne compile pas). Deux autres formes existent :
+
+- **Sortir le composant le temps de l'appel.** Le médiateur le retire de sa collection, l'appelle en se passant en argument, puis le remet. C'est l'exemple de Refactoring.Guru, qui appelle cette approche *Top-Down Ownership*.
+- **`Rc<RefCell<…>>`, avec `Weak` dans un sens** pour éviter une fuite mémoire. Cela compile, mais le contrôle passe à l'exécution : si le médiateur rappelle un composant déjà emprunté, `borrow_mut` panique.
+
+## Dans React
+
+La documentation de React appelle « lifting state up » le fait de **remonter l'état dans le parent commun** pour coordonner deux composants. Elle ne parle pas de Mediator, mais le rôle du parent est le même : les enfants ne se connaissent pas, ils préviennent par une fonction reçue en prop, et le parent fixe la règle. Une différence simplifie tout : le parent n'ordonne rien à chaque enfant. Il change l'état, et l'affichage des quatre enfants s'en déduit.
+
+<Snippet file="patterns/ts/src/gof-behavioral/mediator/SeatPickerScreen.tsx" region="react" lang="tsx" />
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : les règles d'interaction se lisent et se modifient à un seul endroit. Chaque composant se teste seul, avec un faux médiateur, et se réutilise sur un autre écran.
+- **Payé** : la complexité ne disparaît pas, elle se déplace dans le médiateur. Le GoF prévient qu'il peut devenir plus complexe que chacun de ses composants, et difficile à maintenir.
+- **Entre services** : le même choix se pose, avec un composant central qui pilote les étapes ou des services qui réagissent aux événements des autres. Voir <Ref id="orchestration-vs-choreography" />.
+
+## Pièges courants
+
+- **Le médiateur qui devient un <Ref id="god-object" />.** Il coordonne, il ne calcule pas. Ici, c'est le compteur qui fait le total. Une vraie règle métier (« 4 places au plus par client ») doit aussi vivre dans le domaine, et être vérifiée côté serveur. Si l'écran grossit, prévoir un médiateur par zone.
+- **Des appels qui tournent en rond.** Si `map.show()` envoie un signal, le médiateur réagit, rappelle `show()`, et ainsi de suite. Seules les actions de l'utilisateur envoient un signal, jamais les ordres du médiateur.
+- **Un signal qui est un ordre déguisé.** « Active le bouton » suppose que le plan connaît le bouton. « La sélection a changé » décrit seulement ce qui s'est passé.
+- **En React, garder une copie de l'état dans l'enfant.** Le parent et l'enfant finissent par se contredire. Chaque donnée a un seul propriétaire ; les autres la reçoivent en prop.
+- **Croire que MediatR est ce pattern.** Cette bibliothèque .NET envoie une requête à **son** handler, ou une notification à plusieurs. Cela ressemble plutôt à un distributeur de messages (voir <Ref id="command-handler" />) : il n'y a pas de composants dont il faudrait régler les interactions. La nuance est discutée : Microsoft le présente comme une implémentation du Mediator, et son auteur, Jimmy Bogard, écrit qu'il répond au même problème (réduire les dépendances), sans que l'implémentation corresponde exactement.

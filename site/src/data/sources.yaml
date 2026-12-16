@@ -652,3 +652,54 @@ rust-book-traits:
   author: The Rust Project
   url: https://doc.rust-lang.org/book/ch10-02-traits.html
   type: doc
+
+# — Mediator —
+refactoring-guru-mediator-rust:
+  title: Mediator in Rust (Top-Down Ownership)
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/mediator/rust/example
+  type: doc
+
+react-sharing-state:
+  title: Sharing State Between Components
+  author: React
+  url: https://react.dev/learn/sharing-state-between-components
+  type: doc
+
+mediatr-docs:
+  title: MediatR Documentation
+  author: Lucky Penny Software
+  url: https://docs.mediatr.io/en/stable/
+  type: doc
+
+bogard-2022-mediatr:
+  title: You Probably Don't Need to Worry About MediatR
+  author: Jimmy Bogard
+  year: 2022
+  url: https://www.jimmybogard.com/you-probably-dont-need-to-worry-about-mediatr/
+  type: article
+
+# — Memento —
+redux-undo-history:
+  title: Implementing Undo History
+  author: Redux
+  url: https://redux.js.org/usage/implementing-undo-history
+  type: doc
+
+jls-access-control:
+  title: "Java Language Specification (SE 25), §6.6 Access Control"
+  author: Oracle
+  url: https://docs.oracle.com/javase/specs/jls/se25/html/jls-6.html#jls-6.6
+  type: doc
+
+python-private-variables:
+  title: "The Python Tutorial, §9.6 Private Variables"
+  author: Python Software Foundation
+  url: https://docs.python.org/3/tutorial/classes.html#private-variables
+  type: doc
+
+mdn-structured-clone:
+  title: The structured clone algorithm
+  author: MDN Web Docs
+  url: https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Structured_clone_algorithm
+  type: doc
