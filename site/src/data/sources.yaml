@@ -752,3 +752,65 @@ mdn-structured-clone:
   author: MDN Web Docs
   url: https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Structured_clone_algorithm
   type: doc
+
+# ── Fondamentaux : SOLID ──────────────────────────────────────────
+martin-ood-principles:
+  title: The Principles of OOD
+  author: Robert C. Martin
+  url: http://butunclebob.com/ArticleS.UncleBob.PrinciplesOfOod
+  type: article
+  note: Les cinq principes de conception de classes, avec leur formulation courte, et leur origine sur comp.object en 1995
+infoq-2018-martin-solid:
+  title: "Uncle Bob Martin on Clean Software, Craftsperson, Origins of SOLID, DDD, & Software Ethics (InfoQ Podcast)"
+  author: InfoQ
+  year: 2018
+  url: https://www.infoq.com/podcasts/uncle-bob-solid-ddd/
+  type: talk
+  note: Martin y raconte l'e-mail de Michael Feathers (vers 2004) qui a donné l'acronyme SOLID
+martin-ppp-srp:
+  title: "SRP: The Single Responsibility Principle (chapitre d'Agile Software Development, Principles, Patterns, and Practices)"
+  author: Robert C. Martin
+  url: https://web.archive.org/web/20150202200348/http://www.objectmentor.com/resources/articles/srp.pdf
+  type: book
+  origin: true
+  note: Chapitre diffusé par Object Mentor, archivé
+martin-2014-srp:
+  title: The Single Responsibility Principle
+  author: Robert C. Martin
+  year: 2014
+  url: https://blog.cleancoder.com/uncle-bob/2014/05/08/SingleReponsibilityPrinciple.html
+  type: article
+  note: « Ce principe parle de personnes » ; la reformulation par la cohésion et le couplage
+martin-2020-solid-relevance:
+  title: Solid Relevance
+  author: Robert C. Martin
+  year: 2020
+  url: https://blog.cleancoder.com/uncle-bob/2020/10/18/Solid-Relevance.html
+  type: article
+  note: Les cinq principes reformulés, en réponse aux critiques de Dan North
+north-2021-cupid-backstory:
+  title: "CUPID: the back story"
+  author: Dan North
+  year: 2021
+  url: https://dannorth.net/blog/cupid-the-back-story/
+  type: article
+  note: « Why every single element of SOLID is wrong », la critique principe par principe
+ousterhout-martin-2025:
+  title: A Philosophy of Software Design vs Clean Code
+  author: John Ousterhout & Robert C. Martin
+  year: 2025
+  url: https://github.com/johnousterhout/aposd-vs-clean-code
+  type: article
+  note: Débat écrit ; Ousterhout y critique la règle « une méthode fait une seule chose » (décomposition excessive)
+wikipedia-srp:
+  title: Single-responsibility principle
+  author: Wikipedia
+  url: https://en.wikipedia.org/wiki/Single-responsibility_principle
+  type: doc
+  note: Cite la formulation de Clean Architecture (2017) par les acteurs
+martin-ppp-csharp-srp:
+  title: "SRP: The Single Responsibility Principle (chapitre 8 d'Agile Principles, Patterns, and Practices in C#)"
+  author: Robert C. Martin
+  url: https://www.cs.utexas.edu/~downing/papers/SRP-1996.pdf
+  type: book
+  note: "Le fichier est nommé « 1996 », mais le texte cite .NET : c'est le chapitre de l'édition C#. Il ajoute qu'un axe de changement n'en est un que si les changements arrivent"
