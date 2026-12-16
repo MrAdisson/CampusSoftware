@@ -563,3 +563,22 @@ apple-hig:
   author: Apple
   url: https://developer.apple.com/design/human-interface-guidelines/
   type: doc
+
+wadler-1998-expression-problem:
+  title: The Expression Problem
+  author: Philip Wadler
+  year: 1998
+  url: https://homepages.inf.ed.ac.uk/wadler/papers/expression/expression.txt
+  type: article
+  note: Le message qui donne son nom au problème (ajouter des cas et des fonctions sans recompiler, avec un typage statique)
+jep-441-pattern-switch:
+  title: "JEP 441: Pattern Matching for switch"
+  author: OpenJDK
+  year: 2023
+  url: https://openjdk.org/jeps/441
+  type: doc
+java-element-visitor:
+  title: ElementVisitor (Java SE 25)
+  author: Oracle
+  url: https://docs.oracle.com/en/java/javase/25/docs/api/java.compiler/javax/lang/model/element/ElementVisitor.html
+  type: doc
