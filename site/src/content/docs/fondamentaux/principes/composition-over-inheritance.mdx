@@ -87,7 +87,7 @@ L'autre coût est l'**explosion des combinaisons**. Un tarif étudiant, un tarif
 
 ## Solution
 
-Le principe vient de l'introduction du livre du GoF :
+Le principe vient de l'introduction du livre du GoF (Gamma, Helm, Johnson et Vlissides, 1994) :
 
 > Favor object composition over class inheritance.
 
@@ -206,7 +206,7 @@ Un **mixin** ajoute du comportement à une classe par morceaux. C'est pratique p
 
 - **Gagné** : on ne dépend que de ce que l'objet contenu promet. Chaque morceau se teste seul, et se remplace par un faux dans un test. Les options se combinent sans nouvelle classe, et peuvent changer à l'exécution.
 - **Payé** : il faut écrire les méthodes qui transmettent. Il y a plus d'objets, et l'assemblage doit se faire quelque part. Un appel traverse plusieurs petites classes, ce qui se suit moins bien au débogage.
-- **La limite** : un objet contenu ne connaît pas son enveloppe. S'il donne sa propre référence à un autre objet (pour un *callback*), les rappels arrivent chez lui et **contournent l'enveloppe**. Bloch cite ce cas, le *SELF problem*, comme la principale réserve.
+- **La limite** : un objet contenu ne connaît pas son enveloppe. S'il donne sa propre référence à un autre objet (pour un *callback*), les rappels arrivent chez lui et **contournent l'enveloppe**. Bloch cite cette réserve, le *SELF problem*. Il juge en revanche faible le coût en performance et en mémoire des enveloppes.
 
 ## Pièges courants
 
