@@ -1,0 +1,166 @@
+---
+title: Decorator
+description: Ajouter un comportement à un objet en l'enveloppant dans un autre objet qui a la même interface.
+aka: [Wrapper, Décorateur]
+tldr: "On enveloppe l'objet dans un autre qui a **la même interface** : il fait son travail (tracer, réessayer, mettre en cache), puis délègue. Les enveloppes s'empilent, et l'appelant ne voit pas la différence."
+signals:
+  - "On veut ajouter journal, cache, nouvelles tentatives ou métriques autour d'un service, sans le modifier"
+  - "Les sous-classes se multiplient pour combiner des options (`LoggingRetryingGateway`, `CachingLoggingGateway`…)"
+  - La même logique transverse (journal, chronométrage) est recopiée dans plusieurs implémentations
+  - On veut activer ou retirer un comportement selon la configuration, à l'assemblage
+useWhen:
+  - On veut ajouter des responsabilités à certains objets, sans toucher à leur classe ni aux autres instances
+  - Les combinaisons d'options rendraient l'héritage ingérable (explosion de sous-classes)
+  - La classe ne peut pas être modifiée ou étendue (bibliothèque, classe `final`)
+avoidWhen:
+  - Il n'y a qu'un seul comportement, toujours présent. Le mettre dans la classe est plus simple
+  - L'interface a beaucoup de méthodes. Chaque décorateur doit toutes les transmettre, ce qui alourdit (sauf langages dynamiques)
+  - Le code dépend de l'identité ou du type concret de l'objet (`instanceof`, `==`). L'enveloppe les casse
+  - "Le comportement doit changer **à l'intérieur** de l'objet (son algorithme). Voir Strategy"
+contexts: [backend, frontend, library]
+seenIn:
+  - where: Java (bibliothèque standard)
+    how: "`new BufferedInputStream(new FileInputStream(f))` : chaque flux enveloppe le précédent. `Collections.unmodifiableList(list)` aussi"
+  - where: Rust (bibliothèque standard)
+    how: "`BufReader<R: Read>` enveloppe n'importe quel lecteur et implémente lui-même `Read`"
+  - where: Rust (tower, axum)
+    how: "Un `Layer` enveloppe un `Service` dans un autre `Service` : délais, limites de débit, traces"
+  - where: Python (bibliothèque standard)
+    how: "`io.BufferedReader` enveloppe un flux brut et présente la même interface de lecture"
+  - where: React
+    how: "Les composants d'ordre supérieur (`withX(Component)`) enveloppent un composant pour lui ajouter des props ou un comportement"
+tradeoffs:
+  flexibility: 5
+  testability: 4
+  simplicity: 3
+  readability: 3
+related:
+  - { id: adapter, rel: confused-with, note: "Adapter change l'interface, Decorator la garde et ajoute du comportement" }
+  - { id: proxy, rel: confused-with, note: "même structure ; Proxy contrôle l'accès à l'objet, Decorator lui ajoute des responsabilités" }
+  - { id: strategy, rel: alternative, note: "Decorator change l'enveloppe, Strategy change l'intérieur" }
+  - { id: composite, rel: combined-with, note: "pour le GoF, un décorateur est un composite à un seul enfant" }
+  - { id: chain-of-responsibility, rel: confused-with, note: "même chaînage ; un maillon de la chaîne peut s'arrêter sans transmettre" }
+  - { id: middleware, rel: evolves-to, note: "une pile de décorateurs autour d'une requête, à l'échelle d'un framework" }
+  - { id: retry, rel: combined-with, note: "les nouvelles tentatives sont un décorateur classique autour d'un appel réseau" }
+code:
+  ts: patterns/ts/src/gof-structural/decorator/payment.ts
+  java: patterns/java/core/src/main/java/patterns/gof_structural/decorator/Payment.java
+  python: patterns/python/src/patterns/gof_structural/decorator.py
+  rust: patterns/rust/src/gof_structural/decorator.rs
+sources: [gof-1994, refactoring-guru-decorator, python-patterns-decorator]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+La billetterie appelle un prestataire de paiement. On veut **tracer** chaque paiement et **réessayer** quand le prestataire répond trop lentement. Ces deux besoins n'ont rien à voir avec le paiement lui-même, et on ne veut pas les écrire dans chaque implémentation de prestataire.
+
+<div class="pseudo">
+
+Avant : une sous-classe par combinaison
+
+```text
+classe PasserelleAvecJournal            hérite de Passerelle
+classe PasserelleAvecRelance            hérite de Passerelle
+classe PasserelleAvecJournalEtRelance   hérite de Passerelle
+classe PasserelleAvecCacheEtJournal     hérite de Passerelle
+…
+// n options = jusqu'à 2ⁿ − 1 sous-classes, pour chaque prestataire.
+```
+
+</div>
+
+## Solution
+
+Chaque comportement devient un **décorateur** : un objet qui a la même interface que la passerelle, qui en **contient** une autre, fait son travail et lui délègue l'appel. Comme il a la même interface, on peut l'envelopper à son tour.
+
+```mermaid
+classDiagram
+  direction LR
+  class PaymentGateway {
+    <<interface>>
+    +charge(orderId, cents)
+  }
+  class Provider {
+    +charge(orderId, cents)
+  }
+  class Logging {
+    -inner
+    +charge(orderId, cents)
+  }
+  class Retrying {
+    -inner
+    +charge(orderId, cents)
+  }
+  PaymentGateway <|.. Provider
+  PaymentGateway <|.. Logging
+  PaymentGateway <|.. Retrying
+  Logging o--> PaymentGateway : enveloppe
+  Retrying o--> PaymentGateway : enveloppe
+```
+
+Le point clé : le décorateur **est** un `PaymentGateway` et **contient** un `PaymentGateway`. C'est ce qui permet d'empiler, et ce qui distingue Decorator d'un simple objet qui en appelle un autre.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+classe Journal(intérieur) implémente Passerelle
+    débiter(commande, montant)
+        noter("→ " + commande)
+        résultat ← intérieur.débiter(commande, montant)  // délègue
+        noter("← " + résultat)
+        renvoyer résultat
+
+classe Relance(intérieur, essais) implémente Passerelle
+    débiter(commande, montant)
+        répéter jusqu'à `essais` fois
+            essayer renvoyer intérieur.débiter(commande, montant)
+            sur erreur passagère : recommencer
+
+passerelle ← Journal(Relance(Prestataire(), 3))
+// L'appelant ne voit qu'une Passerelle.
+```
+
+</div>
+
+**L'ordre d'empilement compte.** `Journal(Relance(p))` écrit une ligne par paiement. `Relance(Journal(p))` en écrit une par **tentative**. Les deux sont utiles. Les tests de l'exemple vérifient les deux.
+
+## Code
+
+<CodeTabs region="decorator">
+	<Fragment slot="ts">
+		**En TypeScript**, chaque décorateur implémente l'interface et reçoit l'objet enveloppé dans son constructeur. Le GoF prévoit une classe de base qui transmet tout. Elle ne sert que si l'interface a plusieurs méthodes, ce qui n'est pas le cas ici.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, un `record` suffit pour un décorateur sans état : il contient l'objet enveloppé et implémente l'interface. C'est le même principe que les flux de `java.io`.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, on écrit la méthode qu'on décore et `__getattr__` transmet tout le reste (ici `refund`). C'est le « dynamic wrapper » de Brandon Rhodes. Attention : `__getattr__` ne transmet pas les méthodes spéciales (`__iter__`, `__len__`…), qu'il faut écrire à la main. Et la syntaxe `@decorator` de Python est **une autre chose** : elle transforme une fonction au moment de sa définition.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, les décorateurs sont génériques : `Logging<G: PaymentGateway>`. La pile a un type concret (`Logging<Retrying<FlakyGateway>>`), connu à la compilation, sans allocation ni appel dynamique. C'est le modèle des `Layer` de tower.
+	</Fragment>
+</CodeTabs>
+
+L'assemblage se fait **à un seul endroit**, là où l'application est construite :
+
+<CodeTabs region="stack" />
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : chaque comportement vit dans une petite classe testable seule. On les combine librement, à l'assemblage, sans toucher au service ni à l'appelant. C'est le principe ouvert/fermé appliqué sans héritage.
+- **Payé** : beaucoup de petits objets. Une pile de cinq décorateurs se lit mal dans une trace d'erreur ou au débogage. Et l'objet décoré n'est plus **identique** à l'original : `==`, `instanceof` et les casts ne le reconnaissent plus.
+- **Au-delà d'un objet** : un <Ref id="middleware" /> est une pile de décorateurs autour du traitement d'une requête.
+
+## Pièges courants
+
+- **Confondre avec Adapter et Proxy.** Les trois enveloppent un objet. Un <Ref id="adapter" /> **change** l'interface. Un décorateur **garde** l'interface et **ajoute** un comportement. Un <Ref id="proxy" /> garde l'interface et **contrôle l'accès** (chargement paresseux, droits, appel distant), souvent en gérant lui-même la vie de l'objet.
+- **Oublier une méthode.** Si l'interface a dix méthodes, un décorateur qui n'en transmet que neuf fait disparaître la dixième, ou la casse. Une classe de base qui transmet tout évite ce piège.
+- **Dépendre de l'ordre sans le dire.** Journal autour de relance, ou l'inverse, ne donnent pas le même résultat. L'assemblage doit être au même endroit et commenté.
+- **Un décorateur qui change le sens de l'appel.** S'il modifie les arguments ou le résultat au point que l'appelant ne reçoit plus ce que promet l'interface, ce n'est plus un décorateur, c'est un piège.

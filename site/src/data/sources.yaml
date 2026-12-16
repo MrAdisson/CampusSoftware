@@ -83,6 +83,57 @@ rust-patterns-builder:
   author: rust-unofficial
   url: https://rust-unofficial.github.io/patterns/patterns/creational/builder.html
   type: doc
+refactoring-guru-adapter:
+  title: Adapter
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/adapter
+  type: doc
+refactoring-guru-decorator:
+  title: Decorator
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/decorator
+  type: doc
+refactoring-guru-facade:
+  title: Facade
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/facade
+  type: doc
+refactoring-guru-composite:
+  title: Composite
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/composite
+  type: doc
+refactoring-guru-proxy:
+  title: Proxy
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/proxy
+  type: doc
+refactoring-guru-bridge:
+  title: Bridge
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/bridge
+  type: doc
+refactoring-guru-flyweight:
+  title: Flyweight
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/flyweight
+  type: doc
+python-patterns-composite:
+  title: The Composite Pattern
+  author: Brandon Rhodes
+  url: https://python-patterns.guide/gang-of-four/composite/
+  type: doc
+python-patterns-decorator:
+  title: The Decorator Pattern
+  author: Brandon Rhodes
+  url: https://python-patterns.guide/gang-of-four/decorator-pattern/
+  type: doc
+  note: Le pattern Decorator n'est pas la syntaxe @decorator de Python
+python-patterns-flyweight:
+  title: The Flyweight Pattern
+  author: Brandon Rhodes
+  url: https://python-patterns.guide/gang-of-four/flyweight/
+  type: doc
 norvig-1996:
   title: Design Patterns in Dynamic Languages
   author: Peter Norvig

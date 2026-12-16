@@ -1,0 +1,151 @@
+---
+title: Adapter
+description: Faire collaborer un objet existant avec du code qui attend une autre interface, en traduisant entre les deux.
+aka: [Wrapper, Adaptateur]
+tldr: "On écrit une petite classe qui présente l'interface que notre code attend, et qui traduit chaque appel vers l'objet existant (SDK, ancien code, bibliothèque). Ni l'un ni l'autre ne change."
+signals:
+  - Un SDK ou un ancien module fait ce qu'il faut, mais avec une interface qui ne colle pas (unités, noms, formats, codes d'erreur)
+  - Les types d'une bibliothèque externe se répandent dans tout le code métier
+  - Changer de prestataire obligerait à modifier des dizaines de fichiers
+  - Des conversions (euros/centimes, codes d'erreur) sont recopiées à chaque appel
+useWhen:
+  - On veut utiliser une classe existante dont l'interface ne correspond pas à celle qu'on attend
+  - On veut isoler le code métier d'un SDK externe, pour pouvoir en changer ou le simuler
+  - On migre progressivement d'une ancienne API vers une nouvelle
+avoidWhen:
+  - On peut modifier la classe existante simplement, et on en est propriétaire
+  - L'interface existante convient déjà. Un adaptateur qui ne traduit rien est une couche inutile
+  - Il faut simplifier tout un sous-système, pas un objet. Voir Facade
+contexts: [backend, frontend, library]
+seenIn:
+  - where: Architecture hexagonale
+    how: "Les « adaptateurs » sont exactement ce pattern : ils traduisent entre un port de l'application et une technologie"
+  - where: Java (bibliothèque standard)
+    how: "`InputStreamReader` adapte un flux d'octets en flux de caractères ; `Arrays.asList` présente un tableau comme une `List`"
+  - where: Spring MVC
+    how: "`HandlerAdapter` : le `DispatcherServlet` appelle de la même façon des contrôleurs de types différents"
+  - where: Python (bibliothèque standard)
+    how: "`io.TextIOWrapper` présente un flux binaire comme un flux texte"
+  - where: React
+    how: "Un composant qui enveloppe une bibliothèque impérative (carte, graphique) et l'expose avec des props"
+tradeoffs:
+  flexibility: 4
+  testability: 5
+  simplicity: 4
+  boilerplate: 3
+related:
+  - { id: hexagonal, rel: part-of, note: "les adaptateurs de l'hexagonale appliquent ce pattern à chaque frontière" }
+  - { id: anti-corruption-layer, rel: evolves-to, note: "à l'échelle d'un modèle entier : traduire tout un vocabulaire externe" }
+  - { id: facade, rel: confused-with, note: "Facade simplifie un sous-système entier, Adapter rend compatible un objet" }
+  - { id: decorator, rel: confused-with, note: "Decorator garde l'interface et ajoute du comportement, Adapter change l'interface" }
+  - { id: proxy, rel: confused-with, note: "Proxy garde la même interface que l'objet qu'il remplace" }
+  - { id: bridge, rel: alternative, note: "Bridge sépare deux hiérarchies dès la conception, Adapter se pose après coup" }
+code:
+  ts: patterns/ts/src/gof-structural/adapter/payment.ts
+  java: patterns/java/core/src/main/java/patterns/gof_structural/adapter/Payment.java
+  python: patterns/python/src/patterns/gof_structural/adapter.py
+  rust: patterns/rust/src/gof_structural/adapter.rs
+sources: [gof-1994, refactoring-guru-adapter, cockburn-2005-hexagonal]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+La billetterie travaille en **centimes** et attend des résultats clairs : « payé » avec une référence, ou « refusé » avec une raison. Le SDK du prestataire de paiement, lui, attend des **euros sous forme de texte** et renvoie des **codes maison** (`0`, `51`, `54`…). On ne peut pas modifier le SDK.
+
+<div class="pseudo">
+
+Avant : le SDK s'invite dans le code métier
+
+```text
+fonction payerCommande(commande)
+    euros ← formater(commande.total / 100)      // conversion recopiée
+    réponse ← sdk.makePayment(euros, commande.id)
+    si réponse.code = 0  → payée
+    si réponse.code = 51 → refusée("plafond")  // codes du SDK partout
+    …
+// Changer de prestataire : reprendre chaque appel, partout.
+```
+
+</div>
+
+## Solution
+
+On définit l'interface **que l'application veut** (la *cible*), dans ses propres termes. Puis on écrit un **adaptateur** qui implémente cette interface et traduit chaque appel vers le SDK. Le code métier ne voit plus que la cible.
+
+```mermaid
+classDiagram
+  direction LR
+  class PaymentGateway {
+    <<interface>>
+    +charge(orderId, cents)
+  }
+  class LegacyPayAdapter {
+    -client
+    +charge(orderId, cents)
+  }
+  class LegacyPayClient {
+    +makePayment(euros, ref)
+  }
+  Client --> PaymentGateway : ne connaît que
+  PaymentGateway <|.. LegacyPayAdapter
+  LegacyPayAdapter --> LegacyPayClient : traduit vers
+```
+
+Trois rôles : la **cible** (`PaymentGateway`), l'**adapté** (`LegacyPayClient`, qu'on ne touche pas) et l'**adaptateur** qui fait le pont.
+
+Le GoF décrit deux variantes. L'**adaptateur d'objet** *contient* l'adapté (composition) : c'est celui de cette fiche, et le choix par défaut. L'**adaptateur de classe** *hérite* de l'adapté et implémente la cible. Il évite un objet intermédiaire, mais il est lié à une seule classe concrète et demande de l'héritage multiple, ou une cible qui soit une interface.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+interface PasserelleDePaiement             // ce que NOUS voulons
+    débiter(commande, centimes) → Payé(réf) | Refusé(raison)
+
+classe AdaptateurLegacyPay(sdk)
+    débiter(commande, centimes)
+        réponse ← sdk.makePayment(texte(centimes / 100), commande)
+        si réponse.code = 0 → Payé(réponse.txn)
+        sinon               → Refusé(traduire(réponse.code))
+
+// Le code métier ne parle qu'à PasserelleDePaiement.
+// Nouveau prestataire = nouvel adaptateur, rien d'autre ne change.
+```
+
+</div>
+
+## Code
+
+<CodeTabs region="adapter">
+	<Fragment slot="ts">
+		**En TypeScript**, l'adaptateur implémente l'interface cible et garde le SDK en champ privé. La table de traduction des codes vit dans le même fichier, et nulle part ailleurs.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, une `sealed interface` avec deux `record` décrit les deux issues possibles. Le compilateur vérifie qu'un `switch` sur le résultat les traite toutes.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, la cible est un `Protocol` : l'adaptateur n'a pas besoin d'en hériter, il suffit qu'il ait la bonne méthode (typage structurel).
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, l'adaptateur est une struct qui enveloppe le SDK. Comme notre trait est local, on pourrait même l'implémenter directement sur le type du SDK : la règle d'orphelin ne l'interdit que si le trait **et** le type sont étrangers.
+	</Fragment>
+</CodeTabs>
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : le code métier ne dépend plus du SDK. Changer de prestataire, ou le remplacer par un faux dans les tests, ne touche que l'adaptateur. Les conversions sont écrites une seule fois.
+- **Payé** : une classe et une interface de plus. Si l'interface cible copie celle du SDK, l'adaptateur ne protège de rien.
+- **À l'échelle d'une architecture** : appliqué à chaque frontière (base, HTTP, prestataires), on obtient l'<Ref id="hexagonal">architecture hexagonale</Ref>. Appliqué à tout un modèle externe, on obtient une <Ref id="anti-corruption-layer" />.
+
+## Pièges courants
+
+- **Une interface cible calquée sur le SDK.** Si `PaymentGateway.makePayment(euros: string)` reprend les termes du SDK, on a ajouté une couche sans rien isoler. La cible s'écrit dans les termes de l'application.
+- **Un adaptateur qui fait du métier.** Il traduit, il ne décide pas. Une règle comme « refuser au-delà de 1 000 € » appartient au domaine, pas à l'adaptateur.
+- **Confondre avec Facade.** Un adaptateur rend **un** objet compatible avec une interface existante. Une <Ref id="facade" /> invente une interface simple devant **tout un sous-système**.
+- **Oublier les erreurs.** Traduire les cas nominaux ne suffit pas. Les exceptions, codes et délais du SDK doivent aussi devenir des erreurs de l'application.
