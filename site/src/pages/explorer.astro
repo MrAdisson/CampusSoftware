@@ -9,6 +9,14 @@ import { CONTEXT_LABEL, getConcepts, levelHref, levels, USAGE_LABEL, USAGE_ORDER
 
 const concepts = await getConcepts();
 const published = concepts.filter((c) => c.entry).length;
+const facets = [
+	{ label: 'Niveau', name: 'level', options: levels.map((l) => ({ value: l.id, label: `${l.num} · ${l.label}` })) },
+	{ label: 'Usage', name: 'usage', options: USAGE_ORDER.map((u) => ({ value: u, label: USAGE_LABEL[u], dot: true })) },
+	{
+		label: 'Contexte', name: 'context', note: 'Connu pour les fiches écrites seulement.',
+		options: Object.entries(CONTEXT_LABEL).map(([value, label]) => ({ value, label })),
+	},
+] as { label: string; name: string; note?: string; options: { value: string; label: string; dot?: boolean }[] }[];
 ---
 
 <StarlightPage frontmatter={{ title: 'Explorer la carte', tableOfContents: false }}>
@@ -17,27 +25,21 @@ const published = concepts.filter((c) => c.entry).length;
 		Fiches écrites : <strong>{published}</strong>. Les autres concepts sont prévus et montrent l'étendue du terrain.
 	</p>
 
-	<form class="explorer-filters" id="filters" role="search" aria-label="Filtrer la carte">
+	<form class="filters" id="filters" role="search" aria-label="Filtrer la carte">
 		<input type="search" name="q" placeholder="Filtrer : cache, factory, événement…" aria-label="Filtrer par mot-clé" />
-		<fieldset>
-			<legend>Niveau</legend>
-			{levels.map((l) => (
-				<label class="chip" data-level={l.id}><input type="checkbox" name="level" value={l.id} />{l.num} · {l.label}</label>
-			))}
-		</fieldset>
-		<fieldset>
-			<legend>Usage</legend>
-			{USAGE_ORDER.map((u) => (
-				<label class="chip"><input type="checkbox" name="usage" value={u} /><span class={`dot usage-${u}`} />{USAGE_LABEL[u]}</label>
-			))}
-		</fieldset>
-		<fieldset>
-			<legend>Contexte <small>(fiches écrites)</small></legend>
-			{Object.entries(CONTEXT_LABEL).map(([k, v]) => (
-				<label class="chip"><input type="checkbox" name="context" value={k} />{v}</label>
-			))}
-		</fieldset>
-		<label class="chip"><input type="checkbox" name="published" value="1" />Fiches écrites seulement</label>
+		{facets.map((f) => (
+			<details class="facet" name="facet">
+				<summary>{f.label} <span class="n"></span></summary>
+				<div class="facet-menu">
+					{f.options.map((o) => (
+						<label><input type="checkbox" name={f.name} value={o.value} />{o.dot && <span class={`dot usage-${o.value}`} />}{o.label}</label>
+					))}
+					{f.note && <p>{f.note}</p>}
+				</div>
+			</details>
+		))}
+		<label class="toggle"><input type="checkbox" name="published" value="1" />Fiches écrites</label>
+		<button type="reset" hidden>Effacer</button>
 		<output id="result-count" aria-live="polite"></output>
 	</form>
 
@@ -53,6 +55,8 @@ const published = concepts.filter((c) => c.entry).length;
 	const form = document.getElementById('filters') as HTMLFormElement;
 	const tiles = [...document.querySelectorAll<HTMLElement>('.explorer-level .tile')];
 	const out = document.getElementById('result-count')!;
+	const facets = [...form.querySelectorAll<HTMLDetailsElement>('.facet')];
+	const reset = form.querySelector<HTMLButtonElement>('button[type=reset]')!;
 
 	function apply() {
 		const data = new FormData(form);
@@ -77,8 +81,23 @@ const published = concepts.filter((c) => c.entry).length;
 			s.hidden = !s.querySelector('.tile:not([hidden])');
 		});
 		out.textContent = `${shown} concept${shown > 1 ? 's' : ''}`;
+		for (const f of facets) f.querySelector('.n')!.textContent = String(f.querySelectorAll(':checked').length || '');
+		reset.hidden = !q && !form.querySelector(':checked');
 	}
 	form.addEventListener('input', apply);
 	form.addEventListener('submit', (e) => e.preventDefault());
+	form.addEventListener('reset', () => setTimeout(apply)); // après la remise à zéro des champs
+	// Un menu se ferme au clic ailleurs et avec Échap (le navigateur ferme déjà les autres menus).
+	const opened = () => facets.find((f) => f.open);
+	document.addEventListener('click', (e) => {
+		const f = opened();
+		if (f && !f.contains(e.target as Node)) f.open = false;
+	});
+	form.addEventListener('keydown', (e) => {
+		const f = opened();
+		if (e.key !== 'Escape' || !f) return;
+		f.open = false;
+		f.querySelector('summary')!.focus();
+	});
 	apply();
 </script>

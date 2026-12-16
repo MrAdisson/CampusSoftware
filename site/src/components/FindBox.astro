@@ -1,0 +1,110 @@
+---
+/**
+ * Recherche de l'accueil : par nom, ou par problème (les « signaux » des fiches).
+ * Champ combobox : flèches, Entrée, Échap. Les données ne sont chargées qu'au premier usage.
+ */
+import { withBase } from '../lib/catalog';
+---
+
+<search class="find" data-src={withBase('/concepts.json')}>
+	<input
+		type="text" placeholder="Décris un problème ou cherche un pattern…" autocomplete="off" spellcheck="false"
+		role="combobox" aria-label="Chercher une fiche par problème ou par nom" aria-autocomplete="list" aria-expanded="false" aria-controls="find-results"
+	/>
+	<div class="find-results" id="find-results" role="listbox" aria-label="Fiches trouvées" hidden></div>
+</search>
+
+<script>
+	interface Fiche { id: string; title: string; aka: string[]; level: string; href: string; tldr: string; signals: string[] }
+	const box = document.querySelector<HTMLElement>('.find')!;
+	const input = box.querySelector('input')!;
+	const list = box.querySelector<HTMLElement>('.find-results')!;
+	const MAX = 7;
+
+	const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+	// Mots trop courants pour aider à chercher : « le code qui a un switch » → code, switch.
+	const STOP = new Set('a au aux avec ce ces d dans de des du elle en est et il j je l la le les mais mon ma mes n ne on ou par pas pour qu que qui s sa se ses son sur un une y'.split(' '));
+
+	let data: Promise<Fiche[]> | undefined;
+	const load = () => (data ??= fetch(box.dataset.src!).then((r) => r.json()));
+
+	function search(fiches: Fiche[], query: string) {
+		const all = fold(query).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+		const words = all.filter((w) => !STOP.has(w));
+		const terms = words.length ? words : all;
+		return fiches
+			.map((f) => {
+				const name = fold([f.title, ...f.aka].join(' '));
+				const tldr = fold(f.tldr);
+				// Le signal qui contient le plus de mots cherchés explique pourquoi la fiche répond.
+				const best = f.signals
+					.map((text) => ({ text, hits: terms.filter((t) => fold(text).includes(t)).length }))
+					.sort((a, b) => b.hits - a.hits)[0];
+				const inName = terms.filter((t) => name.includes(t)).length;
+				const found = terms.filter((t) => name.includes(t) || tldr.includes(t) || f.signals.some((s) => fold(s).includes(t))).length;
+				const starts = fold(f.title).startsWith(fold(query).trim()) ? 10 : 0;
+				return { f, found, why: best?.hits && !inName ? best.text : f.tldr, score: starts + inName * 4 + (best?.hits ?? 0) * 2 + found };
+			})
+			// Une phrase entière ne se retrouve jamais mot pour mot : la moitié des mots suffit.
+			.filter((r) => r.found >= Math.ceil(terms.length / 2))
+			.sort((a, b) => b.score - a.score)
+			.slice(0, MAX);
+	}
+
+	const options = () => [...list.querySelectorAll<HTMLAnchorElement>('[role=option]')];
+	function select(i: number) {
+		const all = options();
+		all.forEach((o, n) => o.setAttribute('aria-selected', String(n === i)));
+		if (all[i]) {
+			input.setAttribute('aria-activedescendant', all[i].id);
+			all[i].scrollIntoView({ block: 'nearest' });
+		} else input.removeAttribute('aria-activedescendant');
+	}
+	const selected = () => options().findIndex((o) => o.getAttribute('aria-selected') === 'true');
+	function open(yes: boolean) {
+		list.hidden = !yes;
+		input.setAttribute('aria-expanded', String(yes));
+		if (!yes) input.removeAttribute('aria-activedescendant');
+	}
+
+	async function update() {
+		const query = input.value;
+		if (!query.trim()) return open(false);
+		const fiches = await load();
+		if (query !== input.value) return; // une frappe plus récente est en cours
+		const results = search(fiches, query);
+		list.replaceChildren(
+			...results.map(({ f, why }, i) => {
+				const a = document.createElement('a');
+				Object.assign(a, { href: f.href, id: `find-${i}`, role: 'option', tabIndex: -1 });
+				const title = document.createElement('strong');
+				title.textContent = f.title;
+				a.append(title, why);
+				a.addEventListener('pointermove', () => select(i));
+				return a;
+			}),
+		);
+		if (!results.length) {
+			const p = document.createElement('p');
+			p.textContent = 'Aucune fiche écrite ne correspond.';
+			list.append(p);
+		}
+		open(true);
+		select(0);
+	}
+
+	input.addEventListener('focus', () => void load(), { once: true });
+	input.addEventListener('input', update);
+	input.addEventListener('focus', () => input.value && update());
+	input.addEventListener('keydown', (e) => {
+		if (e.key === 'Escape') return open(false);
+		if (list.hidden) return;
+		const n = options().length;
+		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+			e.preventDefault();
+			select((selected() + (e.key === 'ArrowDown' ? 1 : -1) + n) % n);
+		} else if (e.key === 'Enter') options()[selected()]?.click();
+	});
+	document.addEventListener('pointerdown', (e) => !box.contains(e.target as Node) && open(false));
+	box.addEventListener('focusout', (e) => !box.contains(e.relatedTarget as Node) && open(false));
+</script>

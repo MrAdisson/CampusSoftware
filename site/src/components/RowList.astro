@@ -1,0 +1,22 @@
+---
+/** Liste neutre de liens : un libellé, un complément, une information à droite. */
+import Inline from './Inline.astro';
+
+interface Props {
+	rows: { href: string; title?: string; text: string; meta?: string }[];
+	more?: { href: string; label: string };
+}
+const { rows, more } = Astro.props;
+---
+
+<ul class="rows">
+	{rows.map((r) => (
+		<li>
+			<a href={r.href}>
+				<span>{r.title && <strong>{r.title}</strong>}<span><Inline text={r.text} links={false} /></span></span>
+				{r.meta && <span class="meta">{r.meta}</span>}
+			</a>
+		</li>
+	))}
+</ul>
+{more && <a class="rows-more" href={more.href}>{more.label}</a>}

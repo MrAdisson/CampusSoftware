@@ -67,6 +67,18 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter site refs --strict   # concept cité en texte brut au lieu de <Ref>
       - run: pnpm --filter site build
+      # Une page en cache dans un navigateur (10 min sur GitHub Pages) demande les CSS et JS de SA
+      # version, dont le nom change à chaque build. On les garde 7 jours : sinon, page sans style.
+      - uses: actions/cache@v6
+        if: github.ref == 'refs/heads/main'
+        with: { path: assets-recents, key: "assets-${{ github.run_id }}", restore-keys: assets- }
+      - name: Garder les fichiers des versions récentes
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p assets-recents
+          find assets-recents -type f -mtime +7 -delete
+          cp -rp site/dist/_astro/. assets-recents/
+          cp -rp assets-recents/. site/dist/_astro/
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with: { path: site/dist }

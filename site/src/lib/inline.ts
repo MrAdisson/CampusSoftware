@@ -29,3 +29,7 @@ export function inline(text: string, ref: (id: string, label?: string) => string
 		.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
 	return explain(html);
 }
+
+/** Le même texte sans mise en forme, pour les données et la recherche. */
+export const plain = (text: string, title: (id: string) => string): string =>
+	text.replace(/\[\[([\w-]+)(?:\|([^\]]+))?\]\]/g, (_, id, label) => label ?? title(id)).replace(/`|\*\*/g, '');
