@@ -593,4 +593,62 @@ spring-statemachine:
   title: Spring Statemachine — Reference Documentation
   author: Spring
   url: https://docs.spring.io/spring-statemachine/docs/current/reference/
+# ── Chain of Responsibility, Template Method ──────────────────────
+jakarta-servlet-filter:
+  title: Interface Filter (Jakarta Servlet 6.1)
+  author: Eclipse Foundation
+  url: https://jakarta.ee/specifications/servlet/6.1/apidocs/jakarta.servlet/jakarta/servlet/Filter.html
+  type: doc
+spring-security-architecture:
+  title: Architecture (Spring Security Reference)
+  author: Spring
+  url: https://docs.spring.io/spring-security/reference/servlet/architecture.html
+  type: doc
+spring-autowired:
+  title: Using @Autowired (Spring Framework Reference)
+  author: Spring
+  url: https://docs.spring.io/spring-framework/reference/core/beans/annotation-config/autowired.html
+  type: doc
+  note: Injection de tous les beans d'un type dans une liste, triée par @Order
+express-middleware:
+  title: Using middleware
+  author: Express
+  url: https://expressjs.com/en/guide/using-middleware/
+  type: doc
+python-logging:
+  title: logging — Logging facility for Python
+  author: Python Software Foundation
+  url: https://docs.python.org/3/library/logging.html
+  type: doc
+fowler-2005-ioc:
+  title: Inversion Of Control
+  author: Martin Fowler
+  year: 2005
+  url: https://martinfowler.com/bliki/InversionOfControl.html
+  type: article
+  note: Principe d'Hollywood, son origine, et Template Method comme exemple
+spring-jdbc-core:
+  title: Using the JDBC Core Classes to Control Basic JDBC Processing and Error Handling (Spring Framework Reference)
+  author: Spring
+  url: https://docs.spring.io/spring-framework/reference/data-access/jdbc/core.html
+  type: doc
+spring-once-per-request-filter:
+  title: Class OncePerRequestFilter (Spring Framework Javadoc)
+  author: Spring
+  url: https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/web/filter/OncePerRequestFilter.html
+  type: doc
+jakarta-generic-servlet:
+  title: Class GenericServlet (Jakarta Servlet 6.1)
+  author: Eclipse Foundation
+  url: https://jakarta.ee/specifications/servlet/6.1/apidocs/jakarta.servlet/jakarta/servlet/GenericServlet.html
+  type: doc
+python-typing-final:
+  title: typing.final
+  author: Python Software Foundation
+  url: https://docs.python.org/3/library/typing.html#typing.final
+  type: doc
+rust-book-traits:
+  title: Defining Shared Behavior with Traits (The Rust Programming Language)
+  author: The Rust Project
+  url: https://doc.rust-lang.org/book/ch10-02-traits.html
   type: doc

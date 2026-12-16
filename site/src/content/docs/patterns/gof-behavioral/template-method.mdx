@@ -1,0 +1,197 @@
+---
+title: Template Method
+description: Écrire une fois les étapes d'un algorithme et leur ordre, et laisser chaque variante fournir seulement les étapes qui changent.
+aka: [Patron de méthode]
+tldr: "Une méthode commune fixe **les étapes et leur ordre**. Certaines étapes sont laissées à remplir par les sous-classes. C'est le code commun qui appelle le code spécifique, jamais l'inverse. Si une seule étape varie, une **fonction passée en paramètre** fait le même travail, sans héritage."
+signals:
+  - "Deux classes font presque la même chose : mêmes étapes, même ordre, une ou deux lignes différentes"
+  - "On ajoute un format en copiant une classe entière (`CsvImport`, `JsonImport`, `XmlImport`…)"
+  - Une correction doit être reportée dans chaque copie du même traitement, et on en oublie une
+  - Un framework demande d'hériter d'une classe et de redéfinir une ou deux méthodes
+useWhen:
+  - Plusieurs variantes partagent les mêmes étapes dans le même ordre, et seules une ou deux étapes changent
+  - L'ordre des étapes doit être garanti (toujours valider avant d'enregistrer, par exemple)
+  - Une bibliothèque ou un framework offre des points d'extension précis, sans ouvrir tout l'algorithme
+avoidWhen:
+  - "Une seule étape varie : passer une fonction en paramètre est plus simple"
+  - "La variante doit changer pendant l'exécution, ou se combiner avec d'autres : voir Strategy"
+  - Les variantes n'ont pas vraiment les mêmes étapes. Le squelette se remplit alors de conditions et de hooks
+contexts: [backend, library]
+seenIn:
+  - where: Spring
+    how: "`OncePerRequestFilter` : on écrit `doFilterInternal`, et on peut redéfinir `shouldNotFilter` (qui renvoie `false` par défaut)"
+  - where: Spring (conteneur)
+    how: "La documentation d'`AbstractApplicationContext` nomme le pattern : les sous-classes fournissent les méthodes abstraites"
+  - where: Jakarta Servlet
+    how: "`HttpServlet.service` aiguille la requête vers `doGet`, `doPost`… On redéfinit ces méthodes, pas `service`"
+  - where: Java (bibliothèque standard)
+    how: "`AbstractList` : pour une liste non modifiable, on écrit `get` et `size`. L'itérateur et `indexOf` sont fournis"
+  - where: Python (bibliothèque standard)
+    how: "`unittest` appelle `setUp` et `tearDown` autour de chaque test ; `socketserver` appelle `setup`, `handle`, puis `finish`"
+  - where: Rust (bibliothèque standard)
+    how: "Le trait `Read` : on écrit `read`, et `read_to_end` ou `read_to_string` sont des méthodes fournies"
+tradeoffs:
+  flexibility: 3
+  testability: 3
+  simplicity: 4
+  readability: 3
+related:
+  - { id: strategy, rel: alternative, note: "Template Method fait varier des étapes par héritage ; Strategy, par un objet ou une fonction qu'on fournit" }
+  - { id: factory-method, rel: combined-with, note: "une factory method est souvent l'étape « créer l'objet » d'un template method" }
+  - { id: composition-over-inheritance, rel: alternative, note: "le principe qui pousse à passer l'étape en paramètre plutôt qu'à hériter" }
+  - { id: solid-lsp, rel: combined-with, note: "une sous-classe qui neutralise une étape peut casser ce que promet la classe de base" }
+  - { id: chain-of-responsibility, rel: combined-with, note: "la classe de base d'un maillon fixe « décider, sinon transmettre »" }
+  - { id: dependency-injection, rel: combined-with, note: "l'étape variable, devenue un objet ou une fonction, est injectée" }
+code:
+  ts: patterns/ts/src/gof-behavioral/template-method/attendees.ts
+  java: patterns/java/core/src/main/java/patterns/gof_behavioral/template_method/Attendees.java
+  python: patterns/python/src/patterns/gof_behavioral/template_method.py
+  rust: patterns/rust/src/gof_behavioral/template_method.rs
+sources: [gof-1994, refactoring-guru-template-method, fowler-2005-ioc, spring-jdbc-core, spring-once-per-request-filter, jakarta-generic-servlet, python-typing-final, rust-book-traits]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Des partenaires envoient leurs listes de participants. L'un envoie un CSV, l'autre une liste copiée de sa messagerie. Le traitement est toujours le même : lire, écarter les adresses invalides et les doublons, faire un rapport. Seule la **lecture** change, mais chaque import recopie tout.
+
+<div class="pseudo">
+
+Avant : une copie par format
+
+```text
+classe ImportCsv
+    lancer(texte)
+        lignes ← lire le CSV
+        écarter les adresses invalides       // copié
+        écarter les doublons                 // copié
+
+classe ImportMessagerie
+    lancer(texte)
+        lignes ← lire « Nom <adresse>, … »
+        écarter les adresses invalides       // copié
+        // les doublons ? oubliés dans cette copie
+```
+
+</div>
+
+## Solution
+
+Une classe de base écrit le **squelette** : les étapes et leur ordre. C'est la *template method* (`run`). Les étapes qui varient sont des méthodes à fournir. Chaque format devient une sous-classe qui ne contient que sa différence.
+
+```mermaid
+classDiagram
+  direction LR
+  class AttendeeImport {
+    <<abstract>>
+    +run(raw) Report
+    #parse(raw)*
+    #onImported(report)
+  }
+  class CsvImport {
+    #parse(raw)
+  }
+  class AddressBookImport {
+    #parse(raw)
+    #onImported(report)
+  }
+  AttendeeImport <|-- CsvImport
+  AttendeeImport <|-- AddressBookImport
+```
+
+Trois sortes d'étapes :
+
+- **fixe** : écrite dans la classe de base, la même pour tous (la validation) ;
+- **abstraite** : chaque sous-classe **doit** la fournir (`parse`) ;
+- **hook** : vide par défaut, une sous-classe **peut** la redéfinir (`onImported`).
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+abstrait Import
+    lancer(texte)                    // LE template method
+        lignes ← lire(texte)         // étape abstraite
+        rapport ← valider(lignes)    // étape fixe
+        aprèsImport(rapport)         // hook
+        renvoyer rapport
+
+    lire(texte)            à fournir
+    aprèsImport(rapport)   ne fait rien
+
+ImportCsv        : lire = découper sur « ; »
+ImportMessagerie : lire = découper « Nom <adresse> »
+                   aprèsImport = signaler les rejets
+
+// Sans héritage : l'étape variable est un paramètre
+importer(texte, lire) = valider(lire(texte))
+```
+
+</div>
+
+**« Ne nous appelez pas, on vous appellera. »** D'habitude, c'est le code spécifique qui appelle le code commun. Ici, c'est l'inverse : la classe de base appelle `parse` quand elle l'a décidé. C'est l'**inversion de contrôle**, aussi appelée *principe d'Hollywood*. Martin Fowler donne Template Method comme exemple simple de ce principe, et voit dans l'inversion de contrôle une part essentielle de ce qui distingue un framework d'une bibliothèque.
+
+## Code
+
+La forme par héritage :
+
+<CodeTabs region="classic">
+	<Fragment slot="ts">
+		**En TypeScript**, il n'y a pas de `final` pour les méthodes : rien n'empêche une sous-classe de redéfinir `run`. Le mot-clé `override` signale au moins qu'on redéfinit un hook, et le compilateur vérifie que la méthode existe dans la classe de base.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, `run` est `final` : l'ordre des étapes est garanti par le compilateur. `abstract` oblige à fournir `parse`, et `protected` évite que l'appelant lance une étape seule depuis un autre package.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, `ABC` et `@abstractmethod` interdisent de créer un objet auquel il manque une étape (`TypeError`). `@final` est seulement lu par les outils de typage : à l'exécution, redéfinir `run` fonctionne.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, pas d'héritage : le squelette est une **méthode par défaut** d'un trait, qui appelle une méthode requise. `Read` et `Iterator` sont construits ainsi. Mais une implémentation peut redéfinir `run`. Pour l'empêcher, écrire le squelette dans une fonction libre, comme ci-dessous.
+	</Fragment>
+</CodeTabs>
+
+Quand une seule étape varie, une **fonction en paramètre** suffit. Il n'y a plus ni classe de base ni sous-classe, et le squelette ne peut plus être redéfini. Le hook final disparaît aussi : l'appelant reçoit le rapport et en fait ce qu'il veut.
+
+<CodeTabs region="functional" regions={{ python: 'pythonic' }} />
+
+C'est alors la forme fonctionnelle de <Ref id="strategy" />. La différence tient en une ligne : l'héritage fixe la variante quand on écrit la classe ; la composition la choisit quand on appelle.
+
+### `JdbcTemplate` n'est pas un Template Method
+
+Le nom prête à confusion. Le `JdbcTemplate` de Spring garde l'**idée** : il se charge des étapes fixes (ouvrir et fermer les ressources, exécuter, parcourir les résultats, traduire les exceptions). Mais on n'en hérite pas pour l'utiliser. On lui passe ce qui varie sous forme de **callbacks**, souvent une lambda :
+
+<div class="pseudo">
+
+```text
+// Template Method : on hérite, la classe de base nous appelle
+classe ImportCsv hérite de Import
+    lire(texte) = …
+
+// JdbcTemplate : on passe la requête et une fonction
+jdbcTemplate.query("select name from attendee",
+                   (ligne, numéro) → ligne.getString("name"))
+```
+
+</div>
+
+C'est la même forme que `importAttendees(raw, parseCsv)` dans l'exemple.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : les étapes communes et leur ordre sont écrits une fois. Une correction profite à toutes les variantes, et une nouvelle variante ne contient que sa différence.
+- **Payé** : les sous-classes sont liées à la classe de base. Pour comprendre `CsvImport`, il faut lire deux classes et passer de l'une à l'autre. Et `parse`, qui est protégée, se teste surtout à travers tout le squelette.
+- **Quand les variations se multiplient** : deux étapes qui varient chacune de trois façons demandent jusqu'à neuf sous-classes. Avec deux paramètres, il suffit de six fonctions. C'est l'argument de <Ref id="composition-over-inheritance" />.
+
+## Pièges courants
+
+- **Laisser redéfinir le squelette.** Une sous-classe qui redéfinit `run` peut sauter la validation sans que rien ne le signale. Utiliser `final` en Java. Ailleurs, préférer la version en fonction quand la garantie compte.
+- **Appeler une étape dans le constructeur de la classe de base.** L'étape s'exécute avant que les champs déclarés dans la sous-classe soient initialisés : une référence vaut encore `null` en Java, un champ `undefined` en TypeScript. Les tests de l'exemple le montrent. Appeler les étapes depuis `run`, jamais depuis le constructeur.
+- **Un hook qui oblige à appeler `super`.** S'il fait déjà quelque chose d'utile, chaque sous-classe doit penser à rappeler la version d'origine. C'est le cas de `GenericServlet` : redéfinir `init(config)` demande d'appeler `super.init(config)`. Une méthode `init()` sans paramètre existe pour l'éviter. Faire de même : garder le travail dans le squelette, et un hook vide à côté.
+- **Multiplier les étapes et les hooks.** Plus il y a de points d'extension, plus le squelette est difficile à faire évoluer sans casser une sous-classe. N'ouvrir que ce qui varie vraiment.
+- **Neutraliser une étape.** Une sous-classe qui redéfinit une étape pour qu'elle ne fasse rien peut trahir ce que promet la classe de base (<Ref id="solid-lsp" />). C'est souvent le signe que les variantes n'ont pas les mêmes étapes.
+- **Confondre avec <Ref id="factory-method" />.** Une factory method est **une étape**, qui crée un objet. Le template method est **l'algorithme** qui appelle ses étapes. On les rencontre souvent ensemble.
