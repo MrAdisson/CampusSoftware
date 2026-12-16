@@ -14,7 +14,7 @@ useWhen:
   - Une bibliothèque ou un framework offre des points d'extension précis, sans ouvrir tout l'algorithme
 avoidWhen:
   - "Une seule étape varie : passer une fonction en paramètre est plus simple"
-  - "La variante doit changer pendant l'exécution, ou se combiner avec d'autres : voir Strategy"
+  - "La variante doit changer pendant l'exécution, ou se combiner avec d'autres. Voir [[strategy]]"
   - Les variantes n'ont pas vraiment les mêmes étapes. Le squelette se remplit alors de conditions et de hooks
 contexts: [backend, library]
 seenIn:
@@ -159,7 +159,7 @@ Quand une seule étape varie, une **fonction en paramètre** suffit. Il n'y a pl
 
 C'est alors la forme fonctionnelle de <Ref id="strategy" />. La différence tient en une ligne : l'héritage fixe la variante quand on écrit la classe ; la composition la choisit quand on appelle.
 
-### `JdbcTemplate` n'est pas un Template Method
+### `JdbcTemplate` : l'idée, sans l'héritage
 
 Le nom prête à confusion. Le `JdbcTemplate` de Spring garde l'**idée** : il se charge des étapes fixes (ouvrir et fermer les ressources, exécuter, parcourir les résultats, traduire les exceptions). Mais on n'en hérite pas pour l'utiliser. On lui passe ce qui varie sous forme de **callbacks**, souvent une lambda :
 

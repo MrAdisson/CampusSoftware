@@ -13,9 +13,9 @@ useWhen:
   - On veut réutiliser un composant dans un autre contexte, sans ses voisins
   - Les règles qui lient les composants changent plus souvent que les composants
 avoidWhen:
-  - "Les réactions sont indépendantes les unes des autres. Voir Observer"
+  - "Les réactions sont indépendantes les unes des autres. Voir [[observer]]"
   - "Il n'y a que deux objets, ou une dépendance dans un seul sens. Un appel direct est plus lisible"
-  - "On cherche seulement un point d'entrée simple devant un sous-système. Voir Facade"
+  - "On cherche seulement un point d'entrée simple devant un sous-système. Voir [[facade]]"
 contexts: [frontend, backend, library]
 seenIn:
   - where: React
@@ -42,6 +42,7 @@ related:
   - { id: command-handler, rel: confused-with, note: "MediatR et ses équivalents : un message, un handler. Aucune interaction entre composants à coordonner" }
   - { id: unidirectional-data-flow, rel: alternative, note: "l'état est à un seul endroit et l'affichage s'en déduit : plus d'ordres à donner à chaque composant" }
   - { id: orchestration-vs-choreography, rel: evolves-to, note: "la même question entre services : un chef d'orchestre, ou des réactions en chaîne" }
+  - { id: chain-of-responsibility, rel: confused-with, note: "la chaîne passe la demande de maillon en maillon ; Mediator centralise les échanges" }
 code:
   ts: patterns/ts/src/gof-behavioral/mediator/seat-picker.ts
   java: patterns/java/core/src/main/java/patterns/gof_behavioral/mediator/SeatPicker.java

@@ -98,6 +98,9 @@ for (const level of levels)
 
 const sourcesMap: Record<string, Omit<Source, 'id'>> = parse(sourcesRaw);
 export const sources: Source[] = Object.entries(sourcesMap).map(([id, s]) => ({ id, ...s }));
+for (const s of sources)
+	if (!s.title || !s.author || !s.url || !(s.type in SOURCE_TYPE_LABEL))
+		throw new Error(`sources.yaml, « ${s.id} » : il faut title, author, url et un type connu (${Object.keys(SOURCE_TYPE_LABEL).join(', ')})`);
 export const sourceById = new Map(sources.map((s) => [s.id, s]));
 
 /** Préfixe une URL interne par le chemin de base du site (GitHub Pages : /CampusSoftware/). */

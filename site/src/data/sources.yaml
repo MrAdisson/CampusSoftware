@@ -593,6 +593,8 @@ spring-statemachine:
   title: Spring Statemachine — Reference Documentation
   author: Spring
   url: https://docs.spring.io/spring-statemachine/docs/current/reference/
+  type: doc
+
 # ── Chain of Responsibility, Template Method ──────────────────────
 jakarta-servlet-filter:
   title: Interface Filter (Jakarta Servlet 6.1)
@@ -651,6 +653,53 @@ rust-book-traits:
   title: Defining Shared Behavior with Traits (The Rust Programming Language)
   author: The Rust Project
   url: https://doc.rust-lang.org/book/ch10-02-traits.html
+  type: doc
+
+wadler-1998-expression-problem:
+  title: The Expression Problem
+  author: Philip Wadler
+  year: 1998
+  url: https://homepages.inf.ed.ac.uk/wadler/papers/expression/expression.txt
+  type: article
+  note: Le message qui donne son nom au problème (ajouter des cas et des fonctions sans recompiler, avec un typage statique)
+jep-441-pattern-switch:
+  title: "JEP 441: Pattern Matching for switch"
+  author: OpenJDK
+  year: 2023
+  url: https://openjdk.org/jeps/441
+  type: doc
+java-element-visitor:
+  title: ElementVisitor (Java SE 25)
+  author: Oracle
+  url: https://docs.oracle.com/en/java/javase/25/docs/api/java.compiler/javax/lang/model/element/ElementVisitor.html
+  type: doc
+marshall-pieterse-interpreter:
+  title: "COS121 Lecture Notes L28: Interpreter Design Pattern"
+  author: Linda Marshall & Vreda Pieterse (University of Pretoria)
+  year: 2014
+  url: https://www.cs.up.ac.za/cs/lmarshall/TDP/2014/Notes/L28_Interpreter.pdf
+  type: doc
+  note: Notes de cours qui suivent le livre du GoF et précisent que le pattern ne traite pas l'analyse syntaxique
+evans-fowler-specifications:
+  title: Specifications
+  author: Eric Evans & Martin Fowler
+  url: https://martinfowler.com/apsupp/spec.pdf
+  type: article
+  note: La « Composite Specification » y est décrite comme un interpréteur au sens du GoF
+spring-spel-evaluation:
+  title: SpEL Evaluation (Spring Framework Reference)
+  author: Spring
+  url: https://docs.spring.io/spring-framework/reference/core/expressions/evaluation.html
+  type: doc
+cel-overview:
+  title: Common Expression Language (CEL) Overview
+  author: Google
+  url: https://cel.dev/overview/cel-overview
+  type: doc
+jsonlogic:
+  title: JsonLogic
+  author: Jeremy Wadhams
+  url: https://jsonlogic.com/
   type: doc
 
 # — Mediator —

@@ -44,6 +44,8 @@ related:
   - { id: composition-over-inheritance, rel: part-of }
   - { id: bridge, rel: confused-with, note: "même composition ; Bridge sépare deux hiérarchies entières, Strategy un seul algorithme" }
   - { id: command, rel: confused-with, note: "Command représente une action à exécuter (et peut-être annuler) ; Strategy, une façon de calculer" }
+  - { id: visitor, rel: confused-with, note: "un visiteur est une opération avec une variante par type d'élément, pas un algorithme interchangeable" }
+  - { id: interpreter, rel: alternative, note: "quand les règles doivent être des données, écrites ou stockées hors du code" }
 code:
   ts: patterns/ts/src/gof-behavioral/strategy/pricing.ts
   java: patterns/java/core/src/main/java/patterns/gof_behavioral/strategy/Pricing.java

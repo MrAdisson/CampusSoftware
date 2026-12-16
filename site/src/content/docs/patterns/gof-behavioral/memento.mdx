@@ -14,7 +14,7 @@ useWhen:
   - Calculer l'inverse de chaque opération est difficile, impossible ou source d'erreurs
 avoidWhen:
   - "L'état est gros, modifiable, et les photos fréquentes : chaque copie coûte du temps et de la mémoire"
-  - "Chaque opération a un inverse simple et fiable. Voir Command"
+  - "Chaque opération a un inverse simple et fiable. Voir [[command]]"
   - "L'état est déjà immuable et n'a rien à cacher. Une pile d'anciens états suffit, sans classe dédiée"
 contexts: [frontend, backend, library]
 seenIn:
@@ -128,7 +128,7 @@ L'auteur et sa photo :
 
 <CodeTabs region="originator">
 	<Fragment slot="ts">
-		**En TypeScript**, la photo contient une fonction `restore`, et l'état n'est visible que depuis cette fonction. Il est donc vraiment caché, même à l'exécution. Un champ `private` de TypeScript ne l'est qu'à la compilation. De même, `ReadonlyMap` ne bloque rien à l'exécution.
+		**En TypeScript**, c'est la photo qui porte `restore()`, alors que les autres langages écrivent `draft.restore(photo)`. L'état n'est visible que depuis cette fonction. Il est donc vraiment caché, même à l'exécution. Un champ `private` de TypeScript ne l'est qu'à la compilation. De même, `ReadonlyMap` ne bloque rien à l'exécution.
 	</Fragment>
 	<Fragment slot="java">
 		**En Java**, la photo est une classe imbriquée aux champs privés : seul le code écrit dans `RoomDraft` peut les lire (hors réflexion). Un `record` public ne convient pas, car ses accesseurs sont publics.

@@ -41,6 +41,7 @@ related:
   - { id: event-driven, rel: evolves-to, note: "la même idée entre services, avec un broker de messages" }
   - { id: domain-event, rel: combined-with, note: "l'événement publié porte un fait métier (« places libérées »)" }
   - { id: mvc, rel: part-of, note: "dans MVC, la vue observe le modèle" }
+  - { id: chain-of-responsibility, rel: confused-with, note: "Observer prévient tous les abonnés ; la chaîne s'arrête au premier qui traite" }
 code:
   ts: patterns/ts/src/gof-behavioral/observer/stock.ts
   java: patterns/java/core/src/main/java/patterns/gof_behavioral/observer/Stock.java

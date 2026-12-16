@@ -70,6 +70,8 @@ Vérifier les codes de sortie, pas seulement la fin de l'affichage. Ne jamais la
 
 - Chaque lot a sa branche. On n'y modifie que ses propres fiches et leur code, plus deux fichiers partagés, **uniquement en ajout à la fin** : `site/src/data/sources.yaml` et le `mod.rs` de la famille Rust.
 - Ne pas toucher aux autres fiches, aux composants, au catalogue ni au gabarit. Les liens retour utiles et les problèmes trouvés ailleurs se signalent à la relecture.
+- `sources.yaml` n'est pas fusionné automatiquement : l'intégration recolle les blocs ajoutés par chaque branche.
+- Fichiers temporaires : un sous-dossier propre à chaque lot, jamais la racine commune.
 - Commits locaux sur la branche, sans push.
 - À la livraison, joindre la liste des faits vérifiés avec leur URL, les points incertains, et ce qui a été retiré faute de preuve.
 
