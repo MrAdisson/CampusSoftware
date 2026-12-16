@@ -1,0 +1,72 @@
+---
+/**
+ * Infobulle du site : remplace celle du navigateur (lente, hors thème) pour les sigles et
+ * les fiches prévues. Le texte reste dans `title` : sans JavaScript, rien n'est perdu.
+ * Survol à la souris, ou appui sur mobile. Échap, défilement ou appui ailleurs la ferme.
+ */
+---
+
+<div class="tooltip" role="tooltip" hidden></div>
+
+<script>
+	const TARGETS = 'abbr[title], .planned[title]';
+	const DELAY = 120; // assez court pour paraître immédiat, assez long pour ignorer un passage
+	const GAP = 8;
+	const tip = document.querySelector<HTMLElement>('.tooltip')!;
+	document.body.append(tip); // hors des blocs qui coupent leur contenu
+
+	let current: HTMLElement | undefined;
+	let text = '';
+	let openTimer = 0;
+	let closeTimer = 0;
+
+	function show(el: HTMLElement) {
+		// « Gang of Four : les quatre auteurs… » → le nom complet, puis l'explication.
+		const [name, ...rest] = text.split(' : ');
+		const strong = document.createElement('strong');
+		strong.textContent = name;
+		tip.replaceChildren(...(rest.length ? [strong, rest.join(' : ')] : [text]));
+		tip.hidden = false;
+		const target = el.getClientRects()[0] ?? el.getBoundingClientRect();
+		const box = tip.getBoundingClientRect();
+		const left = target.left + target.width / 2 - box.width / 2;
+		const above = target.top - box.height - GAP;
+		tip.style.left = `${Math.max(GAP, Math.min(left, document.documentElement.clientWidth - box.width - GAP))}px`;
+		tip.style.top = `${above >= GAP ? above : target.bottom + GAP}px`;
+	}
+	function close() {
+		clearTimeout(openTimer);
+		clearTimeout(closeTimer);
+		tip.hidden = true;
+		if (current) current.title = text; // rendu aux lecteurs d'écran
+		current = undefined;
+	}
+	function open(el: HTMLElement, delay: number) {
+		if (el === current) return;
+		close();
+		current = el;
+		text = el.title;
+		el.removeAttribute('title'); // sinon le navigateur affiche aussi la sienne
+		openTimer = window.setTimeout(() => show(el), delay);
+	}
+	const targetOf = (e: Event) => (e.target as Element).closest?.<HTMLElement>(TARGETS) ?? undefined;
+
+	document.addEventListener('pointerover', (e) => {
+		if (e.pointerType !== 'mouse') return;
+		clearTimeout(closeTimer);
+		// Rester sur le sigle, ou passer sur la bulle pour la lire, la garde ouverte.
+		if (current?.contains(e.target as Node) || tip.contains(e.target as Node)) return;
+		const el = targetOf(e);
+		if (el) open(el, DELAY);
+		else if (tip.hidden) close();
+		else closeTimer = window.setTimeout(close, DELAY);
+	});
+	document.addEventListener('click', (e) => {
+		if (tip.contains(e.target as Node) || current?.contains(e.target as Node)) return;
+		const el = targetOf(e);
+		if (el && !el.closest('a')) open(el, 0); // dans un lien, l'appui suit le lien
+		else close();
+	});
+	document.addEventListener('keydown', (e) => e.key === 'Escape' && close());
+	window.addEventListener('scroll', close, { passive: true });
+</script>

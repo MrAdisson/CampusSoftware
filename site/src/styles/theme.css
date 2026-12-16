@@ -145,8 +145,19 @@
 .lang-note > :first-child { margin-top: 0; }
 
 /* Code long : replié à l'affichage, jamais tronqué. Le bouton déplie le bloc entier. */
-/* Sigles expliqués au survol. */
-abbr[title] { text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: help; }
+/* Sigles expliqués au survol, dans l'infobulle du site (Tooltip.astro). */
+.tooltip {
+	position: fixed; z-index: 1000; max-width: min(20rem, calc(100vw - 1rem)); padding: 0.55rem 0.75rem;
+	background: var(--sl-color-gray-6); color: var(--sl-color-gray-1);
+	border: 1px solid var(--sl-color-gray-4); border-radius: 0.5rem; box-shadow: var(--sl-shadow-md);
+	font-family: var(--sl-font); font-size: 0.875rem; line-height: 1.45; overflow-wrap: break-word;
+	animation: tooltip-in 0.1s ease-out;
+}
+.tooltip[hidden] { display: none; }
+.tooltip strong { display: block; color: var(--sl-color-white); }
+@keyframes tooltip-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tooltip { animation: none; } }
+abbr { text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: help; }
 .acronyms > div { margin: 0 0 0.35rem; }
 .acronyms dt { display: inline; font-weight: 600; }
 .acronyms dt::after { content: ' : '; }

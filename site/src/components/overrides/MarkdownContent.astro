@@ -9,6 +9,7 @@ import SeenIn from '../SeenIn.astro';
 import Relations from '../Relations.astro';
 import Sources from '../Sources.astro';
 import Backlinks from '../Backlinks.astro';
+import Tooltip from '../Tooltip.astro';
 import { conceptForEntry } from '../../lib/catalog';
 
 const { entry } = Astro.locals.starlightRoute;
@@ -32,6 +33,7 @@ const concept = isFiche ? await conceptForEntry(entry.id) : undefined;
 	{concept && <Backlinks id={concept.id} exclude={d.related.map((r) => r.id)} />}
 	{isFiche && <Sources ids={d.sources} />}
 </div>
+<Tooltip />
 
 <script>
 	// Code long : on replie l'affichage au-delà de FOLD_AFTER lignes, sans rien couper.
