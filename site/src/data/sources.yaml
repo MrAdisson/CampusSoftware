@@ -841,3 +841,60 @@ django-design-philosophies:
   author: Django
   url: https://docs.djangoproject.com/en/stable/misc/design-philosophies/
   type: doc
+
+# ── Qualités et organisation : loi de Conway ──────────────────────
+conway-1968-committees:
+  title: How Do Committees Invent?
+  author: Melvin E. Conway (Datamation)
+  year: 1968
+  url: https://www.melconway.com/Home/Committees_Paper.html
+  type: article
+  origin: true
+conway-law-page:
+  title: Conway's Law
+  author: Melvin E. Conway
+  url: https://www.melconway.com/Home/Conways_Law.html
+  type: article
+  note: "L'auteur raconte le refus de la Harvard Business Review et le nom donné par Fred Brooks"
+fowler-2022-conways-law:
+  title: Conway's Law
+  author: Martin Fowler
+  year: 2022
+  url: https://martinfowler.com/bliki/ConwaysLaw.html
+  type: article
+maccormack-2008-mirroring:
+  title: "Exploring the Duality between Product and Organizational Architectures: A Test of the « Mirroring » Hypothesis"
+  author: Alan MacCormack, John Rusnak & Carliss Baldwin (Harvard Business School, Working Paper 08-039)
+  year: 2008
+  url: https://www.hbs.edu/ris/Publication%20Files/08-039_1861e507-1dc1-4602-85b8-90d71559d85b.pdf
+  type: article
+  note: Version révisée en 2011, publiée dans Research Policy en 2012
+colfer-baldwin-2016-mirroring:
+  title: "The mirroring hypothesis: theory, evidence, and exceptions"
+  author: Lyra J. Colfer & Carliss Y. Baldwin (Industrial and Corporate Change)
+  year: 2016
+  url: https://ideas.repec.org/a/oup/indcch/v25y2016i5p709-738..html
+  type: article
+nagappan-2008-org-structure:
+  title: "The Influence of Organizational Structure on Software Quality: An Empirical Case Study"
+  author: Nachiappan Nagappan, Brendan Murphy & Victor R. Basili (ICSE)
+  year: 2008
+  url: https://www.cs.umd.edu/users/basili/publications/proceedings/P125.pdf
+  type: case-study
+thoughtworks-2014-inverse-conway:
+  title: Inverse Conway Maneuver (Technology Radar)
+  author: Thoughtworks
+  year: 2014
+  url: https://www.thoughtworks.com/radar/techniques/inverse-conway-maneuver
+  type: article
+infoq-2019-team-topologies:
+  title: "Q&A on the Book Team Topologies"
+  author: InfoQ, avec Matthew Skelton & Manuel Pais
+  year: 2019
+  url: https://www.infoq.com/articles/book-review-team-topologies/
+  type: article
+team-topologies-key-concepts:
+  title: Key Concepts
+  author: Team Topologies (Matthew Skelton & Manuel Pais)
+  url: https://teamtopologies.com/key-concepts
+  type: doc
