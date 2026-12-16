@@ -118,6 +118,71 @@ refactoring-guru-flyweight:
   author: Refactoring.Guru
   url: https://refactoring.guru/design-patterns/flyweight
   type: doc
+refactoring-guru-observer:
+  title: Observer
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/observer
+  type: doc
+refactoring-guru-iterator:
+  title: Iterator
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/iterator
+  type: doc
+refactoring-guru-command:
+  title: Command
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/command
+  type: doc
+refactoring-guru-state:
+  title: State
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/state
+  type: doc
+refactoring-guru-chain-of-responsibility:
+  title: Chain of Responsibility
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/chain-of-responsibility
+  type: doc
+refactoring-guru-template-method:
+  title: Template Method
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/template-method
+  type: doc
+refactoring-guru-mediator:
+  title: Mediator
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/mediator
+  type: doc
+refactoring-guru-visitor:
+  title: Visitor
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/visitor
+  type: doc
+refactoring-guru-memento:
+  title: Memento
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/memento
+  type: doc
+python-patterns-iterator:
+  title: The Iterator Pattern
+  author: Brandon Rhodes
+  url: https://python-patterns.guide/gang-of-four/iterator/
+  type: doc
+rust-patterns-command:
+  title: Command (Rust Design Patterns)
+  author: rust-unofficial
+  url: https://rust-unofficial.github.io/patterns/patterns/behavioural/command.html
+  type: doc
+rust-patterns-interpreter:
+  title: Interpreter (Rust Design Patterns)
+  author: rust-unofficial
+  url: https://rust-unofficial.github.io/patterns/patterns/behavioural/interpreter.html
+  type: doc
+rust-patterns-visitor:
+  title: Visitor (Rust Design Patterns)
+  author: rust-unofficial
+  url: https://rust-unofficial.github.io/patterns/patterns/behavioural/visitor.html
+  type: doc
 python-patterns-composite:
   title: The Composite Pattern
   author: Brandon Rhodes
@@ -246,6 +311,18 @@ mdn-proxy:
   title: Proxy (JavaScript)
   author: MDN Web Docs
   url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Proxy
+  type: doc
+
+spring-events:
+  title: Standard and Custom Events (Spring Framework Reference)
+  author: Spring
+  url: https://docs.spring.io/spring-framework/reference/core/beans/context-introduction.html#context-functionality-events
+  type: doc
+
+react-use-sync-external-store:
+  title: useSyncExternalStore
+  author: React
+  url: https://react.dev/reference/react/useSyncExternalStore
   type: doc
 
 spring-modulith:

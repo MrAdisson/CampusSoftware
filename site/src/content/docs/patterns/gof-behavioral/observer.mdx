@@ -1,0 +1,175 @@
+---
+title: Observer
+description: Prévenir automatiquement plusieurs objets quand l'état d'un autre change, sans qu'il les connaisse.
+aka: [Publish/Subscribe (en mémoire), Listener, Dependents, Observateur]
+tldr: "Le sujet garde une liste d'abonnés et les prévient quand il change. Il ne sait pas qui ils sont ni ce qu'ils font : il connaît seulement une interface (souvent une simple fonction). On ajoute un abonné sans toucher au sujet."
+signals:
+  - "Après un changement, le code appelle à la main tout ce qui doit réagir : `stock.sell(); badge.refresh(); waitlist.check(); stats.update();`"
+  - Un module de base dépend de modules qui devraient dépendre de lui (le stock importe le module d'e-mails)
+  - Plusieurs vues doivent rester synchronisées avec les mêmes données
+  - On veut que d'autres équipes ou des extensions puissent réagir à un changement sans modifier le code d'origine
+useWhen:
+  - Le changement d'un objet doit entraîner la mise à jour d'autres objets, dont le nombre ou la nature varie
+  - Un objet doit prévenir d'autres objets sans dépendre de leurs classes
+  - Les réactions sont indépendantes les unes des autres
+avoidWhen:
+  - Il n'y a qu'un seul destinataire, toujours le même. Un appel direct est plus lisible
+  - "L'ordre des réactions compte, ou l'une dépend du résultat d'une autre. C'est un enchaînement, pas une notification"
+  - "Les abonnés sont dans d'autres services ou doivent survivre à un redémarrage. Il faut un broker de messages, pas Observer"
+contexts: [frontend, backend, library]
+seenIn:
+  - where: DOM, Node.js
+    how: "`element.addEventListener('click', …)` et `EventEmitter.on(…)` : le sujet garde ses écouteurs"
+  - where: React
+    how: "`useSyncExternalStore` abonne un composant à un store externe ; les stores (Redux, Zustand) suivent ce modèle"
+  - where: Spring
+    how: "`ApplicationEventPublisher.publishEvent` et `@EventListener` : le conteneur fait la liste des abonnés"
+  - where: Java
+    how: "`PropertyChangeListener` (JavaBeans), `Flow` (flux réactifs). `java.util.Observable` est déprécié depuis Java 9"
+  - where: Python
+    how: "Les signaux de Django (`post_save.connect(…)`), ceux de Flask (bibliothèque blinker)"
+  - where: Rust
+    how: "Plutôt des canaux : `std::sync::mpsc`, `tokio::sync::broadcast` et `watch`"
+tradeoffs:
+  flexibility: 5
+  testability: 4
+  readability: 3
+  simplicity: 3
+related:
+  - { id: mediator, rel: confused-with, note: "Mediator coordonne des objets qui se parlent ; Observer diffuse à des abonnés qui ne répondent pas" }
+  - { id: event-bus, rel: evolves-to, note: "un intermédiaire entre éditeurs et abonnés, qui ne se connaissent plus du tout" }
+  - { id: event-driven, rel: evolves-to, note: "la même idée entre services, avec un broker de messages" }
+  - { id: domain-event, rel: combined-with, note: "l'événement publié porte un fait métier (« places libérées »)" }
+  - { id: mvc, rel: part-of, note: "dans MVC, la vue observe le modèle" }
+  - { id: command, rel: combined-with, note: "un abonné peut recevoir une commande plutôt qu'une simple donnée" }
+code:
+  ts: patterns/ts/src/gof-behavioral/observer/stock.ts
+  java: patterns/java/core/src/main/java/patterns/gof_behavioral/observer/Stock.java
+  python: patterns/python/src/patterns/gof_behavioral/observer.py
+  rust: patterns/rust/src/gof_behavioral/observer.rs
+sources: [gof-1994, refactoring-guru-observer, spring-events, react-use-sync-external-store]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Snippet from '../../../../components/Snippet.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+
+## Problème
+
+Quand des places se vendent ou se libèrent, plusieurs choses doivent réagir : le badge « Complet », la liste d'attente, les statistiques, peut-être demain une notification mobile. Si le stock appelle chacune de ces fonctions, il dépend de toutes, et chaque nouvelle réaction oblige à le modifier.
+
+<div class="pseudo">
+
+Avant : le stock connaît tout le monde
+
+```text
+classe Stock
+    vendre(n)
+        disponible ← disponible − n
+        badge.rafraîchir(disponible)         // dépend de l'interface
+        listeAttente.vérifier(disponible)    // dépend des e-mails
+        stats.enregistrer(disponible)        // dépend des stats
+        // + notification mobile ? modifier Stock, encore.
+```
+
+</div>
+
+## Solution
+
+Le stock devient un **sujet**. Il garde une liste d'**abonnés** qui respectent une seule interface (ici, une fonction qui reçoit le changement). À chaque changement, il parcourt la liste et prévient chacun. Les abonnés s'inscrivent eux-mêmes, et se désinscrivent quand ils n'ont plus besoin d'être prévenus.
+
+```mermaid
+sequenceDiagram
+  participant B as Badge
+  participant W as Liste d'attente
+  participant S as Stock (sujet)
+  B->>S: subscribe(badge)
+  W->>S: subscribe(liste)
+  Note over S: release(1)
+  S->>B: { disponible: 1 }
+  S->>W: { disponible: 1 }
+  W->>W: envoie les e-mails
+```
+
+Le sens des dépendances s'inverse : ce sont les abonnés qui connaissent le sujet, plus l'inverse.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+classe Stock
+    abonnés ← liste vide
+    abonner(f)      → ajouter f ; renvoyer () → retirer f
+    vendre(n)
+        disponible ← disponible − n
+        pour chaque f dans copie(abonnés)
+            f({ événement, disponible })
+
+désabonner ← stock.abonner(c → badge.visible ← (c.dispo = 0))
+…
+désabonner()    // quand le badge disparaît de l'écran
+```
+
+</div>
+
+**Pousser ou tirer.** Le GoF décrit deux façons de prévenir. Dans le modèle *push*, le sujet envoie les données du changement (c'est le cas ici). Dans le modèle *pull*, il envoie seulement « j'ai changé », et chaque abonné vient lire ce dont il a besoin. Push est plus simple. Pull évite d'envoyer des données que personne ne lit.
+
+## Code
+
+Le sujet :
+
+<CodeTabs region="subject">
+	<Fragment slot="ts">
+		**En TypeScript**, un abonné est une simple fonction. `subscribe` renvoie la fonction de désabonnement : c'est le style du DOM moderne, de Redux et de React.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, un abonné est un `Consumer<StockChange>`. `CopyOnWriteArrayList` permet de se désabonner pendant l'envoi, sans `ConcurrentModificationException`.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, n'importe quel appelable convient : une fonction, une lambda ou un objet qui définit `__call__`.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, le sujet garde des `Box<dyn FnMut>`. Un observateur qui doit garder un état visible ailleurs passe par `Rc<RefCell<…>>` (voir les tests) : en Rust, partager un état modifiable se paie explicitement.
+	</Fragment>
+</CodeTabs>
+
+Les observateurs, qui ne se connaissent pas entre eux :
+
+<CodeTabs region="observers" langs={['ts', 'java', 'python']} />
+
+En Rust, la forme la plus idiomatique utilise des **canaux**. Chaque abonné garde son `Receiver` et lit à son rythme. Se désabonner consiste à abandonner le `Receiver` (`drop`) : le sujet retire tout seul les canaux fermés. Il n'y a ni identifiant à garder ni fuite possible.
+
+<CodeTabs region="channel" langs={['rust']} />
+
+## Dans les frameworks
+
+<Tabs syncKey="framework">
+	<TabItem label="React">
+		`useSyncExternalStore` abonne un composant à un sujet externe. React appelle `subscribe` au montage et la fonction de désabonnement au démontage : la fuite classique d'Observer disparaît.
+
+		<Snippet file="patterns/ts/src/gof-behavioral/observer/Availability.tsx" region="react" lang="tsx" />
+	</TabItem>
+	<TabItem label="Spring">
+		Le sujet ne garde aucune liste : il **publie** un événement, et le conteneur le distribue à chaque bean qui a une méthode `@EventListener` pour ce type. Par défaut, la distribution est **synchrone**, dans le même thread : si un écouteur lève une exception, elle remonte chez l'éditeur.
+
+		<Snippet file="patterns/java/spring/src/main/java/patterns/spring/gof_behavioral/observer/StockEventsConfig.java" region="spring" lang="java" />
+	</TabItem>
+</Tabs>
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : le sujet ne dépend plus de ceux qui réagissent. On ajoute une réaction sans modifier le code existant, et on teste le sujet avec un abonné de test.
+- **Payé** : le flux devient implicite. En lisant `stock.sell(2)`, on ne voit plus ce qui va se passer. Il faut chercher qui est abonné. Une chaîne d'abonnés qui modifient d'autres sujets peut déclencher des cascades difficiles à suivre, voire des boucles.
+- **Au-delà d'un processus** : Observer suppose que sujet et abonnés vivent dans la même mémoire. Entre services, on passe à une <Ref id="event-driven">architecture orientée événements</Ref>, avec un broker qui garde les messages.
+
+## Pièges courants
+
+- **Oublier de se désabonner.** Le sujet garde une référence vers l'abonné, qui ne sera jamais libéré : c'est le « lapsed listener problem », une fuite mémoire classique. Garder la fonction de désabonnement et l'appeler, ou laisser un framework le faire (React, `drop` d'un `Receiver`).
+- **Compter sur l'ordre des notifications.** Il n'est généralement pas garanti. Si la liste d'attente doit passer après le badge, ce n'est plus une notification indépendante : il faut un appel explicite.
+- **Un abonné lent ou qui plante.** En distribution synchrone, un abonné lent bloque le sujet, et une exception peut empêcher les suivants d'être prévenus. Isoler les erreurs, ou rendre la distribution asynchrone si les réactions sont longues.
+- **Modifier la liste pendant l'envoi.** Un abonné qui se désabonne dans sa propre réaction peut casser le parcours. Parcourir une copie (TS, Python) ou une liste copiée à l'écriture (Java).
+- **Envoyer trop.** Notifier à chaque micro-changement sature les abonnés. Regrouper les changements, ou n'envoyer que s'il y a une vraie différence.
