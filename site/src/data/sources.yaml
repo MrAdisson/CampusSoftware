@@ -942,3 +942,31 @@ spring-data-repository-definition:
   url: https://docs.spring.io/spring-data/commons/reference/repositories/definition.html
   type: doc
   note: N'exposer que certaines méthodes CRUD en les recopiant dans son propre dépôt
+martin-1996-dip:
+  title: The Dependency Inversion Principle (The C++ Report)
+  author: Robert C. Martin
+  year: 1996
+  url: https://www.cs.utexas.edu/~downing/papers/DIP-1996.pdf
+  type: article
+  origin: true
+  note: Le programme « Copy », le bouton et la lampe ; pourquoi le mot « inversion »
+fowler-2004-injection:
+  title: Inversion of Control Containers and the Dependency Injection pattern
+  author: Martin Fowler
+  year: 2004
+  url: https://martinfowler.com/articles/injection.html
+  type: article
+  note: Le nom « injection de dépendances », choisi parce qu'« inversion de contrôle » était trop général
+schuchert-2013-dip-in-the-wild:
+  title: DIP in the Wild
+  author: Brett L. Schuchert
+  year: 2013
+  url: https://martinfowler.com/articles/dipInTheWild.html
+  type: article
+  note: « DI is about wiring, IoC is about direction, and DIP is about shape »
+fowler-separated-interface:
+  title: Separated Interface
+  author: Martin Fowler
+  url: https://martinfowler.com/eaaCatalog/separatedInterface.html
+  type: doc
+  note: Déclarer l'interface dans un paquet, l'implémenter dans un autre

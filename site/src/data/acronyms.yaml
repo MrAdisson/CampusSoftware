@@ -50,3 +50,5 @@ SRP: "Single Responsibility Principle : le principe de responsabilité unique, l
 OCP: "Open/Closed Principle : le principe ouvert/fermé, le O de SOLID"
 LSP: "Liskov Substitution Principle : le principe de substitution de Liskov, le L de SOLID"
 ISP: "Interface Segregation Principle : le principe de ségrégation des interfaces, le I de SOLID"
+DIP: "Dependency Inversion Principle : le principe d’inversion des dépendances, le D de SOLID"
+IoC: "Inversion of Control : c’est le framework qui appelle le code de l’application, et non l’inverse"
