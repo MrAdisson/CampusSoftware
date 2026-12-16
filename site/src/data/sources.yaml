@@ -919,3 +919,34 @@ refactoring-guru-middle-man:
   author: Refactoring.Guru
   url: https://refactoring.guru/smells/middle-man
   type: doc
+sharp-1997-smalltalk-by-example:
+  title: Smalltalk by Example (chapitres 9 et 28, réédition numérique gratuite)
+  author: Alec Sharp
+  year: 1997
+  url: https://stephaneducasse.github.io/freebooks/ByExample/SmalltalkByExampleNewRelease.pdf
+  type: book
+  origin: true
+hunt-1998-tell-dont-ask:
+  title: Tell, Don't Ask
+  author: Andy Hunt
+  year: 1998
+  url: https://toolshed.com/articles/1998-07-01-TellDontAsk.html
+  type: article
+fowler-2013-tell-dont-ask:
+  title: Tell Dont Ask
+  author: Martin Fowler
+  year: 2013
+  url: https://martinfowler.com/bliki/TellDontAsk.html
+  type: article
+fowler-2003-anemic-domain-model:
+  title: Anemic Domain Model
+  author: Martin Fowler
+  year: 2003
+  url: https://martinfowler.com/bliki/AnemicDomainModel.html
+  type: article
+fowler-2005-cqs:
+  title: Command Query Separation
+  author: Martin Fowler
+  year: 2005
+  url: https://martinfowler.com/bliki/CommandQuerySeparation.html
+  type: article
