@@ -1,0 +1,180 @@
+---
+title: Chain of Responsibility
+description: Faire passer une demande de maillon en maillon ; chacun décide de la traiter ou de la transmettre au suivant.
+aka: [CoR, Chain of Command, Chaîne de responsabilité]
+tldr: "On aligne des maillons qui ont tous la même interface. La demande entre par le premier ; chaque maillon la **traite** ou la **transmet**. L'appelant ne sait pas qui répondra. Il doit prévoir le cas où **personne** ne répond."
+signals:
+  - "Une cascade de `if … return` décide qui traite une demande, et on y ajoute sans cesse des cas"
+  - "La même suite de contrôles (authentification, doublons, limites) est recopiée devant plusieurs traitements"
+  - On veut ajouter, retirer ou réordonner des contrôles sans toucher au code qui envoie la demande
+  - "Une demande monte par niveaux : automatique, puis support, puis responsable"
+useWhen:
+  - Plusieurs objets peuvent traiter une demande, et on ne sait pas d'avance lequel
+  - Des contrôles doivent s'exécuter dans un ordre précis, et l'un d'eux peut tout arrêter
+  - La liste des maillons ou leur ordre dépend de la configuration
+avoidWhen:
+  - "On sait d'avance qui traite la demande, par exemple d'après son type. Une table ou un `switch` est plus direct"
+  - Chaque demande doit absolument être traitée, et rien n'est prévu en fin de chaîne
+  - Il y a deux ou trois règles stables. Quelques `if` dans une fonction se lisent mieux
+contexts: [backend, frontend, library]
+seenIn:
+  - where: Jakarta Servlet
+    how: "Un `Filter` examine la requête, puis appelle `chain.doFilter(…)` pour la transmettre, ou ne l'appelle pas pour la bloquer"
+  - where: Spring Security
+    how: "Seule la première `SecurityFilterChain` qui correspond à la requête est utilisée ; ses filtres s'exécutent ensuite dans l'ordre"
+  - where: Express
+    how: "Un middleware `(req, res, next)` termine la réponse, ou appelle `next()` pour passer au suivant"
+  - where: DOM
+    how: "Un événement `click` remonte de l'élément cliqué vers ses parents, jusqu'à un éventuel `stopPropagation()`"
+  - where: Python (bibliothèque standard)
+    how: "`logging` : un message passe aux handlers du logger, puis à ceux de ses parents, jusqu'à un logger dont `propagate` vaut `False`"
+  - where: Rust (axum)
+    how: "`middleware::from_fn` : une fonction reçoit la requête et `next`, et appelle ou non `next.run(request)`"
+tradeoffs:
+  flexibility: 5
+  testability: 5
+  simplicity: 3
+  readability: 3
+related:
+  - { id: decorator, rel: confused-with, note: "même chaînage ; un décorateur ajoute du comportement et délègue, un maillon peut arrêter la demande" }
+  - { id: middleware, rel: evolves-to, note: "la forme où chaque maillon agit puis transmet, autour d'une requête" }
+  - { id: strategy, rel: alternative, note: "quand l'appelant sait quelle variante utiliser : pas besoin de demander à chacune" }
+  - { id: command, rel: combined-with, note: "la demande qui circule peut être une commande" }
+  - { id: composite, rel: combined-with, note: "dans un arbre, une demande peut remonter de parent en parent : la chaîne existe déjà" }
+  - { id: observer, rel: confused-with, note: "Observer prévient tous les abonnés ; la chaîne s'arrête au premier qui traite" }
+  - { id: mediator, rel: confused-with, note: "Mediator centralise les échanges dans un objet ; la chaîne les fait passer de proche en proche" }
+  - { id: template-method, rel: combined-with, note: "dans la forme objet, la classe de base fixe « décider, sinon transmettre » et les sous-classes décident" }
+code:
+  ts: patterns/ts/src/gof-behavioral/chain-of-responsibility/refund.ts
+  java: patterns/java/core/src/main/java/patterns/gof_behavioral/chain_of_responsibility/Refunds.java
+  python: patterns/python/src/patterns/gof_behavioral/chain_of_responsibility.py
+  rust: patterns/rust/src/gof_behavioral/chain_of_responsibility.rs
+sources: [gof-1994, refactoring-guru-chain-of-responsibility, jakarta-servlet-filter, spring-security-architecture, spring-autowired, express-middleware, python-logging]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Snippet from '../../../../components/Snippet.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Un client demande un remboursement. Si l'événement est passé, le règlement refuse. Jusqu'à 50 €, l'accord est automatique. Jusqu'à 200 €, le support décide. Toutes ces règles vivent dans la même fonction, et chaque nouvelle règle oblige à la rouvrir.
+
+<div class="pseudo">
+
+Avant : une fonction qui connaît tous les décideurs
+
+```text
+fonction rembourser(demande)
+    si demande.joursAvant < 0     → refuser("règlement")
+    si demande.montant ≤ 50 €     → accepter("automatique")
+    si demande.montant ≤ 200 €    → accepter("support")
+    // responsable, partenaire, litige… : une branche de plus, ici
+    // et au-delà de 200 € ? Rien n'est dit.
+```
+
+</div>
+
+## Solution
+
+Chaque règle devient un **maillon**. Tous les maillons ont la même interface : ils reçoivent la demande, et soit ils la **traitent**, soit ils la **transmettent**. L'appelant envoie la demande au premier maillon, sans savoir lequel répondra.
+
+```mermaid
+flowchart LR
+  D([Demande]) --> A["Événement passé ?"]
+  A -- transmet --> B["Petit montant ?"]
+  B -- transmet --> C["Support ?"]
+  C -- transmet --> N(["Personne n'a décidé"])
+  A -- traite --> R1(["Refusé : règlement"])
+  B -- traite --> R2(["Accepté : automatique"])
+  C -- traite --> R3(["Accepté : support"])
+```
+
+**Traiter n'est pas accepter.** Le premier maillon traite la demande en la refusant, et la chaîne s'arrête là.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+maillon(demande) → décision, ou RIEN pour transmettre
+
+événementPassé(d) = si d.joursAvant < 0 → refus("règlement")
+jusquà(max, qui)(d) = si d.montant ≤ max → accord(qui)
+
+premierDe(maillons)(demande)
+    pour chaque maillon, dans l'ordre
+        décision ← maillon(demande)
+        si décision existe → renvoyer décision   // on s'arrête
+    renvoyer RIEN                                // personne
+
+décider ← premierDe(événementPassé,
+                    jusquà(50 €, "automatique"),
+                    jusquà(200 €, "support"))
+```
+
+</div>
+
+### Deux formes sous le même nom
+
+| | Un seul traite (GoF) | Chacun agit, puis transmet (*middleware*) |
+|---|---|---|
+| Question posée | Qui répond ? | Que faire avant et après ? |
+| Un maillon | traite **ou** transmet | agit **et** transmet, ou coupe la chaîne |
+| Fin de chaîne | personne n'a traité | le vrai traitement |
+| Exemple | niveaux de décision | filtres HTTP, journal, doublons |
+
+Refactoring.Guru décrit les deux et juge la première « un peu plus canonique ». Dans la seconde, le maillon reçoit la **suite de la chaîne** en paramètre (`next`) et choisit de l'appeler ou non : c'est la base de <Ref id="middleware" />.
+
+## Code
+
+La forme où un seul maillon traite la demande :
+
+<CodeTabs region="classic" regions={{ rust: 'chain' }}>
+	<Fragment slot="ts">
+		**En TypeScript**, la forme objet s'écrit telle quelle : chaque maillon garde le suivant. `??` transmet seulement si la décision est `undefined` ou `null`. Pour des règles sans état comme ici, la version en fonctions, plus bas, suffit.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, `Optional<Decision>` rend visible le cas « personne n'a traité ». `handle` est `final` : une sous-classe choisit sa règle, pas la façon de transmettre.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, `None` veut dire « au suivant ». La comparaison se fait avec `is None`, pas avec `or` : une décision qui serait évaluée à faux (`0`, `""`, liste vide) serait transmise par erreur.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, les maillons ne gardent pas le suivant : la chaîne est une liste, et `find_map` s'arrête au premier `Some`. `Option` oblige l'appelant à traiter le cas `None`.
+	</Fragment>
+</CodeTabs>
+
+Une **liste de fonctions** peut remplacer les maillons liés. L'ordre se lit à un seul endroit, et un maillon ne connaît plus le suivant :
+
+<CodeTabs region="functional" regions={{ python: 'pythonic' }} langs={['ts', 'java', 'python']} />
+
+La forme *middleware*, autour de la même décision :
+
+<CodeTabs region="middleware" />
+
+**L'ordre compte.** Avec l'audit placé avant le contrôle des doublons, le journal montre aussi les demandes refusées. Placé après, il ne les voit jamais. Les tests de l'exemple vérifient les deux.
+
+### Dans Spring
+
+Le conteneur peut assembler la chaîne. Il injecte **tous** les beans d'un type dans une `List`, triée selon `@Order` : la valeur la plus basse passe en premier. Sans `@Order`, la liste suit l'ordre d'enregistrement des beans.
+
+<Snippet file="patterns/java/spring/src/main/java/patterns/spring/gof_behavioral/chain_of_responsibility/RefundConfig.java" region="spring" lang="java" />
+
+Pour les requêtes HTTP, la chaîne existe déjà : ce sont les filtres servlet. Spring Security s'appuie dessus, et applique les deux formes. Il retient la **première** `SecurityFilterChain` qui correspond à la requête, puis exécute ses filtres **l'un après l'autre** (celui qui authentifie avant celui qui autorise).
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : l'appelant ne dépend d'aucun décideur. Chaque règle se teste seule. On ajoute, retire ou réordonne des maillons là où la chaîne est assemblée.
+- **Payé** : rien ne garantit qu'une demande sera traitée. Pour savoir qui a répondu, il faut suivre la chaîne maillon par maillon, d'où l'intérêt de noter le décideur dans la réponse (`by`).
+- **Quand la chaîne s'allonge** : chaque demande traverse tous les maillons qui ne la concernent pas. Si un champ suffit à désigner le bon maillon, une table (clé → traitement) le trouve directement.
+
+## Pièges courants
+
+- **La demande que personne ne traite.** Elle ressort sans réponse, et l'erreur reste invisible si l'appelant ne vérifie rien. Deux solutions : un **dernier maillon** qui accepte tout (une file « à traiter à la main »), ou un type de retour qui oblige à gérer l'absence (`Optional`, `Option`). Le module `logging` de Python a aussi son dernier recours : si aucun handler n'est trouvé, le message va à `logging.lastResort`, qui écrit sur `stderr` à partir du niveau `WARNING`.
+- **Un maillon trop large, placé trop tôt.** Si « support, jusqu'à 200 € » passe avant « automatique, jusqu'à 50 € », le second ne sert plus jamais. Aller du plus précis au plus général, et tester l'ordre de la chaîne assemblée, pas seulement chaque maillon.
+- **Oublier d'appeler la suite.** Dans la forme *middleware*, un maillon qui ne répond pas et n'appelle pas `next` perd la demande. Dans Express, la requête reste alors en suspens, sans réponse.
+- **Confondre avec <Ref id="decorator" />.** La structure est presque la même. Un décorateur **ajoute** un comportement à un objet et lui délègue ; selon Refactoring.Guru, il ne doit pas interrompre la demande. Un maillon, lui, a le droit de s'arrêter là.
+- **Des maillons qui dépendent les uns des autres.** Si un maillon suppose qu'un autre est passé avant lui (et a rempli un champ de la demande), l'ordre devient un contrat caché. L'écrire à l'endroit où la chaîne est assemblée, ou regrouper les deux maillons.
