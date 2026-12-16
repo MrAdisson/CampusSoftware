@@ -15,10 +15,10 @@ useWhen:
 avoidWhen:
   - On peut modifier la classe existante simplement, et on en est propriétaire
   - L'interface existante convient déjà. Un adaptateur qui ne traduit rien est une couche inutile
-  - Il faut simplifier tout un sous-système, pas un objet. Voir Facade
+  - "Il faut simplifier tout un sous-système, pas un objet. Voir [[facade]]"
 contexts: [backend, frontend, library]
 seenIn:
-  - where: Architecture hexagonale
+  - where: "[[hexagonal|Architecture hexagonale]]"
     how: "Les « adaptateurs » sont exactement ce pattern : ils traduisent entre un port de l'application et une technologie"
   - where: Java (bibliothèque standard)
     how: "`InputStreamReader` adapte un flux d'octets en flux de caractères ; `Arrays.asList` présente un tableau comme une `List`"

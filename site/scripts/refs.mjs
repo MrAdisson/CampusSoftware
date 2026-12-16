@@ -15,7 +15,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parse } from 'yaml';
-import { citedIds, plainMentions } from '../src/lib/refs.mjs';
+import { citedIds, memoText, plainMentions, refsInBody, refsInMemo } from '../src/lib/refs.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const docsDir = join(root, 'src/content/docs');
@@ -39,7 +39,7 @@ const fiches = walk(docsDir)
 		if (!concept) return null;
 		const [, fm = '', body = ''] = readFileSync(file, 'utf8').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? [];
 		const data = parse(fm) ?? {};
-		return { concept, file: relative(root, file), related: data.related ?? [], body };
+		return { concept, file: relative(root, file), data, body };
 	})
 	.filter(Boolean);
 const published = new Set(fiches.map((f) => f.concept.id));
@@ -51,12 +51,16 @@ const dim = (s) => `\x1b[2m${s}\x1b[0m`;
 console.log(bold('\n1. Concepts cités en texte brut (à remplacer par <Ref id="…" />)'));
 let plain = 0;
 for (const f of fiches) {
-	const cited = new Set(citedIds(f));
-	const found = plainMentions(f.body, concepts, f.concept.id).filter((m) => !cited.has(m.id));
-	if (found.length === 0) continue;
-	plain += found.length;
+	// Chaque zone se lit seule : un lien dans « Pour aller plus loin » ne dispense pas les autres.
+	const memo = memoText(f.data);
+	const unlinked = (text, linked) => plainMentions(text, concepts, f.concept.id).filter((m) => !linked.includes(m.id));
+	const inMemo = unlinked(memo, refsInMemo(memo));
+	const inBody = unlinked(f.body, refsInBody(f.body));
+	if (inMemo.length + inBody.length === 0) continue;
+	plain += inMemo.length + inBody.length;
 	console.log(`   ${f.file}`);
-	for (const m of found) console.log(`     « ${m.name} » → <Ref id="${m.id}" />`);
+	for (const m of inMemo) console.log(`     encadrés : « ${m.name} » → [[${m.id}]]`);
+	for (const m of inBody) console.log(`     texte    : « ${m.name} » → <Ref id="${m.id}" />`);
 }
 if (plain === 0) console.log(dim('   rien à signaler'));
 

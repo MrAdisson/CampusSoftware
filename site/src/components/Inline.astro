@@ -1,0 +1,28 @@
+---
+/**
+ * Un texte du frontmatter, mis en forme : `code`, **gras**, [[facade]] ou [[facade|une façade]].
+ * Fiche publiée : un lien. Fiche prévue : un texte pointillé. Id inconnu : le build échoue.
+ * `links={false}` quand le texte est déjà à l'intérieur d'un lien (cartes).
+ */
+import { getConcepts } from '../lib/catalog';
+import { inline } from '../lib/inline';
+
+interface Props {
+	text: string;
+	links?: boolean;
+}
+const { text, links = true } = Astro.props;
+const byId = new Map((await getConcepts()).map((c) => [c.id, c]));
+
+const html = inline(text, (id, label) => {
+	const concept = byId.get(id);
+	if (!concept) throw new Error(`[[${id}]] : concept absent du catalogue (dans « ${text} »)`);
+	const content = label ?? concept.title;
+	if (!links) return content;
+	return concept.entry
+		? `<a href="${concept.href}" class="ref">${content}</a>`
+		: `<span class="planned" title="Fiche prévue, pas encore écrite">${content}</span>`;
+});
+---
+
+<Fragment set:html={html} />

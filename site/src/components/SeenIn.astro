@@ -1,6 +1,6 @@
 ---
 /** « Où on le rencontre » : la forme du concept dans les frameworks et contextes réels. */
-import { inline } from '../lib/inline';
+import Inline from './Inline.astro';
 
 interface Props {
 	items: { where: string; how: string }[];
@@ -12,8 +12,8 @@ const { items } = Astro.props;
 <ul class="seen-in">
 	{items.map((i) => (
 		<li>
-			<strong>{i.where}</strong>
-			<span set:html={inline(i.how)} />
+			<strong><Inline text={i.where} /></strong>
+			<span><Inline text={i.how} /></span>
 		</li>
 	))}
 </ul>

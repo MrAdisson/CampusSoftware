@@ -1,6 +1,6 @@
 ---
 /** Navigation de proche en proche : alternatives, combinaisons, évolutions, confusions. */
-import { inline } from '../lib/inline';
+import Inline from './Inline.astro';
 import { getConcept, RELATION_LABEL, RELATIONS_ORDER } from '../lib/catalog';
 
 interface Props {
@@ -34,7 +34,7 @@ const groups = RELATIONS_ORDER.map((rel) => ({ rel, items: resolved.filter((r) =
 							<span class="planned" title="Fiche prévue, pas encore écrite">{concept.title}</span>
 						)}
 						<span class="rel-level">{concept.level.label}</span>
-						{note && <span class="rel-note" set:html={` : ${inline(note)}`} />}
+						{note && <span class="rel-note"> : <Inline text={note} /></span>}
 					</li>
 				))}
 			</ul>

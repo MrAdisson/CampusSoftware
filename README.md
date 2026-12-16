@@ -55,7 +55,7 @@ Règles de fond et de forme, vérifications, travail en parallèle : [docs/guide
 2. Créer `site/src/content/docs/<niveau>/<famille>/<id>.mdx` en copiant une fiche existante (par exemple `patterns/gof-behavioral/strategy.mdx`).
 3. Écrire le code dans `examples/…`, avec des régions `#region` / `#endregion` et un test qui montre l'**intérêt** du pattern.
 4. Citer au moins 2 sources de `sources.yaml` (en ajouter si besoin), source d'origine en premier.
-5. Citer les autres concepts avec `<Ref id="…" />` dans le texte, et les relations principales dans `related` du frontmatter.
+5. Citer les autres concepts avec `<Ref id="…" />` dans le texte, `[[id]]` dans les textes du frontmatter, et les relations principales dans `related` du frontmatter.
 6. `pnpm refs`, puis `pnpm build` : le build échoue si quelque chose n'est pas rangé ou référencé correctement.
 
 ### Références croisées : rien à reprendre à la main
@@ -64,7 +64,7 @@ Une fiche peut citer un concept dont la fiche n'existe pas encore. Il s'affiche 
 
 `pnpm refs` indique ce qu'il reste à faire :
 
-1. **Concepts cités en texte brut** : un nom du catalogue écrit sans `<Ref>`. La CI le bloque (`pnpm refs --strict`).
+1. **Concepts cités en texte brut** : un nom du catalogue écrit sans `<Ref>` ni `[[…]]`, zone par zone. La CI le bloque (`pnpm refs --strict`).
 2. **Fiches prévues les plus citées** : les plus attendues, donc à écrire en priorité.
 3. **Réciprocité** : A cite B, mais B ne cite pas A ; à vérifier dans B.
 

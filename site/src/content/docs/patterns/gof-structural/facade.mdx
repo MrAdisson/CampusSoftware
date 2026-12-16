@@ -15,7 +15,7 @@ useWhen:
 avoidWhen:
   - Le sous-système est déjà simple. La façade ne ferait que renommer des appels
   - Les appelants ont besoin de toute la puissance du sous-système. La façade devient vite aussi grosse que lui
-  - "Il s'agit de rendre **un** objet compatible avec une interface attendue. Voir Adapter"
+  - "Il s'agit de rendre **un** objet compatible avec une interface attendue. Voir [[adapter]]"
 contexts: [backend, frontend, library]
 seenIn:
   - where: SLF4J (Java)
@@ -27,7 +27,7 @@ seenIn:
   - where: Rust
     how: "Un module ou une crate qui ré-exporte une petite API publique (`pub use`) devant ses modules internes"
   - where: Architecture
-    how: "Une API Gateway ou un BFF jouent ce rôle à l'échelle d'un système : un point d'entrée devant plusieurs services"
+    how: "Une [[api-gateway]] ou un [[backend-for-frontend|BFF]] jouent ce rôle à l'échelle d'un système : un point d'entrée devant plusieurs services"
 tradeoffs:
   simplicity: 5
   readability: 5

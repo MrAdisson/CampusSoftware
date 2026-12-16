@@ -48,6 +48,7 @@ Pour toute personne, ou tout agent, qui écrit une fiche. Le gabarit est décrit
 - Compromis : *Gagné*, *Payé*, puis la limite ou le passage à l'échelle.
 - Pièges : des erreurs réelles et leur correction. Au moins une confusion avec un pattern voisin.
 - Dans le corps du texte, tout concept du catalogue est cité avec `<Ref id="…" />`, même si sa fiche n'existe pas encore.
+- Dans les textes du frontmatter (`tldr`, `signals`, `useWhen`, `avoidWhen`, `seenIn`, notes de `related`), la même chose s'écrit `[[facade]]` ou `[[facade|une façade]]`. La valeur YAML est alors entre guillemets. Chaque zone (encadrés, corps du texte) a son propre lien.
 - `related` : 4 à 8 relations, chacune avec une note qui dit la **différence** ou le **lien**.
 - Au moins 2 sources, l'origine en premier.
 

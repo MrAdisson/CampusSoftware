@@ -15,7 +15,7 @@ useWhen:
 avoidWhen:
   - Une seule variante, sans perspective réaliste d'en ajouter (YAGNI)
   - "Les variantes ne diffèrent que par une valeur : un paramètre suffit"
-  - Le comportement dépend d'un état interne qui change tout seul → voir State
+  - "Le comportement dépend d'un état interne qui change tout seul. Voir [[state]]"
 contexts: [frontend, backend, library]
 seenIn:
   - where: React
@@ -201,6 +201,6 @@ En Java, c'est déjà le cas : `PricingStrategy` est une `@FunctionalInterface`,
 ## Pièges courants
 
 - **Strategy pour une seule variante.** Une interface, une implémentation et une fabrique pour un calcul qui ne changera jamais : c'est de l'abstraction prématurée.
-- **Confusion avec State.** Avec State, l'objet change *lui-même* de comportement quand son état change (une commande passe de *réservée* à *payée*). Avec Strategy, c'est *l'appelant* qui choisit.
+- **Confusion avec State.** Avec <Ref id="state" />, l'objet change *lui-même* de comportement quand son état change (une commande passe de *réservée* à *payée*). Avec Strategy, c'est *l'appelant* qui choisit.
 - **Des stratégies qui se connaissent.** Si une variante appelle une autre variante, le contrat est mal découpé (voir <Ref id="chain-of-responsibility" /> ou <Ref id="decorator" />).
 - **En Python ou en TS, des classes pour rien.** Une hiérarchie `AbstractPricingStrategy` quand une fonction suffit.

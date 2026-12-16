@@ -2,10 +2,11 @@
  * Références croisées entre fiches. Module JS pur : utilisé par le site (liens retour)
  * et par `pnpm refs` (rapport de ce qu'il reste à relier).
  *
- * Une fiche cite un concept de deux façons :
+ * Une fiche cite un concept de trois façons :
  *   - dans son frontmatter : related: [{ id, rel, note }]
+ *   - dans les textes du frontmatter (signaux, « éviter quand »…) : [[state]] ou [[state|l'état]]
  *   - dans son texte : <Ref id="state" /> ou <Ref id="state">l'état</Ref>
- * Dans les deux cas, le lien se crée tout seul le jour où la fiche cible est publiée.
+ * Dans tous les cas, le lien se crée tout seul le jour où la fiche cible est publiée.
  */
 
 const REF_TAG = /<Ref\s+id=["']([\w-]+)["']/g;
@@ -15,9 +16,22 @@ export function refsInBody(body = '') {
 	return [...body.matchAll(REF_TAG)].map((m) => m[1]);
 }
 
+/** Les textes de la carte mémo et de « Où on le rencontre », réunis. */
+export function memoText(data = {}) {
+	const { tldr = '', signals = [], useWhen = [], avoidWhen = [], seenIn = [] } = data;
+	return [tldr, ...signals, ...useWhen, ...avoidWhen, ...seenIn.flatMap((s) => [s.where, s.how])].join('\n');
+}
+
+/** Les ids cités par [[id]] ou [[id|texte]] dans un texte du frontmatter. */
+export function refsInMemo(text = '') {
+	return [...text.matchAll(/\[\[([\w-]+)(?:\|[^\]]+)?\]\]/g)].map((m) => m[1]);
+}
+
 /** Tous les ids qu'une fiche cite, frontmatter et texte confondus, sans doublon. */
-export function citedIds({ related = [], body = '' }) {
-	return [...new Set([...related.map((r) => r.id), ...refsInBody(body)])];
+export function citedIds({ data = {}, body = '' }) {
+	const related = data.related ?? [];
+	const notes = related.map((r) => r.note ?? '').join('\n');
+	return [...new Set([...related.map((r) => r.id), ...refsInMemo(`${memoText(data)}\n${notes}`), ...refsInBody(body)])];
 }
 
 /**
@@ -28,6 +42,7 @@ export function proseOf(body = '') {
 	return body
 		.replace(/```[\s\S]*?```/g, ' ')
 		.replace(/`[^`\n]*`/g, ' ')
+		.replace(/\[\[[^\]]+\]\]/g, ' ')
 		.replace(/<Ref\b[^>]*\/>/g, ' ')
 		.replace(/<Ref\b[^>]*>[\s\S]*?<\/Ref>/g, ' ')
 		.replace(/^import .*$/gm, ' ')

@@ -1,5 +1,5 @@
 ---
-import { inline } from '../lib/inline';
+import Inline from './Inline.astro';
 import type { Concept } from '../lib/catalog';
 import { CONTEXT_LABEL, USAGE_LABEL, levelHref, familyHref } from '../lib/catalog';
 
@@ -33,24 +33,24 @@ const aka = [concept.fr, ...data.aka].filter((a, i, all) => a && all.indexOf(a) 
 	</div>
 
 	<section class="memo" aria-label="Carte mémo">
-		<p class="tldr" set:html={inline(data.tldr ?? '')} />
+		<p class="tldr"><Inline text={data.tldr ?? ''} /></p>
 		<div class="memo-grid">
 			{data.signals.length > 0 && (
 				<div class="memo-col signals">
 					<h2 class="memo-title">Signaux : y penser quand…</h2>
-					<ul>{data.signals.map((s) => <li set:html={inline(s)} />)}</ul>
+					<ul>{data.signals.map((s) => <li><Inline text={s} /></li>)}</ul>
 				</div>
 			)}
 			{data.useWhen.length > 0 && (
 				<div class="memo-col use">
 					<h2 class="memo-title">Utiliser quand</h2>
-					<ul>{data.useWhen.map((s) => <li set:html={inline(s)} />)}</ul>
+					<ul>{data.useWhen.map((s) => <li><Inline text={s} /></li>)}</ul>
 				</div>
 			)}
 			{data.avoidWhen.length > 0 && (
 				<div class="memo-col avoid">
 					<h2 class="memo-title">Éviter quand</h2>
-					<ul>{data.avoidWhen.map((s) => <li set:html={inline(s)} />)}</ul>
+					<ul>{data.avoidWhen.map((s) => <li><Inline text={s} /></li>)}</ul>
 				</div>
 			)}
 		</div>

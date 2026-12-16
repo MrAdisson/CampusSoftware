@@ -188,7 +188,13 @@ table.tradeoffs td { text-align: center; }
 }
 .relations ul { list-style: none; padding: 0; margin: 0; }
 .relations li { margin: 0 0 0.35rem !important; padding-left: 0.6rem; border-left: 3px solid var(--lvl); }
+/* Les encadrés sont hors du corps Markdown : Starlight n'y colore pas les liens. */
+a.ref { color: var(--sl-color-text-accent); text-decoration: underline; text-underline-offset: 2px; }
+a.ref:hover { color: var(--sl-color-white); }
 .relations .planned,
+.memo span.planned,
+.seen-in span.planned,
+.signals-list span.planned,
 .sl-markdown-content span.planned { color: var(--sl-color-gray-3); text-decoration: underline dotted; cursor: help; }
 .backlinks { margin-top: 0.75rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
 .backlinks a { margin-right: 0.15rem; }

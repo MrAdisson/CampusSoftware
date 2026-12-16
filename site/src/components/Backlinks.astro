@@ -14,7 +14,7 @@ interface Props {
 }
 const { id, exclude = [] } = Astro.props;
 const citing = (await getConcepts()).filter(
-	(c) => c.entry && c.id !== id && !exclude.includes(c.id) && citedIds({ related: c.entry.data.related, body: c.entry.body }).includes(id),
+	(c) => c.entry && c.id !== id && !exclude.includes(c.id) && citedIds({ data: c.entry.data, body: c.entry.body }).includes(id),
 );
 ---
 
