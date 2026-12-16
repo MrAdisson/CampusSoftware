@@ -42,6 +42,7 @@ related:
   - { id: event-sourcing, rel: confused-with, note: "une commande est une intention, qui peut échouer ; un événement est un fait passé" }
   - { id: undo-over-confirmation, rel: combined-with, note: "côté interface : proposer « Annuler » plutôt que « Êtes-vous sûr ? »" }
   - { id: command-palette, rel: combined-with, note: "côté interface : toutes les commandes accessibles par leur nom" }
+  - { id: idempotency, rel: combined-with, note: "une commande mise en file peut être livrée deux fois" }
 code:
   ts: patterns/ts/src/gof-behavioral/command/cart.ts
   java: patterns/java/core/src/main/java/patterns/gof_behavioral/command/CartCommands.java
