@@ -11,7 +11,7 @@
 <script>
 	const TARGETS = 'abbr[title], .planned[title]';
 	const DELAY = 120; // assez court pour paraître immédiat, assez long pour ignorer un passage
-	const GAP = 8;
+	const GAP = 6;
 	const tip = document.querySelector<HTMLElement>('.tooltip')!;
 	document.body.append(tip); // hors des blocs qui coupent leur contenu
 
@@ -21,11 +21,7 @@
 	let closeTimer = 0;
 
 	function show(el: HTMLElement) {
-		// « Gang of Four : les quatre auteurs… » → le nom complet, puis l'explication.
-		const [name, ...rest] = text.split(' : ');
-		const strong = document.createElement('strong');
-		strong.textContent = name;
-		tip.replaceChildren(...(rest.length ? [strong, rest.join(' : ')] : [text]));
+		tip.textContent = text;
 		tip.hidden = false;
 		const target = el.getClientRects()[0] ?? el.getBoundingClientRect();
 		const box = tip.getBoundingClientRect();
