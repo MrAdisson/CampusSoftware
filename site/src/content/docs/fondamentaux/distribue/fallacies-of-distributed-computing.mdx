@@ -1,0 +1,142 @@
+---
+title: Fallacies of Distributed Computing
+description: Les huit hypothèses fausses que l'on fait en écrivant une première application répartie, d'où elles viennent, et ce que chacune coûte dans la billetterie.
+aka: [Les 8 illusions du distribué, Fallacies de Deutsch, Eight Fallacies]
+tldr: "Huit hypothèses que l'on fait sans y penser quand un appel passe par le réseau : le réseau est fiable, la latence est nulle, la bande passante infinie, le réseau sûr, la topologie fixe, il y a un seul administrateur, le transport ne coûte rien, le réseau est homogène. Toutes sont fausses. Chacune a une parade connue ([[timeout]], [[retry|nouvel essai]], [[idempotency|idempotence]], [[zero-trust]]…) qu'il faut choisir **avant** la panne. La liste est associée à Peter Deutsch, chez Sun, au début des années 1990 ; qui a écrit quel point varie selon les récits."
+signals:
+  - "Un appel à un autre service est écrit comme un appel de fonction : pas de délai maximal, pas de cas d'erreur réseau"
+  - "Une page fait des dizaines d'appels réseau en série et devient lente en production, pas sur le poste du développeur"
+  - "Une adresse IP ou un nom de machine est écrit en dur dans la configuration"
+  - "Les appels entre services internes passent en clair, sans authentification, « parce que c'est le réseau interne »"
+useWhen:
+  - "On découpe une application en services, ou on appelle un prestataire externe (paiement, e-mail, SMS)"
+  - "On revoit une conception : chaque flèche qui traverse le réseau se relit avec les huit points"
+  - "On explique à une équipe pourquoi les [[microservices]] coûtent plus cher qu'un monolithe"
+avoidWhen:
+  - "Appels dans le même processus : ajouter délais, nouveaux essais et disjoncteurs à un appel en mémoire n'apporte que du code"
+  - "Appliquer toutes les parades partout : des nouveaux essais à chaque étage d'une chaîne d'appels multiplient la charge au pire moment. Choisir la parade selon l'effet d'une panne"
+  - "Un traitement par lots qu'on relance en entier s'il échoue : un échec net et visible vaut mieux qu'une reprise fine"
+contexts: [backend, infra]
+seenIn:
+  - where: Sun Microsystems
+    how: "La liste a été rédigée chez Sun au début des années 1990 ; Jini, selon James Gosling, a été conçu pour y répondre"
+  - where: "Fundamentals of Software Architecture (Richards et Ford)"
+    how: "La deuxième édition (présentée en 2025) ajoute trois illusions : le versionnage est simple, les mises à jour compensatoires marchent toujours, l'observabilité est facultative"
+related:
+  - { id: cap-pacelc, rel: combined-with, note: "« le réseau est fiable » est faux : CAP dit ce qu'on perd quand il coupe" }
+  - { id: timeout, rel: combined-with, note: "la première parade : ne pas attendre sans fin une réponse qui ne viendra pas" }
+  - { id: retry, rel: combined-with, note: "parade à la perte, à condition que l'opération soit idempotente" }
+  - { id: circuit-breaker, rel: combined-with, note: "parade à un service qui ne répond plus : arrêter de l'appeler un moment" }
+  - { id: idempotency, rel: combined-with, note: "parade au doute : la requête est-elle arrivée ?" }
+  - { id: microservices, rel: combined-with, note: "chaque service ajouté fait payer les huit illusions" }
+  - { id: zero-trust, rel: combined-with, note: "parade à « le réseau est sûr »" }
+sources: [deutsch-fallacies-nighthacks, vandenhoogen-2004-deutsch-fallacies, se-radio-470-deutsch, apnic-2025-fallacies, rotem-gal-oz-fallacies-explained, thoughtworks-2025-new-fallacies, aws-builders-timeouts-retries]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+La réservation d'une place appelle trois services : le catalogue (prix), le paiement (prestataire externe), les billets. Le code est écrit comme s'ils étaient dans le même processus. Sur le poste du développeur, tout répond en quelques millisecondes. En production, le prestataire de paiement met parfois 30 secondes à répondre, la réponse se perd de temps en temps, et le service des billets a changé d'adresse après un redéploiement.
+
+<div class="pseudo">
+
+Avant : des appels réseau écrits comme des appels locaux
+
+```text
+réserver(place)
+    prix ← catalogue.prix(place)        // attend sans limite
+    paiement.débiter(prix)              // réponse perdue : débité ?
+    billets.émettre(place)              // adresse écrite en dur
+    pour chaque option de place.options
+        catalogue.détail(option)        // 40 allers-retours en série
+```
+
+</div>
+
+Chaque ligne suppose quelque chose de faux sur le réseau. Ces suppositions ont un nom.
+
+## Solution
+
+### La liste
+
+Telle que la publie le site de James Gosling, sous le nom de Peter Deutsch :
+
+> *« Essentially everyone, when they first build a distributed application, makes the following eight assumptions. All prove to be false in the long run and all cause big trouble and painful learning experiences. »*
+
+Presque tout le monde, en écrivant sa première application répartie, fait ces huit hypothèses. Toutes se révèlent fausses à la longue, et toutes causent de gros ennuis.
+
+1. *The network is reliable* : le réseau est fiable.
+2. *Latency is zero* : la latence est nulle.
+3. *Bandwidth is infinite* : la bande passante est infinie.
+4. *The network is secure* : le réseau est sûr.
+5. *Topology doesn't change* : la topologie ne change pas.
+6. *There is one administrator* : il y a un seul administrateur.
+7. *Transport cost is zero* : le transport ne coûte rien.
+8. *The network is homogeneous* : le réseau est homogène.
+
+### Qui l'a écrite : des récits qui divergent
+
+La liste de huit est stable ; son histoire l'est moins.
+
+- **Ingrid Van Den Hoogen, 2004** (*Java Developer's Journal*, « Deutsch's Fallacies, 10 Years After ») : à l'automne 1991, Peter Deutsch arrive chez Sun et co-dirige un groupe de travail sur l'informatique mobile. Bill Joy et « Dave » Lyon avaient déjà formulé les quatre premières ; Gosling les avait réunies sous le titre « The Fallacies of Networked Computing ». Deutsch ajoute la 5 et la 6 en voyant les ennuis du réseau interne de Sun, puis la 7 lors du projet de liaison avec un laboratoire de la côte Est. Toujours selon l'article, Gosling ajoute la huitième « in 1997 or so ».
+- **Peter Deutsch lui-même, 2021** (Software Engineering Radio, épisode 470) : il situe son passage chez Sun de fin 1991 à début 1993 et juge fausses les dates de Wikipedia, qui donne 1994. Les quatre premières existaient avant lui ; il croit qu'elles viennent de l'un des frères Lyon, sans se rappeler lequel (*« I didn't remember whether it was Tom or Dick »*). Et il dit : *« I added the next four »*, ce qui contredit l'attribution de la huitième à Gosling.
+- **George Michaelson, 2025** (blog de l'APNIC, le registre Internet de la région Asie-Pacifique) : les quatre premières viennent de Bill Joy et **Tom** Lyon, deux des premiers employés de Sun ; Deutsch en ajoute trois, Gosling la dernière. Il signale que « Dave Lyon » est une erreur fréquente. C'est une source secondaire, qui ne cite pas la sienne.
+
+Ce qu'on peut dire sans se tromper : la liste vient de Sun, au début des années 1990, et porte le nom de Peter Deutsch. Les quatre premières lui sont antérieures. L'auteur de la huitième dépend du récit.
+
+**Les ajouts ultérieurs.** Dans le même entretien de 2021, Deutsch reconnaît une neuvième illusion, qu'il présente comme une extension de la quatrième : *« the party that you're communicating with is trustworthy »*, l'interlocuteur est digne de confiance. Mark Richards et Neal Ford en ajoutent trois dans la deuxième édition de *Fundamentals of Software Architecture*, qu'ils présentent dans un podcast de Thoughtworks en juin 2025 : le versionnage est simple, les mises à jour compensatoires marchent toujours, l'observabilité est facultative.
+
+### Chaque illusion, sa conséquence, sa parade
+
+<div class="pseudo">
+
+L'essentiel, en règles
+
+```text
+tout appel réseau peut     échouer, tarder, arriver deux fois,
+                           être lu ou falsifié en route
+donc, pour chaque appel    un délai maximal
+                           que faire en cas d'échec ou de doute ?
+                           peut-on le rejouer sans danger ?
+                           qui est en face, et le prouve-t-il ?
+```
+
+</div>
+
+**1. Le réseau est fiable.** La réponse du prestataire de paiement se perd : le client a peut-être été débité, la billetterie n'en sait rien. *Parade* : un <Ref id="timeout">délai maximal</Ref> sur chaque appel, des <Ref id="retry">nouveaux essais</Ref> espacés, une opération <Ref id="idempotency">idempotente</Ref> pour que l'essai ne débite pas deux fois, un <Ref id="circuit-breaker" /> pour ne plus appeler un service tombé. Côté messages, des accusés de réception et une <Ref id="delivery-semantics">sémantique de livraison</Ref> choisie.
+
+**2. La latence est nulle.** Afficher un événement avec ses 40 options en 40 appels en série coûte 40 allers-retours : invisible en local, plusieurs secondes entre deux régions. Rotem-Gal-Oz le résume : faire aussi peu d'appels que possible, et transférer plus à chaque appel. *Parade* : des appels moins nombreux et plus gros (un point d'accès qui renvoie l'événement complet, un <Ref id="backend-for-frontend" />), des appels en parallèle, un <Ref id="cache-aside">cache</Ref> pour les données lues souvent.
+
+**3. La bande passante est infinie.** Le jour de l'ouverture des ventes, renvoyer le plan de salle complet (des milliers de places) à chaque rafraîchissement sature les liens. *Parade* : ne transférer que ce qui change, paginer, compresser, garder les gros fichiers (PDF des billets) hors des messages et ne faire passer que leur référence (<Ref id="claim-check" />).
+
+**4. Le réseau est sûr.** Le service des billets accepte toute requête venue du réseau interne : un poste compromis peut émettre des billets. *Parade* : chiffrer aussi le trafic interne, authentifier chaque appel entre services, ne faire confiance à aucun emplacement réseau (<Ref id="zero-trust" />), des secrets hors du code (<Ref id="secrets-management" />). C'est aussi la neuvième de Deutsch : ne pas croire l'interlocuteur sur parole, valider tout ce qu'il envoie.
+
+**5. La topologie ne change pas.** Un redéploiement donne une autre adresse au service des billets ; l'adresse écrite en dur ne répond plus. *Parade* : des noms plutôt que des adresses (Rotem-Gal-Oz cite le DNS), la <Ref id="service-discovery">découverte de services</Ref>, une <Ref id="external-configuration">configuration externalisée</Ref>.
+
+**6. Il y a un seul administrateur.** Le prestataire de paiement change sa politique de pare-feu ou de certificats sans prévenir ; l'équipe infrastructure n'est pas celle qui développe. *Parade* : des tests de bout en bout contre les dépendances, des <Ref id="health-endpoint">points de santé</Ref>, de l'<Ref id="observability">observabilité</Ref> pour savoir **qui** est en panne, des contrats d'API versionnés (<Ref id="api-versioning" />). Rotem-Gal-Oz insiste : donner aux administrateurs, qui ne sont pas dans l'équipe, les outils pour diagnostiquer.
+
+**7. Le transport ne coûte rien.** Deux coûts, selon Rotem-Gal-Oz : la sérialisation (temps machine et latence) et l'argent (réseau, transfert entre régions ou fournisseurs). La billetterie qui réplique chaque événement vers trois régions paie le transfert à chaque écriture. *Parade* : mesurer le volume, regrouper les services trop bavards, se méfier d'un découpage qui transforme des appels en mémoire en appels réseau facturés.
+
+**8. Le réseau est homogène.** Le service de paiement est en Python, les billets en Rust, un partenaire revendeur parle encore SOAP. *Parade* : des formats et des protocoles standard et documentés (HTTP et JSON, <Ref id="grpc" />, schémas d'événements), une <Ref id="anti-corruption-layer">couche anticorruption</Ref> face aux systèmes externes, aucune dépendance à une sérialisation propre à un langage.
+
+```mermaid
+flowchart LR
+  R[Réservation] -->|délai max · nouvel essai<br/>clé d'idempotence| P[Paiement<br/>prestataire externe]
+  R -->|nom de service, pas d'adresse<br/>appel authentifié| B[Billets]
+  R -->|un appel, pas quarante<br/>cache| C[Catalogue]
+  P -. disjoncteur ouvert .-x R
+```
+
+## Compromis
+
+- **Gagné** : une liste de contrôle pour chaque flèche qui traverse le réseau, et un vocabulaire commun pour en discuter. Les pannes deviennent des cas prévus, pas des surprises de production.
+- **Payé** : chaque parade ajoute du code, de la configuration et des cas à tester. Délais, nouveaux essais et disjoncteurs se règlent, et un mauvais réglage cause lui-même des pannes.
+- **La limite** : la liste dit ce qui est faux, pas quoi faire. Elle ne remplace ni les modèles de cohérence (<Ref id="consistency-models" />), ni le choix de ce qui doit rester disponible pendant une coupure (<Ref id="cap-pacelc" />).
+
+## Pièges courants
+
+- **Corriger une illusion en aggravant une autre.** Des nouveaux essais contre « le réseau est fiable » augmentent la charge : Marc Brooker (Amazon Builders' Library) décrit une pile de cinq services qui réessaient chacun trois fois : la charge sur la base est multipliée par 243 quand elle commence à faiblir. Sa recommandation : réessayer à **un** seul endroit de la pile, avec une attente croissante et une part d'aléatoire.
+- **Réessayer une opération qui n'est pas idempotente.** Le nouvel essai transforme une réponse perdue en double débit. Voir <Ref id="idempotency" />.
+- **Croire qu'un framework rend le réseau transparent.** Un appel distant qui ressemble à un appel local (RPC, ORM vers une base distante) cache la latence et les pannes partielles ; Rotem-Gal-Oz cite les « distributed objects » comme exemple de cette fausse transparence. Garder la frontière visible dans le code.
+- **Tester seulement en local.** Sur un poste, la latence est quasi nulle et rien ne tombe. Simuler latence, perte et coupure dans les tests ou en préproduction.
+- **Prendre la liste pour complète.** Elle date du début des années 1990. Deutsch y ajoute lui-même la confiance envers l'interlocuteur ; Richards et Ford, le versionnage, la compensation et l'observabilité.

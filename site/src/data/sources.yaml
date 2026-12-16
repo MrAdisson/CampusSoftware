@@ -996,3 +996,47 @@ cassandra-guarantees:
   author: Apache Cassandra
   url: https://cassandra.apache.org/doc/latest/cassandra/architecture/guarantees.html
   type: doc
+# — Illusions de l'informatique répartie —
+deutsch-fallacies-nighthacks:
+  title: The Eight Fallacies of Distributed Computing
+  author: Peter Deutsch (page publiée sur le site de James Gosling)
+  url: https://nighthacks.com/jag/res/Fallacies.html
+  type: doc
+  origin: true
+vandenhoogen-2004-deutsch-fallacies:
+  title: "Deutsch's Fallacies, 10 Years After"
+  author: Ingrid Van Den Hoogen (Java Developer's Journal)
+  year: 2004
+  url: https://web.archive.org/web/20070811082651/http://java.sys-con.com/read/38665.htm
+  type: article
+  note: Copie archivée ; le récit avec les témoignages de Deutsch, Gosling et Gingell
+se-radio-470-deutsch:
+  title: "Episode 470: L. Peter Deutsch on the Fallacies of Distributed Computing"
+  author: Software Engineering Radio (Jeff Doolittle)
+  year: 2021
+  url: https://se-radio.net/2021/07/episode-470-l-peter-deutsch-on-the-fallacies-of-distributed-computing/
+  type: talk
+  note: Entretien avec Deutsch, transcription en ligne
+apnic-2025-fallacies:
+  title: "21 years and counting of 'eight fallacies of distributed computing'"
+  author: George Michaelson (blog de l'APNIC)
+  year: 2025
+  url: https://blog.apnic.net/2025/12/08/21-years-and-counting-of-eight-fallacies-of-distributed-computing/
+  type: article
+rotem-gal-oz-fallacies-explained:
+  title: Fallacies of Distributed Computing Explained
+  author: Arnon Rotem-Gal-Oz
+  url: https://lasr.cs.ucla.edu/classes/188_winter15/readings/fallacies.pdf
+  type: article
+  note: Livre blanc tiré de ses billets pour Dr. Dobb's ; copie hébergée par UCLA
+thoughtworks-2025-new-fallacies:
+  title: The three new fallacies of distributed computing
+  author: Thoughtworks Technology Podcast (Neal Ford, Mark Richards)
+  year: 2025
+  url: https://www.thoughtworks.com/insights/podcasts/technology-podcasts/three-new-fallacies-distributed-computing
+  type: talk
+aws-builders-timeouts-retries:
+  title: Timeouts, retries, and backoff with jitter
+  author: Marc Brooker (Amazon Builders' Library)
+  url: https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/
+  type: article
