@@ -5,6 +5,7 @@ import starlight from '@astrojs/starlight';
 import { unified } from '@astrojs/markdown-remark';
 import { parse } from 'yaml';
 import remarkMermaid from './src/lib/remark-mermaid.mjs';
+import rehypeAcronyms from './src/lib/acronyms.mjs';
 import rehypeBase from './src/lib/rehype-base.mjs';
 
 /** GitHub Pages de projet : https://mradisson.github.io/CampusSoftware/ */
@@ -15,6 +16,7 @@ const base = '/CampusSoftware';
  * partout (product.md §6). Une famille n'apparaît que si elle a au moins une fiche ;
  * la carte complète (fiches prévues incluses) est sur la page de chaque niveau.
  */
+const acronyms = parse(readFileSync(new URL('./src/data/acronyms.yaml', import.meta.url), 'utf8'));
 const catalog = parse(readFileSync(new URL('./src/data/catalog.yaml', import.meta.url), 'utf8'));
 const hasFiche = (/** @type {string} */ path) =>
 	existsSync(new URL(`./src/content/docs/${path}.mdx`, import.meta.url));
@@ -48,7 +50,7 @@ const levelGroups = catalog.levels.map((/** @type {any} */ level) => {
 export default defineConfig({
 	site: 'https://mradisson.github.io',
 	base,
-	markdown: { processor: unified({ remarkPlugins: [remarkMermaid], rehypePlugins: [[rehypeBase, { base }]] }) },
+	markdown: { processor: unified({ remarkPlugins: [remarkMermaid], rehypePlugins: [[rehypeBase, { base }], [rehypeAcronyms, { acronyms }]] }) },
 	integrations: [
 		starlight({
 			title: 'Campus Software',

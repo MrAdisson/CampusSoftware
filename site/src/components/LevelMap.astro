@@ -2,6 +2,7 @@
 /** Carte d'un niveau : toutes ses familles, toutes ses fiches (écrites ou prévues). */
 import { getConcepts, levels, USAGE_LABEL, USAGE_ORDER } from '../lib/catalog';
 import ConceptTile from './ConceptTile.astro';
+import Inline from './Inline.astro';
 
 interface Props {
 	level: string;
@@ -31,7 +32,7 @@ const H = `h${headingLevel}` as 'h2' | 'h3';
 		return (
 			<section class="family" data-family={family.id}>
 				<H id={family.id} class="family-title">
-					{family.label} <span class="count">{done}/{items.length}</span>
+					<Inline text={family.label} /> <span class="count">{done}/{items.length}</span>
 				</H>
 				<div class:list={['tiles', { compact }]}>
 					{items.map((c) => <ConceptTile concept={c} compact={compact} />)}

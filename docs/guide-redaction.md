@@ -47,6 +47,7 @@ Pour toute personne, ou tout agent, qui écrit une fiche. Le gabarit est décrit
 - La note propre à un langage dit ce que **ce** langage change, pas ce que fait le code.
 - Compromis : *Gagné*, *Payé*, puis la limite ou le passage à l'échelle.
 - Pièges : des erreurs réelles et leur correction. Au moins une confusion avec un pattern voisin.
+- Un sigle nouveau s'ajoute à `site/src/data/acronyms.yaml` : il est alors expliqué au survol partout.
 - Dans le corps du texte, tout concept du catalogue est cité avec `<Ref id="…" />`, même si sa fiche n'existe pas encore.
 - Dans les textes du frontmatter (`tldr`, `signals`, `useWhen`, `avoidWhen`, `seenIn`, notes de `related`), la même chose s'écrit `[[facade]]` ou `[[facade|une façade]]`. La valeur YAML est alors entre guillemets. Chaque zone (encadrés, corps du texte) a son propre lien.
 - `related` : 4 à 8 relations, chacune avec une note qui dit la **différence** ou le **lien**.
