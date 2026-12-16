@@ -117,7 +117,7 @@ classe Journal(intérieur) implémente Passerelle
 
 classe Relance(intérieur, essais) implémente Passerelle
     débiter(commande, montant)
-        répéter jusqu'à `essais` fois
+        répéter jusqu'à essais fois
             essayer renvoyer intérieur.débiter(commande, montant)
             sur erreur passagère : recommencer
 

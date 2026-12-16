@@ -168,6 +168,14 @@ poeaa-catalog:
   url: https://martinfowler.com/eaaCatalog/
   type: doc
   origin: true
+fowler-2002-peaa:
+  title: Patterns of Enterprise Application Architecture
+  author: Martin Fowler
+  year: 2002
+  url: https://martinfowler.com/books/eaa.html
+  type: book
+  origin: true
+
 effective-java:
   title: Effective Java (3e éd.)
   author: Joshua Bloch

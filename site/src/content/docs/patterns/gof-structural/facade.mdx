@@ -1,0 +1,147 @@
+---
+title: Facade
+description: Offrir une interface simple devant un ensemble de classes compliqué, pour les cas d'usage courants.
+aka: [Façade]
+tldr: "Une classe offre quelques opérations simples (« acheter des billets ») et coordonne derrière elle plusieurs sous-systèmes. L'appelant n'a plus à connaître leur ordre ni leurs détails. Les sous-systèmes restent accessibles à qui en a besoin."
+signals:
+  - Chaque appelant enchaîne les mêmes appels à plusieurs services, dans le même ordre
+  - "Une erreur d'ordre ou un oubli (ne pas remettre en stock après un refus) se répète à plusieurs endroits"
+  - Le code client importe beaucoup de classes d'une bibliothèque pour faire une chose simple
+  - On veut séparer des couches, ou cacher une bibliothèque lourde derrière un point d'entrée
+useWhen:
+  - Un sous-système est complexe et la plupart des appelants n'en utilisent qu'une petite partie
+  - On veut réduire le couplage entre le code client et les classes internes d'un sous-système
+  - On veut un point d'entrée clair par couche ou par module
+avoidWhen:
+  - Le sous-système est déjà simple. La façade ne ferait que renommer des appels
+  - Les appelants ont besoin de toute la puissance du sous-système. La façade devient vite aussi grosse que lui
+  - "Il s'agit de rendre **un** objet compatible avec une interface attendue. Voir Adapter"
+contexts: [backend, frontend, library]
+seenIn:
+  - where: SLF4J (Java)
+    how: "« Simple Logging Facade for Java » : une API de journalisation unique devant Logback, Log4j ou `java.util.logging`"
+  - where: Spring
+    how: "`JdbcTemplate` cache connexions, requêtes préparées, parcours des résultats et conversion des erreurs JDBC"
+  - where: Python
+    how: "`requests` offre `requests.get(url)` au-dessus de la gestion des connexions d'`urllib3`"
+  - where: Rust
+    how: "Un module ou une crate qui ré-exporte une petite API publique (`pub use`) devant ses modules internes"
+  - where: Architecture
+    how: "Une API Gateway ou un BFF jouent ce rôle à l'échelle d'un système : un point d'entrée devant plusieurs services"
+tradeoffs:
+  simplicity: 5
+  readability: 5
+  flexibility: 3
+  testability: 4
+related:
+  - { id: adapter, rel: confused-with, note: "Adapter rend un objet compatible avec une interface existante, Facade en invente une plus simple devant plusieurs objets" }
+  - { id: mediator, rel: confused-with, note: "les objets d'un Mediator le connaissent et lui parlent ; un sous-système ignore sa façade" }
+  - { id: service-layer, rel: evolves-to, note: "une couche de façades qui expose les cas d'usage de l'application" }
+  - { id: api-gateway, rel: evolves-to, note: "le même rôle devant des services réseau" }
+  - { id: backend-for-frontend, rel: evolves-to, note: "une façade par type de client (web, mobile)" }
+  - { id: abstract-factory, rel: combined-with, note: "pour créer les objets du sous-système sans que la façade dépende de leurs classes" }
+  - { id: god-object, rel: evolves-to, note: "la dérive : une façade qui absorbe toute la logique au lieu de coordonner" }
+code:
+  ts: patterns/ts/src/gof-structural/facade/checkout.ts
+  java: patterns/java/core/src/main/java/patterns/gof_structural/facade/Checkout.java
+  python: patterns/python/src/patterns/gof_structural/facade.py
+  rust: patterns/rust/src/gof_structural/facade.rs
+sources: [gof-1994, refactoring-guru-facade, fowler-2002-peaa]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Acheter des billets touche quatre sous-systèmes : le **stock** (bloquer des places), le **paiement**, l'**émission** des billets et l'**e-mail**. Le site web, l'application mobile et le guichet font tous cet achat. Chacun doit connaître les quatre, les appeler dans le bon ordre, et penser à remettre les places en stock si le paiement échoue.
+
+<div class="pseudo">
+
+Avant : chaque appelant refait l'orchestration
+
+```text
+// dans le contrôleur web, et à nouveau dans l'appli, et au guichet…
+si non stock.bloquer(n) → erreur "complet"
+réf ← paiement.débiter(n × prix)
+si réf absente
+    stock.libérer(n)    // oublié dans l'un des trois ? places perdues
+    → erreur "refusé"
+codes ← billets.émettre(événement, n)
+mail.envoyer(client, codes)
+```
+
+</div>
+
+## Solution
+
+Une classe **façade** offre une seule opération, `buy`, et fait l'orchestration à la place des appelants. Elle ne remplace pas les sous-systèmes : elle les **coordonne**. Ils restent utilisables directement, par exemple pour un écran d'administration du stock.
+
+```mermaid
+flowchart LR
+  web[Site web] --> F
+  app[Appli mobile] --> F
+  desk[Guichet] --> F
+  subgraph S[Sous-systèmes]
+    inv[Inventory]
+    pay[Payments]
+    tic[Tickets]
+    mail[Mailer]
+  end
+  F["Checkout (façade)"] --> inv & pay & tic & mail
+  admin[Admin du stock] -. accès direct possible .-> inv
+```
+
+La relation est **à sens unique** : la façade connaît les sous-systèmes, eux ne la connaissent pas. C'est ce qui la distingue d'un <Ref id="mediator" />, où chaque objet parle au médiateur.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+classe Caisse(stock, paiement, billets, mail)
+    acheter(événement, n, client)
+        si non stock.bloquer(n)               → Échec("complet")
+        si paiement.débiter(n × prix) échoue
+            stock.libérer(n)
+            → Échec("paiement refusé")
+        codes ← billets.émettre(événement, n)
+        mail.envoyer(client, codes)
+        → Réussi(codes)
+
+// Les appelants : caisse.acheter(…), et rien d'autre.
+```
+
+</div>
+
+## Code
+
+<CodeTabs region="facade">
+	<Fragment slot="ts">
+		**En TypeScript**, la façade reçoit les sous-systèmes dans son constructeur et renvoie un résultat typé (réussite ou échec avec raison). Rien n'interdit d'utiliser `Inventory` directement : c'est voulu.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, une `sealed interface` décrit les deux issues de l'achat. Dans une application Spring, cette classe serait un `@Service` : un service applicatif est souvent une façade devant le domaine et l'infrastructure.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, une classe convient quand la façade a des dépendances à recevoir, comme ici. Pour une bibliothèque, la façade est souvent **le module lui-même** : quelques fonctions publiques (`requests.get`) devant des modules internes.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, la façade possède ses sous-systèmes. Leurs champs restent publics, pour garder l'accès direct. À l'échelle d'une crate, le même rôle est tenu par des ré-exports `pub use` qui ne montrent qu'une petite API.
+	</Fragment>
+</CodeTabs>
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : l'orchestration est écrite une fois, au même endroit, avec la gestion d'erreur. Les appelants dépendent d'une seule classe, plus facile à simuler en test. On peut changer l'intérieur (un autre prestataire de paiement) sans toucher les appelants.
+- **Payé** : une couche de plus. Si les appelants ont des besoins variés, la façade grossit d'une méthode par besoin, jusqu'à devenir un <Ref id="god-object" />.
+- **À plus grande échelle** : la même idée donne une <Ref id="service-layer" /> dans une application, et une <Ref id="api-gateway" /> ou un <Ref id="backend-for-frontend" /> devant des services.
+
+## Pièges courants
+
+- **Une façade qui fait le métier.** Elle coordonne et délègue. Si elle calcule les prix, décide des remises et valide les règles, elle a pris le rôle du domaine. Ces règles doivent rester dans les sous-systèmes.
+- **Interdire l'accès aux sous-systèmes.** Le GoF est clair : la façade simplifie l'usage courant, elle ne cache pas les classes. Forcer tout le monde à passer par elle l'oblige à tout exposer.
+- **Une façade pour tout le système.** Mieux vaut plusieurs petites façades, une par sous-système ou par cas d'usage, qu'une seule qui connaît tout.
+- **Confondre avec Adapter.** Un <Ref id="adapter" /> traduit vers une interface **qui existe déjà**. Une façade **définit** une nouvelle interface, plus simple.
