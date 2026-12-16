@@ -1,0 +1,191 @@
+---
+title: Idempotency
+description: Une opération idempotente peut être répétée sans produire plus d'effet qu'une seule fois. C'est ce qui rend un nouvel essai sans danger.
+aka: [Idempotence, Clé d'idempotence, Idempotency key]
+tldr: "Sur un réseau, l'appelant qui n'a pas reçu de réponse ne sait pas si l'opération a eu lieu. Pour pouvoir réessayer, il faut que la répéter ne change rien. Certaines opérations le sont par nature (`PUT`, `DELETE`, « mettre le statut à payée »). Les autres le deviennent avec une **clé d'idempotence** : le client la choisit, le serveur la garde avec le résultat et rejoue ce résultat au lieu de refaire l'effet."
+signals:
+  - "Un client a été débité deux fois après un délai dépassé suivi d'un nouvel essai"
+  - "Un bouton « Payer » cliqué deux fois crée deux commandes"
+  - "On veut ajouter des [[retry|nouveaux essais automatiques]] sur un appel qui crée ou débite quelque chose"
+  - "Un consommateur de messages reçoit parfois le même message deux fois"
+useWhen:
+  - "L'opération a un effet qu'on ne veut pas doubler (paiement, réservation, envoi de billet), et l'appelant peut réessayer"
+  - "Un client, un SDK ou un broker réessaie automatiquement"
+  - "L'appel traverse un réseau ou un prestataire, donc peut aboutir sans que la réponse revienne"
+avoidWhen:
+  - "L'opération est déjà idempotente par nature (lecture, `PUT` d'une ressource entière, « statut ← payée ») : une clé n'ajoute que du stockage"
+  - "Deux requêtes identiques sont deux intentions légitimes (acheter deux fois le même billet). Dédupliquer **sur le contenu** les fusionnerait à tort : il faut une clé par intention"
+  - "Un effet sans valeur, compté en masse (une vue de page) : un doublon rare coûte moins cher que la table des clés"
+contexts: [backend, infra]
+seenIn:
+  - where: HTTP (RFC 9110)
+    how: "`GET`, `HEAD`, `OPTIONS`, `TRACE`, `PUT` et `DELETE` sont idempotents par définition ; un proxy ne doit pas réessayer seul une requête qui ne l'est pas"
+  - where: Stripe
+    how: "En-tête `Idempotency-Key` sur toutes les requêtes `POST` de l'API v1 ; la première réponse est gardée au moins 24 heures et rejouée, erreurs 500 comprises"
+  - where: AWS (EC2 `RunInstances`)
+    how: "Paramètre `ClientToken` ; le CLI et les SDK en génèrent un et le réutilisent à chaque nouvel essai"
+  - where: PostgreSQL
+    how: "`INSERT … ON CONFLICT DO NOTHING` sur une contrainte d'unicité : la base arbitre entre deux insertions simultanées de la même clé"
+related:
+  - { id: retry, rel: combined-with, note: "réessayer n'est sans danger que si l'opération est idempotente" }
+  - { id: delivery-semantics, rel: combined-with, note: "au moins une fois + idempotence : l'effet n'a lieu qu'une fois" }
+  - { id: idempotent-consumer, rel: evolves-to, note: "la même idée côté messages : l'identifiant du message sert de clé" }
+  - { id: transactional-outbox, rel: combined-with, note: "l'outbox peut publier deux fois : le consommateur doit être idempotent" }
+  - { id: optimistic-pessimistic-lock, rel: alternative, note: "une écriture conditionnée par la version lue échoue au second essai au lieu de s'appliquer deux fois" }
+  - { id: memoization, rel: confused-with, note: "la mémoïsation évite de recalculer une fonction pure ; l'idempotence empêche un effet de se produire deux fois" }
+  - { id: rest, rel: combined-with, note: "`PUT` et `DELETE` sont idempotents par contrat, `POST` et `PATCH` non" }
+code:
+  ts: patterns/ts/src/distribue/idempotency/payments.ts
+  java: patterns/java/core/src/main/java/patterns/distribue/idempotency/Payments.java
+  python: patterns/python/src/patterns/distribue/idempotency.py
+  rust: patterns/rust/src/distribue/idempotency.rs
+sources: [rfc9110-idempotent-methods, rfc5789-patch, ietf-idempotency-key-draft, stripe-idempotent-requests, stripe-low-level-errors, aws-builders-idempotent-apis, brandur-2017-idempotency-keys, postgresql-insert-on-conflict]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Au moment de payer sa commande de 90 €, le client clique sur « Payer ». Le serveur appelle le prestataire de paiement, qui débite la carte. La réponse se perd en route : <Ref id="timeout">délai dépassé</Ref>. Le serveur ne sait pas si le débit a eu lieu. S'il ne réessaie pas, la commande reste impayée alors que l'argent est peut-être parti. S'il réessaie, le client est peut-être débité deux fois.
+
+<div class="pseudo">
+
+Avant : un nouvel essai qui refait l'effet
+
+```text
+payer(commande)
+    essayer
+        prestataire.débiter(commande.montant)   // débite, puis la
+    si délai dépassé                            // réponse se perd
+        prestataire.débiter(commande.montant)   // débite encore
+```
+
+</div>
+
+Le réseau ne permet pas de distinguer « la requête n'est pas arrivée » de « la réponse n'est pas revenue » (voir <Ref id="fallacies-of-distributed-computing" />). Il faut donc que **répéter** soit sans danger.
+
+## Solution
+
+### Le principe
+
+En mathématiques, une opération est idempotente si l'appliquer deux fois donne le même résultat que l'appliquer une fois. Pour HTTP, la RFC 9110 (2022, §9.2.2) le dit ainsi :
+
+> Une méthode est « idempotente » si l'effet voulu sur le serveur de plusieurs requêtes identiques avec cette méthode est le même que l'effet d'une seule requête.
+>
+> *« the intended effect on the server of multiple identical requests with that method is the same as the effect for a single such request »*
+
+Deux précisions de la même RFC comptent :
+
+- **l'effet voulu**, pas tout effet : le serveur peut journaliser chaque requête ;
+- **la réponse peut différer** : un premier `DELETE` répond « supprimé », le second peut répondre « introuvable ». L'état final est le même.
+
+### Sûre n'est pas idempotente
+
+La RFC 9110 définit deux propriétés distinctes. Une méthode **sûre** (*safe*, §9.2.1) ne demande aucun changement d'état : c'est une lecture. Une méthode **idempotente** peut changer l'état, mais une seule fois compte. Toute méthode sûre est idempotente ; l'inverse est faux.
+
+| Méthode | Sûre | Idempotente | Source |
+|---|---|---|---|
+| `GET`, `HEAD`, `OPTIONS`, `TRACE` | oui | oui | RFC 9110 |
+| `PUT` | non | oui | RFC 9110 |
+| `DELETE` | non | oui | RFC 9110 |
+| `POST` | non | non | RFC 9110 |
+| `PATCH` | non | non | RFC 5789 |
+
+C'est un **contrat**, pas une garantie : un `GET` qui incrémente un compteur ou un `PUT` qui ajoute une ligne trahit le contrat, et les clients qui réessaient le paieront. La RFC 5789 note aussi qu'on peut émettre un `PATCH` de façon idempotente.
+
+### Rendre idempotent ce qui ne l'est pas
+
+Deux façons, souvent combinées :
+
+1. **Changer la forme de l'opération.** « Ajouter 1 place » ne l'est pas ; « fixer le statut de la commande 42 à payée » l'est. Une écriture conditionnée par une version (« seulement si la version est encore 7 ») échoue au second essai au lieu de s'appliquer deux fois.
+2. **Une clé d'idempotence.** Le client choisit une clé unique **par intention** (« payer la commande 42 », pas « une requête HTTP ») et la renvoie à chaque essai. Le serveur garde la clé, le contenu de la requête et le résultat. Une requête qui revient avec une clé connue reçoit le résultat gardé, sans refaire l'effet.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant A as API billetterie
+  participant P as Prestataire
+  C->>A: POST /payments, clé k
+  A->>A: réserver k (en cours)
+  A->>P: débiter, clé k
+  P--xA: réponse perdue
+  A->>A: libérer k
+  A--xC: erreur
+  C->>A: POST /payments, clé k (nouvel essai)
+  A->>A: réserver k
+  A->>P: débiter, clé k
+  P-->>A: déjà débité : pay-1
+  A->>A: k → pay-1 (terminé)
+  A-->>C: pay-1
+  C->>A: POST /payments, clé k (encore)
+  A-->>C: pay-1, rejoué depuis la table
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+payer(clé, requête)
+    ligne ← clés.réserver(clé, requête)   // atomique, AVANT l'effet
+    si ligne existait
+        si ligne.requête ≠ requête → 422 (clé réutilisée)
+        si ligne.terminée          → renvoyer ligne.résultat
+        si ligne.en cours          → 409 (réessayez plus tard)
+    résultat ← prestataire.débiter(requête, clé)  // clé transmise
+    clés.terminer(clé, résultat)
+    renvoyer résultat
+
+// En base, « réserver » est une insertion sur une clé unique :
+// INSERT INTO idempotency_keys (key, request, state)
+//   VALUES (…, 'en cours') ON CONFLICT (key) DO NOTHING
+```
+
+</div>
+
+Le brouillon de l'IETF « The Idempotency-Key HTTP Header Field » normalise cette pratique. Son groupe de travail (httpapi) en est à la révision -09 du 21 novembre 2026 : c'est un brouillon actif, pas encore une RFC. Il recommande un UUID comme clé, interdit de réutiliser une clé avec un autre contenu, et propose 409 (*Conflict*) pour une requête qui arrive pendant que la première tourne, 422 (*Unprocessable Content*) pour une clé réutilisée avec un autre contenu, 400 si la clé manque. Il cite Stripe, Adyen ou Worldpay parmi ceux qui utilisent déjà l'en-tête `Idempotency-Key`, et PayPal (`PayPal-Request-Id`) parmi ceux qui appliquent l'idée sous un autre nom.
+
+## Code
+
+Le cas : rejouer un paiement de 90 € (9 000 centimes) avec la même clé, y compris pendant que le premier essai tourne encore. La table des clés est simulée en mémoire ; en production, c'est une table avec une contrainte d'unicité.
+
+Les trois réponses possibles :
+
+<CodeTabs region="outcome" />
+
+La table des clés. Réserver une clé, c'est **lire puis écrire en un seul geste** : sinon deux requêtes simultanées voient toutes les deux « clé inconnue » et débitent toutes les deux.
+
+<CodeTabs region="keys">
+	<Fragment slot="ts">
+		**En TypeScript**, `claim` ne contient aucun `await` : la boucle d'événements l'exécute d'un seul tenant, aucun verrou n'est nécessaire dans un processus. Le test du cas concurrent retient le prestataire avec une promesse non résolue. Avec plusieurs instances du service, c'est la contrainte d'unicité de la base qui arbitre.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, les méthodes sont `synchronized` : deux threads ne peuvent pas réserver la même clé en même temps. Le test lance huit requêtes sur des threads virtuels et vérifie qu'un seul débit a lieu.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, un `threading.Lock` entoure la lecture et l'écriture. Les `dataclass(frozen=True)` se comparent par valeur : `row.request != request` suffit à détecter une clé réutilisée avec un autre contenu.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, la table est dans un `Mutex`, et l'`enum State` rend impossibles les combinaisons absurdes (« terminée » et « en cours » à la fois). Le verrou est rendu à la fin de `claim` : l'appel au prestataire, lent, ne bloque pas les autres clés.
+	</Fragment>
+</CodeTabs>
+
+Le service qui s'en sert. La clé est réservée **avant** l'effet, et transmise au prestataire :
+
+<CodeTabs region="charge" />
+
+## Compromis
+
+- **Gagné** : on peut réessayer partout (client, SDK, <Ref id="retry">nouvel essai avec attente</Ref>, broker) sans risque de doubler un débit. Une panne au milieu de l'opération devient une situation qu'on sait reprendre.
+- **Payé** : une table de clés à écrire à chaque requête, à purger, et à garder cohérente avec l'effet. Le client doit générer et conserver une clé par intention, même après un redémarrage. Les cas limites (simultanéité, contenu différent, reprise) demandent du code et des tests.
+- **La limite** : l'idempotence locale ne suffit pas quand l'effet sort du système. Si le prestataire n'accepte pas de clé, un essai interrompu au mauvais moment reste ambigu : il faut alors interroger le prestataire, ou réconcilier plus tard (Stripe conseille, après une erreur 500, de vérifier le résultat avant de réessayer avec une **nouvelle** clé).
+
+## Pièges courants
+
+- **Deux requêtes simultanées avec la même clé.** « Chercher la clé, puis l'insérer » en deux étapes laisse passer les deux. La réservation doit être atomique : contrainte d'unicité et `INSERT … ON CONFLICT DO NOTHING`, ou verrou. La seconde requête reçoit 409 et réessaie plus tard, au lieu d'attendre la première.
+- **La même clé avec un autre contenu.** Un client qui réutilise une clé pour un autre montant recevrait la réponse du premier paiement. Garder le contenu (ou son empreinte) avec la clé et refuser l'écart : c'est ce que font Stripe et AWS, et ce que propose le brouillon de l'IETF (422).
+- **Une durée de conservation oubliée.** Les clés ne sont pas des archives. Stripe (API v1) les supprime après au moins 24 heures ; une clé réutilisée après ce délai crée un **nouveau** paiement. Choisir une durée plus longue que la fenêtre de nouveaux essais du client, la publier, et purger.
+- **Une panne entre l'effet et l'enregistrement de la clé.** Enregistrer la clé **après** l'effet : une panne entre les deux, et le nouvel essai refait l'effet. Réserver la clé **avant** ne suffit pas non plus : une panne après l'effet laisse une ligne « en cours ». Il faut que l'effet soit lui-même idempotent (la clé transmise au prestataire, comme ici), ou dans la même transaction que la clé quand il est local. Brandur Leach (2017) découpe une requête en « phases atomiques » entre les appels externes pour cette raison. Une ligne restée « en cours » parce que son processus est mort doit aussi finir par expirer, sinon la clé est bloquée.
+- **Rejouer une erreur… ou ne pas la rejouer.** Stripe (API v1) garde et rejoue la première réponse dès que le traitement a commencé, **erreurs 500 comprises**, mais pas les erreurs de validation survenues avant. Décider et documenter ce qui est gardé.
+- **Confondre avec la mémoïsation.** <Ref id="memoization" /> met en cache le résultat d'une fonction **pure** pour gagner du temps ; le perdre ne change rien. Une clé d'idempotence protège un **effet** : la perdre trop tôt, c'est risquer un double débit.
+- **Une clé qui identifie la requête au lieu de l'intention.** Générer une nouvelle clé à chaque essai annule tout. Générer la clé à partir du contenu (« même montant, même client ») fusionne deux achats voulus. La clé se crée avec l'intention, et voyage avec elle.

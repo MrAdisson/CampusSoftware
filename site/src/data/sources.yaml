@@ -752,3 +752,54 @@ mdn-structured-clone:
   author: MDN Web Docs
   url: https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Structured_clone_algorithm
   type: doc
+
+# ── Fondamentaux · Réalités du distribué ──────────────────────────
+# — Idempotence —
+rfc9110-idempotent-methods:
+  title: "RFC 9110, HTTP Semantics, §9.2 Common Method Properties"
+  author: Fielding, Nottingham, Reschke (IETF)
+  year: 2022
+  url: https://www.rfc-editor.org/rfc/rfc9110.html#name-common-method-properties
+  type: doc
+  origin: true
+  note: Définitions de « safe » (§9.2.1) et « idempotent » (§9.2.2)
+rfc5789-patch:
+  title: "RFC 5789, PATCH Method for HTTP"
+  author: Dusseault, Snell (IETF)
+  year: 2010
+  url: https://www.rfc-editor.org/rfc/rfc5789.html
+  type: doc
+  note: « PATCH is neither safe nor idempotent »
+ietf-idempotency-key-draft:
+  title: "The Idempotency-Key HTTP Header Field (draft-ietf-httpapi-idempotency-key-header)"
+  author: Jena, Dalal, Tishkin (IETF, groupe httpapi)
+  year: 2026
+  url: https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/
+  type: doc
+  note: Brouillon de travail, révision -09 du 21 novembre 2026 ; pas encore une RFC
+stripe-idempotent-requests:
+  title: Idempotent requests
+  author: Stripe (référence de l'API)
+  url: https://docs.stripe.com/api/idempotent_requests
+  type: doc
+stripe-low-level-errors:
+  title: Low-level error handling
+  author: Stripe
+  url: https://docs.stripe.com/error-low-level
+  type: doc
+aws-builders-idempotent-apis:
+  title: Making retries safe with idempotent APIs
+  author: Malcolm Featonby (Amazon Builders' Library)
+  url: https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/
+  type: article
+brandur-2017-idempotency-keys:
+  title: Implementing Stripe-like Idempotency Keys in Postgres
+  author: Brandur Leach
+  year: 2017
+  url: https://brandur.org/idempotency-keys
+  type: article
+postgresql-insert-on-conflict:
+  title: "INSERT, clause ON CONFLICT"
+  author: PostgreSQL Global Development Group
+  url: https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT
+  type: doc
