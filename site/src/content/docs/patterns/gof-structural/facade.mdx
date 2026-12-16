@@ -41,6 +41,7 @@ related:
   - { id: backend-for-frontend, rel: evolves-to, note: "une façade par type de client (web, mobile)" }
   - { id: abstract-factory, rel: combined-with, note: "pour créer les objets du sous-système sans que la façade dépende de leurs classes" }
   - { id: god-object, rel: evolves-to, note: "la dérive : une façade qui absorbe toute la logique au lieu de coordonner" }
+  - { id: law-of-demeter, rel: combined-with, note: "l'appelant ne parle qu'à la façade, pas aux objets du sous-système" }
 code:
   ts: patterns/ts/src/gof-structural/facade/checkout.ts
   java: patterns/java/core/src/main/java/patterns/gof_structural/facade/Checkout.java

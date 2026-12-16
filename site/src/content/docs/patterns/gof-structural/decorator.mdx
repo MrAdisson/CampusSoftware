@@ -43,6 +43,7 @@ related:
   - { id: middleware, rel: evolves-to, note: "une pile de décorateurs autour d'une requête, à l'échelle d'un framework" }
   - { id: retry, rel: combined-with, note: "les nouvelles tentatives sont un décorateur classique autour d'un appel réseau" }
   - { id: composition-over-inheritance, rel: specializes, note: "une enveloppe au lieu d'une sous-classe par combinaison d'options" }
+  - { id: separation-of-concerns, rel: combined-with, note: "une préoccupation transverse (journal, cache) dans une enveloppe" }
 code:
   ts: patterns/ts/src/gof-structural/decorator/payment.ts
   java: patterns/java/core/src/main/java/patterns/gof_structural/decorator/Payment.java

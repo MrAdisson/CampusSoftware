@@ -86,13 +86,14 @@ Dijkstra écrit « ce que j'ai **parfois** appelé » : l'expression était donc
 Appliquée au code, la séparation donne des fonctions qui ne connaissent chacune qu'un aspect, et un assemblage qui les relie.
 
 ```mermaid
-flowchart LR
+flowchart TB
   S["saisie « rock-25 12 »"] --> P[parseRequest]
   P --> R["groupPriceCents : règle métier"]
   R --> F[renderQuote]
   F --> T[texte]
   A["audited : journal"] -. enveloppe .-> Q
   subgraph Q["quote : l'assemblage"]
+    direction LR
     P
     R
     F

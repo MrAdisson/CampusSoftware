@@ -37,6 +37,7 @@ related:
   - { id: flyweight, rel: combined-with, note: "un état sans champs peut être partagé par tous les objets : une seule instance suffit" }
   - { id: bridge, rel: confused-with, note: "même délégation à un objet interne ; Bridge sépare deux hiérarchies, rien n'y change d'état" }
   - { id: memento, rel: combined-with, note: "une machine à états ne garde pas d'historique ; Memento permet de revenir en arrière" }
+  - { id: tell-dont-ask, rel: combined-with, note: "on dit à la commande « annule-toi » au lieu de tester son état" }
 code:
   ts: patterns/ts/src/gof-behavioral/state/order.ts
   java: patterns/java/core/src/main/java/patterns/gof_behavioral/state/Orders.java

@@ -44,6 +44,8 @@ related:
   - { id: repository, rel: combined-with }
   - { id: anti-corruption-layer, rel: combined-with, note: "un adaptateur sortant vers un système externe joue souvent ce rôle" }
   - { id: modular-monolith, rel: evolves-to, note: "un module par contexte, chacun hexagonal à l'intérieur" }
+  - { id: information-hiding, rel: combined-with, note: "chaque adaptateur cache une décision technique au domaine" }
+  - { id: solid-dip, rel: combined-with, note: "le domaine possède les ports, la technique en dépend" }
 code:
   ts: app/hexagonal/ts/src/domain/event.ts
 runnable:

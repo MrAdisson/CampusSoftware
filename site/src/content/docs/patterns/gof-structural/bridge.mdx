@@ -160,7 +160,7 @@ Le côté abstraction, les notifications :
 
 - **Gagné** : N + M classes au lieu de N × M. Chaque côté évolue et se teste seul : un faux canal suffit pour tester toutes les notifications. On peut choisir le canal à l'exécution (préférence du client).
 - **Payé** : il faut **concevoir** l'interface d'implémentation, ce qui est le plus difficile. Trop pauvre, l'abstraction ne peut rien faire d'intéressant. Trop riche, ou calquée sur un canal précis, les autres canaux ne peuvent pas la respecter. Pour une seule dimension qui varie, c'est une complexité inutile.
-- **Le lien avec l'injection** : l'abstraction dépend d'une interface, et l'implémentation lui est fournie de l'extérieur. C'est le <Ref id="solid-dip">principe d'inversion des dépendances</Ref> appliqué à deux hiérarchies.
+- **Le lien avec l'injection** : l'abstraction ne dépend que de l'interface `Channel`, pas d'un canal précis : c'est le <Ref id="solid-dip">principe d'inversion des dépendances</Ref>. Le canal concret lui est ensuite fourni de l'extérieur : c'est l'<Ref id="dependency-injection">injection de dépendances</Ref>. Les deux vont souvent ensemble, mais ce sont deux idées distinctes.
 
 ## Pièges courants
 

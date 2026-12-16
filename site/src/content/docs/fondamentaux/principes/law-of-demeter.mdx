@@ -84,15 +84,15 @@ Le rappel ne parle qu'à la commande qu'il reçoit. La commande délègue au cli
 
 ```mermaid
 flowchart LR
-  subgraph avant[Avant]
-    R1[rappel] --> O1[Commande]
-    R1 --> C1[Client]
-    R1 --> K1[Contact]
-  end
   subgraph apres[Après]
     R2[rappel] --> O2[Commande]
     O2 --> C2[Client]
     C2 --> K2["contact désigné ?"]
+  end
+  subgraph avant[Avant]
+    R1[rappel] --> O1[Commande]
+    R1 --> C1[Client]
+    R1 --> K1[Contact]
   end
 ```
 

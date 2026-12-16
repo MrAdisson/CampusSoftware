@@ -85,12 +85,12 @@ Un seul endroit connaît le format du fichier : il cherche les colonnes **par le
 
 ```mermaid
 flowchart LR
-  subgraph avant[Avant]
-    E1[Export] -- "colonne 3, chiffre 2" --> T1[Tourniquet]
-  end
   subgraph apres[Après]
     E2[Export] --> R["readTickets : seul à connaître le format"]
     R -- "Ticket : code, status" --> T2[Tourniquet]
+  end
+  subgraph avant[Avant]
+    E1[Export] -- "colonne 3, chiffre 2" --> T1[Tourniquet]
   end
 ```
 

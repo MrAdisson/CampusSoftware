@@ -97,7 +97,7 @@ En anglais : *High level modules should not depend upon low level modules. Both 
 La règle déclare l'interface dont elle a besoin, `ReminderSender`, avec ses mots : « rappeler cette réservation ». Le module SMTP importe la règle et implémente l'interface. La flèche de dépendance du code part maintenant du détail vers le métier, alors que l'appel, à l'exécution, va toujours du métier vers le détail.
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph haut[Règle métier]
     R[sendReminders] --> I[[ReminderSender]]
   end
