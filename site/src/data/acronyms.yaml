@@ -48,3 +48,4 @@ WCAG: "Web Content Accessibility Guidelines : les règles d'accessibilité du we
 YAGNI: "You Aren't Gonna Need It : ne pas construire ce dont on n'a pas besoin aujourd'hui"
 SRP: "Single Responsibility Principle : le principe de responsabilité unique, le S de SOLID"
 OCP: "Open/Closed Principle : le principe ouvert/fermé, le O de SOLID"
+LSP: "Liskov Substitution Principle : le principe de substitution de Liskov, le L de SOLID"

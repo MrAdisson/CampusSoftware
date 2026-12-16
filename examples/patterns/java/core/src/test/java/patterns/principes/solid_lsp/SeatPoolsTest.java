@@ -67,6 +67,13 @@ class SeatPoolsTest {
     }
 
     @Test
+    void unTableauDeStringEstUnObjectQuiRefuseLesAutresObjets() {
+        Object[] seats = new String[1]; // accepté : les tableaux sont covariants
+        assertThatThrownBy(() -> seats[0] = Integer.valueOf(42))
+                .isInstanceOf(ArrayStoreException.class);
+    }
+
+    @Test
     void uneListeImmuableRefuseAdd() {
         List<String> seats = List.of("A1");
         assertThatThrownBy(() -> seats.add("A2")).isInstanceOf(UnsupportedOperationException.class);

@@ -1,0 +1,224 @@
+---
+title: Liskov Substitution Principle
+description: "Une implémentation doit pouvoir remplacer le type qu'elle prétend être sans surprendre le code qui s'en sert : pas d'exigence en plus, pas de promesse en moins."
+aka: [LSP, Principe de substitution de Liskov]
+tldr: "Si S se fait passer pour un T, tout code écrit pour T doit marcher avec S. Le compilateur vérifie les signatures ; le principe porte sur le **comportement** : pas de précondition plus forte, pas de postcondition plus faible, mêmes invariants, pas d'erreur nouvelle. Il vaut pour l'héritage, mais aussi pour les interfaces, les traits et le typage structurel."
+signals:
+  - "Le code appelant teste le type réel de l'objet (`instanceof`, `isinstance`, `typeid`) avant de s'en servir"
+  - "Une implémentation lève une erreur sur une méthode qu'elle ne sait pas faire (`UnsupportedOperationException`, `NotImplementedError`)"
+  - "Une sous-classe redéfinit une méthode pour qu'elle ne fasse rien, ou qu'elle refuse certains arguments"
+  - "Un test passe avec une implémentation et échoue avec une autre, sans que le code appelant ait changé"
+useWhen:
+  - "On écrit plusieurs implémentations d'une même interface, d'un même trait ou d'un même protocole"
+  - "On publie un type que d'autres vont étendre ou implémenter"
+  - "On hésite à faire hériter une classe d'une autre parce que « un X est un Y » dans la vie courante"
+avoidWhen:
+  - "On veut seulement réutiliser du code, sans que l'un remplace l'autre. Ce n'est pas une question de substitution : préférer la composition ([[composition-over-inheritance]])"
+  - "Un contrat volontairement large prévoit l'échec (méthode « optionnelle », `Result`). L'implémentation qui refuse respecte alors le contrat, même si elle déçoit"
+  - "Chercher une preuve formelle pour chaque classe. Liskov et Wing notent que ces vérifications se font le plus souvent à la simple lecture ; un test de contrat partagé attrape le reste"
+contexts: [backend, frontend, library]
+seenIn:
+  - where: Java
+    how: "`java.sql.Timestamp` hérite de `java.util.Date`, mais sa documentation déconseille de le traiter comme une `Date` : `equals` n'est plus symétrique"
+  - where: Python
+    how: "`datetime` hérite de `date`, mais comparer l'ordre d'une `date` et d'un `datetime` lève `TypeError`"
+  - where: mypy
+    how: "Une redéfinition qui restreint le type d'un paramètre est refusée, avec un message qui cite le principe de Liskov"
+  - where: TypeScript
+    how: "Les paramètres des méthodes sont comparés dans les deux sens, à cause de hiérarchies existantes que la documentation juge non sûres, DOM compris"
+related:
+  - { id: solid-ocp, rel: combined-with, note: "si une implémentation surprend, l'appelant doit tester son type, et n'est plus fermé aux ajouts" }
+  - { id: template-method, rel: combined-with, note: "une sous-classe qui neutralise une étape peut casser ce que promet la classe de base" }
+  - { id: composition-over-inheritance, rel: alternative, note: "réutiliser du code sans prétendre être un sous-type évite la question" }
+  - { id: solid-isp, rel: combined-with, note: "une interface trop large pousse à écrire des méthodes qui refusent de travailler" }
+  - { id: protocols, rel: combined-with, note: "le typage structurel vérifie la forme, pas le comportement : le principe s'applique quand même" }
+  - { id: sealed-interfaces, rel: alternative, note: "fermer la liste des implémentations permet de toutes les vérifier" }
+  - { id: null-object, rel: confused-with, note: "un objet qui ne fait rien n'est un bon sous-type que si le contrat permet de ne rien faire" }
+code:
+  ts: patterns/ts/src/principes/solid-lsp/seat-pool.ts
+  java: patterns/java/core/src/main/java/patterns/principes/solid_lsp/SeatPools.java
+  python: patterns/python/src/patterns/principes/solid_lsp.py
+  rust: patterns/rust/src/principes/solid_lsp.rs
+sources: [liskov-1987-data-abstraction, liskov-wing-1994, martin-1996-lsp, martin-2020-solid-relevance, meyer-2021-contributions, java-sql-timestamp, python-datetime, ts-strict-function-types, mypy-incompatible-overrides, north-2021-cupid-backstory]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Snippet from '../../../../components/Snippet.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+La billetterie vend des places par **contingents** : la salle entière, ou un carré réservé aux membres d'un club. Une fonction réserve des places pour un groupe. Elle a été écrite d'après l'interface `SeatPool` : « si le nombre demandé ne dépasse pas `bookable()`, `reserve` réussit ».
+
+Puis un contingent « club » est ajouté. Il compile, ses tests passent. Mais il refuse plus de 4 places par commande, sans le dire : `bookable()` annonce toujours les 10 places de la salle.
+
+<div class="pseudo">
+
+Avant : une implémentation qui exige plus que le contrat
+
+```text
+contrat Contingent
+    réservables() → n
+    réserver(n)   // si n ≤ réservables() : réussit
+
+classe ContingentClub est un Contingent
+    réservables() → salle.réservables()       // promet 10
+    réserver(n)
+        si n > 4 → erreur "4 places au maximum"  // exige plus
+
+fonction réserverGroupe(contingent, taille)
+    si taille > contingent.réservables() → retourner non
+    contingent.réserver(taille)    // erreur inattendue avec un club
+```
+
+</div>
+
+`réserverGroupe` n'a rien fait de mal : elle a suivi le contrat. Pour s'en sortir, elle devrait tester si le contingent est un club, et elle cesserait d'être écrite pour **n'importe quel** contingent.
+
+## Solution
+
+### Le principe, d'après ses sources
+
+**Barbara Liskov, 1987**, dans sa conférence d'ouverture à OOPSLA, *Data Abstraction and Hierarchy* : « Ce que l'on veut ici est quelque chose comme la propriété de substitution suivante : si pour chaque objet o1 de type S il existe un objet o2 de type T tel que, pour tous les programmes P définis en fonction de T, le comportement de P est inchangé quand o1 est substitué à o2, alors S est un sous-type de T. » Elle distingue déjà le **sous-type**, une notion de sens, de la **sous-classe**, un mécanisme du langage qui peut servir à autre chose.
+
+**Liskov et Jeannette Wing, 1994**, dans *A Behavioral Notion of Subtyping*, en donnent une forme plus précise, la *Subtype Requirement* : « Soit φ(x) une propriété démontrable pour les objets x de type T. Alors φ(y) doit être vraie pour les objets y de type S, où S est un sous-type de T. » Elles en tirent des règles à vérifier, méthode par méthode :
+
+| Règle | Ce que le sous-type peut faire | Exemple de violation |
+|---|---|---|
+| Préconditions | les garder ou les **affaiblir** (accepter plus) | refuser une 5e place que le contrat permet |
+| Postconditions | les garder ou les **renforcer** (promettre plus) | réserver sans décompter les places |
+| Invariants | les garder | un solde de places qui devient négatif |
+| Exceptions | ne pas en signaler **plus** que le type de base | lever une erreur que l'appelant ne peut pas prévoir |
+| Historique | ne pas permettre de changement d'état interdit au type de base | un ensemble qui peut rétrécir, à la place d'un ensemble qui ne fait que grandir |
+
+La dernière règle, la **contrainte d'historique**, est l'apport propre de 1994. L'article l'illustre ainsi : un ensemble qui accepte la suppression n'est pas un sous-type d'un ensemble qui ne fait que grandir, même s'il a toutes ses méthodes.
+
+**Robert C. Martin, 1996**, en fait le L de SOLID et le paraphrase : « Les fonctions qui utilisent des pointeurs ou des références vers des classes de base doivent pouvoir utiliser des objets des classes dérivées sans le savoir. » En 2020, il corrige la lecture courante : *People (including me) have made the mistake that this is about inheritance. It is not. It is about sub-typing.* Toute implémentation d'une interface est un sous-type, et tout objet utilisé « par canard » l'est d'une interface implicite.
+
+**Un désaccord de paternité.** Bertrand Meyer fait remarquer en 2021 que la règle sur les assertions (garder l'invariant, affaiblir la précondition, renforcer la postcondition) figurait déjà dans la première édition d'*Object-Oriented Software Construction* (1988), et que l'article de Liskov de 1988 n'emploie aucun de ces termes. Martin lui-même rattache le principe à la programmation par contrat de Meyer.
+
+### L'après
+
+Le contingent club annonce sa limite **dans le contrat** : `bookable()` renvoie au plus 4. L'appelant obtient alors une réponse claire (« non ») au lieu d'une erreur. Un **test de contrat**, écrit une fois, vérifie chaque implémentation.
+
+```mermaid
+classDiagram
+  direction LR
+  class SeatPool {
+    <<interface>>
+    +remaining()
+    +bookable()
+    +reserve(n)
+  }
+  SeatPool <|.. RoomPool
+  SeatPool <|.. ClubPool : annonce 4 places au plus
+  SeatPool <|.. BrokenClubPool : refuse la 5e place, à tort
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+classe ContingentClub est un Contingent
+    réservables() → min(4, salle.réservables())   // annoncé
+    réserver(n)   → salle.réserver(n)
+
+testDeContrat(créer)            // le même pour tous
+    pour n de 1 à créer().réservables()
+        c ← créer() ; avant ← c.restantes()
+        c.réserver(n)           // ne doit pas échouer
+        vérifier c.restantes() = avant − n
+
+testDeContrat(Salle(10))        // passe
+testDeContrat(ContingentClub)   // passe
+testDeContrat(ClubInfidèle)     // échoue à n = 5
+```
+
+</div>
+
+## Code
+
+Le contrat, l'implémentation de base et la fonction appelante :
+
+<CodeTabs region="contract">
+	<Fragment slot="ts">
+		**En TypeScript**, le typage est **structurel** : tout objet qui a les trois méthodes est un `SeatPool`, sans `implements`. Le compilateur vérifie la forme ; le principe porte sur ce qui n'est pas dans la forme.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, une redéfinition ne peut pas déclarer d'exception **vérifiée** que la méthode d'origine ne déclare pas : c'est la règle des exceptions, contrôlée par le compilateur. Elle ne vaut pas pour les exceptions non vérifiées comme `IllegalArgumentException`.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, `SeatPool` est un `Protocol` : aucune classe n'en hérite. Un vérificateur de types (mypy, pyright) contrôle les signatures ; rien ne contrôle le comportement.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, il n'y a pas d'héritage entre types, mais un trait est un contrat. Ici, le refus fait partie de la signature (`Result<(), Refused>`) : l'appelant sait qu'il peut arriver, et doit dire quoi faire.
+	</Fragment>
+</CodeTabs>
+
+L'implémentation infidèle, puis la corrigée :
+
+<CodeTabs region="broken" />
+
+<CodeTabs region="fixed" />
+
+Le test de contrat, partagé par toutes les implémentations :
+
+<CodeTabs
+	region="contract-test"
+	files={{
+		ts: 'patterns/ts/src/principes/solid-lsp/seat-pool.test.ts',
+		java: 'patterns/java/core/src/test/java/patterns/principes/solid_lsp/SeatPoolsTest.java',
+		python: 'patterns/python/tests/principes/test_solid_lsp.py',
+	}}
+/>
+
+### Le carré et le rectangle
+
+L'exemple classique vient de l'article de Martin (1996). Un `Square` qui hérite de `Rectangle` doit garder ses côtés égaux. Il redéfinit donc `setWidth` pour changer aussi la hauteur. Un code qui fixe la largeur à 5 puis la hauteur à 4 attend une aire de 20, et obtient 16.
+
+Ce n'est un problème que parce que l'objet est **modifiable**. Le contrat de `setWidth` (« change la largeur, et seulement elle ») est impossible à tenir pour un carré. Si les formes sont immuables, `withWidth` renvoie un **nouveau** rectangle : élargir un carré donne un rectangle, et le carré reste un sous-type correct.
+
+<Snippet file="patterns/ts/src/principes/solid-lsp/rectangle.ts" region="mutable" lang="ts" />
+
+<Snippet file="patterns/ts/src/principes/solid-lsp/rectangle.ts" region="immutable" lang="ts" />
+
+### Dans les bibliothèques standard
+
+Les tests ci-dessous vérifient des cas réels, documentés par les langages eux-mêmes.
+
+<CodeTabs
+	region="jdk"
+	regions={{ python: 'stdlib' }}
+	files={{
+		java: 'patterns/java/core/src/test/java/patterns/principes/solid_lsp/SeatPoolsTest.java',
+		python: 'patterns/python/tests/principes/test_solid_lsp.py',
+	}}
+	langs={['java', 'python']}
+>
+	<Fragment slot="java">
+		**En Java**, la documentation de `java.sql.Timestamp` le dit : son héritage de `java.util.Date` est un héritage d'implémentation, pas de type. Les tableaux sont covariants (un `String[]` est un `Object[]`), mais y ranger un autre objet lève `ArrayStoreException`. Et `List.of` renvoie une liste qui refuse `add` : c'est permis par le contrat de `Collection`, qui déclare ces méthodes « optionnelles ». Le contrat est respecté, mais il promet peu.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, `datetime` hérite de `date`. Pourtant, comparer l'ordre d'une `date` et d'un `datetime` lève `TypeError`, comme le dit la documentation : un code qui trie des `date` casse si l'on y glisse un `datetime`.
+	</Fragment>
+</CodeTabs>
+
+En TypeScript, les paramètres des **méthodes** sont comparés dans les deux sens, même avec `strict`. La documentation de `strictFunctionTypes` l'explique par de nombreuses hiérarchies existantes « intrinsèquement non sûres », y compris dans le DOM. Le test montre qu'une méthode qui n'accepte que `string` passe pour une méthode qui accepte `string | number`, puis plante à l'exécution :
+
+<Snippet file="patterns/ts/src/principes/solid-lsp/seat-pool.test.ts" region="ts-bivariance" lang="ts" />
+
+## Compromis
+
+- **Gagné** : le code appelant est écrit une fois, pour le contrat. Une implémentation nouvelle s'ajoute sans `if` sur les types (c'est ce qui rend <Ref id="solid-ocp" /> possible). Le test de contrat attrape l'implémentation infidèle avant la production.
+- **Payé** : il faut **écrire** le contrat, car les types n'en disent qu'une partie. Il faut aussi renoncer à certains héritages tentants (« un carré est un rectangle »).
+- **La limite** : la substitution se juge toujours par rapport à un contrat, et un contrat flou rend tout acceptable. Martin le dit en 1996 : un modèle ne peut pas être validé seul, seulement du point de vue de ses clients. À l'inverse, un contrat qui prévoit l'échec (méthode « optionnelle », `Result`) rend la substitution correcte, mais oblige chaque appelant à gérer cet échec.
+
+**Une critique nuancée.** Dan North, très critique envers SOLID (2021), juge celui-ci « plutôt sensé » : c'est le principe de moindre surprise appliqué à la substitution. Il reproche seulement au vocabulaire des sous-types d'inciter à penser en hiérarchies de classes, alors qu'il préfère de petits types simples qu'on compose.
+
+## Pièges courants
+
+- **Raisonner « est un » dans la vie courante.** Un carré est un rectangle, une liste en lecture seule est une liste. La question est : le code qui utilise le type de base est-il surpris ? Martin le résume : c'est le **comportement** que les clients voient qui compte.
+- **Neutraliser une méthode héritée.** Une sous-classe qui redéfinit une méthode pour ne rien faire, ou pour lever une erreur, trahit souvent le contrat (voir <Ref id="template-method" />). Si une partie des clients n'a pas besoin de cette méthode, l'interface est trop large : voir <Ref id="solid-isp" />.
+- **Croire que le compilateur vérifie tout.** Java, TypeScript, mypy et Rust contrôlent des signatures. Aucun ne vérifie qu'une méthode décompte bien les places. En Rust, la documentation de `Hash` le dit pour son propre contrat (deux clés égales ont le même hash) : le violer est une « erreur de logique » que le compilateur ne voit pas.
+- **Croire que le principe ne concerne que l'héritage.** Une interface, un trait, un protocole Python ou un objet passé « par canard » ont tous un contrat implicite. Martin l'a écrit lui-même en 2020 après l'avoir longtemps présenté par l'héritage.
+- **Rendre un type modifiable dans un sous-type.** Ajouter des modificateurs à un type dont les clients supposent qu'il ne change pas viole la contrainte d'historique, même si toutes les méthodes d'origine restent correctes.

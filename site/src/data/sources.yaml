@@ -857,3 +857,48 @@ skeet-2013-ocp:
   url: https://codeblog.jonskeet.uk/2013/03/15/the-open-closed-principle-in-review/
   type: article
   note: "Critique : l'idée est juste, mais les mots « ouvert » et « fermé » l'expliquent mal"
+liskov-1987-data-abstraction:
+  title: Data Abstraction and Hierarchy (OOPSLA '87, keynote)
+  author: Barbara Liskov
+  year: 1987
+  url: https://john.cs.olemiss.edu/~hcc/csci555/notes/localcopy/Liskov_Data_Abstraction_and_Hierarchy_1987.pdf
+  type: talk
+  origin: true
+  note: "Copie hébergée par un cours de l'université du Mississippi. Publié aussi dans SIGPLAN Notices 23(5), mai 1988"
+liskov-wing-1994:
+  title: A Behavioral Notion of Subtyping (ACM TOPLAS 16(6))
+  author: Barbara Liskov & Jeannette Wing
+  year: 1994
+  url: https://www.cs.cmu.edu/~wing/publications/LiskovWing94.pdf
+  type: article
+  note: "La « Subtype Requirement » et ses règles : préconditions, postconditions, invariants, exceptions, contrainte d'historique"
+martin-1996-lsp:
+  title: The Liskov Substitution Principle (The C++ Report)
+  author: Robert C. Martin
+  year: 1996
+  url: https://www.cs.utexas.edu/~downing/papers/LSP-1996.pdf
+  type: article
+  note: Le carré et le rectangle, et un cas réel d'ensemble persistant
+java-sql-timestamp:
+  title: Timestamp (Java SE 25)
+  author: Oracle
+  url: https://docs.oracle.com/en/java/javase/25/docs/api/java.sql/java/sql/Timestamp.html
+  type: doc
+  note: « The inheritance relationship between Timestamp and java.util.Date really denotes implementation inheritance, and not type inheritance »
+python-datetime:
+  title: datetime — Basic date and time types
+  author: Python Software Foundation
+  url: https://docs.python.org/3/library/datetime.html
+  type: doc
+  note: "Comparer l’ordre d’une date et d’un datetime lève TypeError, bien que datetime hérite de date"
+ts-strict-function-types:
+  title: strictFunctionTypes (TSConfig Reference)
+  author: TypeScript
+  url: https://www.typescriptlang.org/tsconfig/strictFunctionTypes.html
+  type: doc
+  note: Les paramètres de méthodes restent bivariants, à cause de hiérarchies existantes « inherently unsafe », DOM compris
+mypy-incompatible-overrides:
+  title: "Common issues: Incompatible overrides (mypy)"
+  author: mypy
+  url: https://mypy.readthedocs.io/en/stable/common_issues.html#incompatible-overrides
+  type: doc

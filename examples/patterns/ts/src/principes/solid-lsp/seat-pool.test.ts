@@ -35,6 +35,7 @@ describe('L’appelant', () => {
 	});
 });
 
+// #region ts-bivariance
 describe('Ce que TypeScript laisse passer', () => {
 	it('un paramètre de méthode plus étroit que celui du contrat', () => {
 		interface Scanner {
@@ -52,3 +53,4 @@ describe('Ce que TypeScript laisse passer', () => {
 		expect(strict).toBeDefined();
 	});
 });
+// #endregion ts-bivariance
