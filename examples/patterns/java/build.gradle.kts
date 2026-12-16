@@ -1,0 +1,21 @@
+subprojects {
+    apply(plugin = "java")
+
+    repositories { mavenCentral() }
+
+    extensions.configure<JavaPluginExtension> {
+        toolchain { languageVersion = JavaLanguageVersion.of(25) }
+    }
+
+    dependencies {
+        "testImplementation"(platform("org.junit:junit-bom:6.1.3"))
+        "testImplementation"("org.junit.jupiter:junit-jupiter")
+        "testImplementation"("org.assertj:assertj-core:3.27.7")
+        "testRuntimeOnly"("org.junit.platform:junit-platform-launcher")
+    }
+
+    tasks.withType<Test> {
+        useJUnitPlatform()
+        testLogging { events("passed", "failed") }
+    }
+}

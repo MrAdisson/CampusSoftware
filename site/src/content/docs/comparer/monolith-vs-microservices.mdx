@@ -1,0 +1,55 @@
+---
+title: Monolithe modulaire ou microservices ?
+description: Les deux réponses au même besoin de modularité, et la vraie question à se poser pour trancher.
+tableOfContents: false
+---
+import Tradeoffs from '../../../components/Tradeoffs.astro';
+
+**La question n'est pas « monolithe ou microservices ».** Les deux ont besoin de frontières métier propres. La vraie question est : **ces frontières doivent-elles aussi être des frontières réseau et de déploiement ?** Un monolithe modulaire donne la modularité. Les microservices y ajoutent la distribution, avec ses bénéfices et ses coûts.
+
+## Les compromis côte à côte
+
+<Tradeoffs columns={[
+	{ label: 'Monolithe modulaire', href: '/system/styles/modular-monolith/', values: { operational_simplicity: 5, cost: 5, data_consistency: 5, evolvability: 4, deployability: 2, scalability: 2, fault_isolation: 2, team_autonomy: 3 } },
+	{ label: 'Microservices', href: '/system/styles/microservices/', values: { operational_simplicity: 1, cost: 2, data_consistency: 2, evolvability: 3, deployability: 5, scalability: 5, fault_isolation: 4, team_autonomy: 5 } },
+]} />
+
+*Notes indicatives sur 5 (5 = très bon pour ce critère). Elles reprennent les fiches et doivent être relues à la lumière de ton contexte.*
+
+## Ce qui doit faire pencher
+
+| Si… | Plutôt |
+|---|---|
+| Une à trois équipes | **Monolithe modulaire** |
+| Les frontières métier bougent encore | **Monolithe modulaire** : on déplace une frontière par un refactoring, pas par une migration |
+| On a besoin de transactions entre domaines | **Monolithe modulaire** |
+| Pas de CI/CD, d'observabilité ni d'infrastructure automatisées | **Monolithe modulaire**, le temps de les mettre en place |
+| Une partie a une charge ou une disponibilité très différente du reste | **Extraire ce service-là** : microservice ciblé |
+| De nombreuses équipes doivent livrer indépendamment | **Microservices** |
+| Un domaine a besoin d'une autre stack (ML en Python, temps réel en Rust…) | **Extraire ce service-là** |
+
+## La trajectoire recommandée
+
+```mermaid
+flowchart LR
+  A[Monolithe] -->|frontières, tests d'architecture| B[Monolithe modulaire]
+  B -->|un besoin réel : charge, équipe, techno| C[Extraction ciblée<br/>d'un ou deux services]
+  C -->|plusieurs équipes autonomes, plateforme mature| D[Microservices]
+  B -. reste ici si rien ne pousse à distribuer .-> B
+```
+
+C'est l'esprit de *MonolithFirst* (Fowler, 2015) : commencer simple, rendre les frontières explicites, et ne distribuer **que** ce qui doit l'être. On extrait un module avec le pattern Strangler Fig, sans réécriture big bang.
+
+## Quatre cas réels
+
+| Entreprise | Mouvement | Leçon |
+|---|---|---|
+| [Shopify, 2019](https://shopify.engineering/deconstructing-monolith-designing-software-maximizes-developer-productivity) | Monolithe → **monolithe modulaire** | La modularité sans la complexité du distribué, avec des frontières vérifiées par outil (Packwerk) |
+| [Segment, 2018](https://segment.com/blog/goodbye-microservices/) | Plus de 100 microservices → **1 service** | Des services quasi identiques sans outillage de masse, c'est surtout de la charge |
+| [Prime Video, 2023](https://www.primevideotech.com/video-streaming/scaling-up-the-prime-video-audio-video-monitoring-service-and-reducing-costs-by-90) | Composants distribués → **1 processus** | −90 % de coût : les transferts entre composants coûtaient plus que le calcul |
+| [Uber, 2020](https://www.uber.com/blog/microservice-architecture/) | Environ 2 200 microservices → **regroupés en domaines** (DOMA) | À grande échelle, il faut réintroduire de la structure au-dessus des services |
+
+## Les fiches
+
+- [Modular Monolith](/system/styles/modular-monolith/)
+- [Microservices](/system/styles/microservices/)

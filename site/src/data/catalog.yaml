@@ -1,0 +1,374 @@
+# Catalogue maître : la carte complète de la connaissance.
+#
+# C'est LA source de vérité de l'organisation (voir product.md §6) :
+#   niveau (level) → famille (family) → concept (id)
+# L'URL d'une fiche est /<level>/<family>/<id>/, et son fichier est
+# site/src/content/docs/<level>/<family>/<id>.mdx
+#
+# Un concept listé ici sans fiche écrite apparaît sur le site comme « prévu ».
+# usage : essential | common | specialized | historical
+# alsoIn : autres niveaux où le concept apparaît en « voir aussi » (sans être dupliqué)
+#
+# ⚠ Mettre entre guillemets toute valeur qui contient une virgule ou « : ».
+#   Le chargement (src/lib/catalog.ts) refuse toute entrée mal formée.
+
+levels:
+  - id: fondamentaux
+    num: 0
+    label: Fondamentaux
+    zoom: Les principes valables à tous les niveaux
+    families:
+      - id: principes
+        label: Principes de conception
+        items:
+          - { id: separation-of-concerns, title: Separation of Concerns, fr: Séparation des responsabilités, usage: essential }
+          - { id: coupling-cohesion, title: Coupling & Cohesion, fr: Couplage et cohésion, usage: essential }
+          - { id: information-hiding, title: Information Hiding, fr: Masquage d'information, usage: essential }
+          - { id: solid-srp, title: Single Responsibility Principle, fr: SOLID · S, usage: essential }
+          - { id: solid-ocp, title: Open/Closed Principle, fr: SOLID · O, usage: essential }
+          - { id: solid-lsp, title: Liskov Substitution Principle, fr: SOLID · L, usage: common }
+          - { id: solid-isp, title: Interface Segregation Principle, fr: SOLID · I, usage: common }
+          - { id: solid-dip, title: Dependency Inversion Principle, fr: SOLID · D, usage: essential }
+          - { id: dry-kiss-yagni, title: DRY · KISS · YAGNI, usage: essential }
+          - { id: composition-over-inheritance, title: Composition over Inheritance, fr: Composition plutôt qu'héritage, usage: essential }
+          - { id: law-of-demeter, title: Law of Demeter, fr: Loi de Déméter, usage: common }
+          - { id: tell-dont-ask, title: "Tell, Don't Ask", usage: common }
+      - id: qualites
+        label: Qualités et organisation
+        items:
+          - { id: architecture-characteristics, title: Architecture Characteristics, fr: Caractéristiques d'architecture (« -ilities »), usage: essential }
+          - { id: conways-law, title: Conway's Law, fr: Loi de Conway, usage: essential }
+      - id: distribue
+        label: Réalités du distribué
+        items:
+          - { id: fallacies-of-distributed-computing, title: Fallacies of Distributed Computing, fr: Les 8 illusions du distribué, usage: essential }
+          - { id: cap-pacelc, title: CAP & PACELC, usage: common }
+          - { id: consistency-models, title: Consistency Models, fr: Cohérence forte ou éventuelle, usage: essential }
+          - { id: idempotency, title: Idempotency, fr: Idempotence, usage: essential }
+          - { id: delivery-semantics, title: Delivery Semantics, fr: At-most / at-least / exactly-once, usage: common }
+
+  - id: system
+    num: 1
+    label: Système
+    zoom: Comment les déployables communiquent entre eux, sur le réseau
+    families:
+      - id: styles
+        label: Styles d'architecture système
+        items:
+          - { id: monolith, title: Monolith, fr: Monolithe, usage: essential }
+          - { id: modular-monolith, title: Modular Monolith, fr: Monolithe modulaire, usage: essential, alsoIn: [app] }
+          - { id: n-tier, title: N-tier, fr: N-tiers / client-serveur, usage: common }
+          - { id: service-based, title: Service-Based Architecture, usage: common }
+          - { id: microservices, title: Microservices, usage: essential }
+          - { id: event-driven, title: Event-Driven Architecture, fr: Architecture orientée événements, usage: essential }
+          - { id: web-queue-worker, title: Web-Queue-Worker, usage: common }
+          - { id: serverless, title: Serverless / FaaS, usage: common }
+          - { id: microkernel, title: Microkernel (Plugins), usage: common, alsoIn: [app] }
+          - { id: pipeline, title: Pipes & Filters, fr: Pipeline (batch et stream), usage: common }
+          - { id: space-based, title: Space-Based Architecture, usage: specialized }
+          - { id: cell-based, title: Cell-Based Architecture, fr: Architecture cellulaire, usage: specialized }
+          - { id: micro-frontends, title: Micro-Frontends, usage: specialized }
+          - { id: soa, title: Service-Oriented Architecture (SOA), usage: historical }
+      - id: communication
+        label: Communication et intégration
+        items:
+          - { id: api-gateway, title: API Gateway, usage: essential }
+          - { id: publish-subscribe, title: Publish-Subscribe, usage: essential }
+          - { id: orchestration-vs-choreography, title: Orchestration vs Choreography, usage: essential }
+          - { id: backend-for-frontend, title: Backend for Frontend (BFF), usage: common }
+          - { id: anti-corruption-layer, title: Anti-Corruption Layer, usage: common }
+          - { id: competing-consumers, title: Competing Consumers, usage: common }
+          - { id: queue-based-load-leveling, title: Queue-Based Load Leveling, usage: common }
+          - { id: async-request-reply, title: Asynchronous Request-Reply, usage: common }
+          - { id: service-discovery, title: Service Discovery, usage: common }
+          - { id: sidecar, title: Sidecar, usage: common }
+          - { id: ambassador, title: Ambassador, usage: specialized }
+          - { id: service-mesh, title: Service Mesh, usage: specialized }
+          - { id: priority-queue, title: Priority Queue, usage: specialized }
+          - { id: claim-check, title: Claim Check, usage: specialized }
+      - id: api
+        label: Styles d'API
+        items:
+          - { id: rest, title: REST, usage: essential }
+          - { id: api-versioning, title: API Versioning & Compatibility, fr: Versioning et compatibilité, usage: essential }
+          - { id: grpc, title: gRPC, usage: common }
+          - { id: graphql, title: GraphQL, usage: common }
+          - { id: websocket-sse, title: WebSocket & Server-Sent Events, usage: common }
+          - { id: webhooks, title: Webhooks, usage: common }
+          - { id: async-api, title: Message-Based APIs (AsyncAPI), usage: specialized }
+      - id: data
+        label: Données
+        items:
+          - { id: database-per-service, title: Database per Service, usage: essential }
+          - { id: cqrs, title: CQRS, usage: essential, alsoIn: [app] }
+          - { id: saga, title: Saga, usage: essential }
+          - { id: transactional-outbox, title: Transactional Outbox, usage: essential }
+          - { id: idempotent-consumer, title: Idempotent Consumer (Inbox), usage: essential }
+          - { id: cache-aside, title: Cache-Aside, usage: essential }
+          - { id: shared-database, title: Shared Database, fr: Base partagée (anti-pattern), usage: common }
+          - { id: change-data-capture, title: Change Data Capture, usage: common }
+          - { id: materialized-view, title: Materialized View, usage: common }
+          - { id: read-replicas, title: Read Replicas, usage: common }
+          - { id: sharding, title: Sharding & Partitioning, usage: common }
+          - { id: polyglot-persistence, title: Polyglot Persistence, usage: common }
+          - { id: event-carried-state-transfer, title: Event-Carried State Transfer, usage: common }
+          - { id: compensating-transaction, title: Compensating Transaction, usage: common }
+          - { id: event-sourcing, title: Event Sourcing, usage: specialized }
+      - id: resilience
+        label: Résilience
+        items:
+          - { id: timeout, title: Timeout, usage: essential }
+          - { id: retry, title: Retry (backoff & jitter), usage: essential }
+          - { id: circuit-breaker, title: Circuit Breaker, usage: essential }
+          - { id: rate-limiting, title: Rate Limiting & Throttling, usage: essential }
+          - { id: health-endpoint, title: Health Endpoint Monitoring, usage: essential }
+          - { id: bulkhead, title: Bulkhead, usage: common }
+          - { id: fallback, title: Fallback, usage: common }
+          - { id: load-shedding, title: Load Shedding, usage: specialized }
+          - { id: leader-election, title: Leader Election, usage: specialized }
+      - id: migration
+        label: Migration et modernisation
+        items:
+          - { id: strangler-fig, title: Strangler Fig, usage: essential }
+          - { id: branch-by-abstraction, title: Branch by Abstraction, usage: common }
+          - { id: parallel-run, title: Parallel Run, usage: specialized }
+      - id: ops
+        label: Déploiement et exploitation
+        items:
+          - { id: twelve-factor, title: The Twelve-Factor App, usage: essential }
+          - { id: feature-flags, title: Feature Flags, usage: essential }
+          - { id: external-configuration, title: External Configuration Store, fr: Configuration externalisée, usage: essential }
+          - { id: observability, title: "Observability (logs, metrics, traces)", fr: Observabilité, usage: essential }
+          - { id: blue-green, title: Blue-Green Deployment, usage: common }
+          - { id: canary, title: Canary Release, usage: common }
+          - { id: slo-error-budget, title: SLO & Error Budget, usage: common }
+      - id: security
+        label: Sécurité
+        items:
+          - { id: federated-identity, title: Federated Identity (OAuth 2 / OIDC), usage: essential }
+          - { id: secrets-management, title: Secrets Management, usage: essential }
+          - { id: zero-trust, title: Zero Trust, usage: common }
+          - { id: gatekeeper, title: Gatekeeper, usage: specialized }
+          - { id: valet-key, title: Valet Key, usage: specialized }
+
+  - id: app
+    num: 2
+    label: Application
+    zoom: Comment on range le code à l'intérieur d'un déployable
+    families:
+      - id: styles
+        label: Styles d'architecture applicative
+        items:
+          - { id: layered, title: Layered Architecture, fr: Architecture en couches, usage: essential }
+          - { id: mvc, title: MVC · MVP · MVVM, usage: essential }
+          - { id: hexagonal, title: Hexagonal Architecture (Ports & Adapters), fr: Architecture hexagonale, usage: essential }
+          - { id: clean, title: Clean Architecture, usage: essential }
+          - { id: onion, title: Onion Architecture, usage: common }
+          - { id: vertical-slice, title: Vertical Slice Architecture, usage: common }
+          - { id: functional-core-imperative-shell, title: "Functional Core, Imperative Shell", usage: common }
+          - { id: unidirectional-data-flow, title: Unidirectional Data Flow (Flux · Redux · MVU), usage: common }
+      - id: organisation
+        label: Organisation du code
+        items:
+          - { id: package-by-feature, title: Package by Feature vs by Layer, usage: essential }
+          - { id: module-boundaries, title: Module Boundaries (public API vs internal), fr: Frontières de modules, usage: essential }
+          - { id: bounded-context, title: Bounded Context, usage: essential }
+          - { id: screaming-architecture, title: Screaming Architecture, usage: common }
+          - { id: context-map, title: Context Map, usage: specialized }
+
+  - id: patterns
+    num: 3
+    label: Code
+    zoom: Comment collaborent les classes, les fonctions et les modules
+    families:
+      - id: gof-creational
+        label: GoF · Créationnels
+        items:
+          - { id: factory-method, title: Factory Method, usage: essential }
+          - { id: builder, title: Builder, usage: essential }
+          - { id: abstract-factory, title: Abstract Factory, usage: common }
+          - { id: singleton, title: Singleton, usage: common }
+          - { id: prototype, title: Prototype, usage: specialized }
+      - id: gof-structural
+        label: GoF · Structurels
+        items:
+          - { id: adapter, title: Adapter, usage: essential }
+          - { id: decorator, title: Decorator, usage: essential }
+          - { id: facade, title: Facade, usage: essential }
+          - { id: composite, title: Composite, usage: common }
+          - { id: proxy, title: Proxy, usage: common }
+          - { id: bridge, title: Bridge, usage: specialized }
+          - { id: flyweight, title: Flyweight, usage: specialized }
+      - id: gof-behavioral
+        label: GoF · Comportementaux
+        items:
+          - { id: strategy, title: Strategy, fr: Stratégie, usage: essential }
+          - { id: observer, title: Observer, usage: essential }
+          - { id: iterator, title: Iterator, usage: essential }
+          - { id: command, title: Command, usage: common }
+          - { id: state, title: State, usage: common }
+          - { id: chain-of-responsibility, title: Chain of Responsibility, usage: common }
+          - { id: template-method, title: Template Method, usage: common }
+          - { id: mediator, title: Mediator, usage: common }
+          - { id: visitor, title: Visitor, usage: specialized }
+          - { id: memento, title: Memento, usage: specialized }
+          - { id: interpreter, title: Interpreter, usage: specialized }
+      - id: enterprise
+        label: Enterprise (PoEAA)
+        items:
+          - { id: repository, title: Repository, usage: essential }
+          - { id: service-layer, title: Service Layer, usage: essential }
+          - { id: domain-model, title: Domain Model, usage: essential }
+          - { id: active-record, title: Active Record, usage: essential }
+          - { id: dto, title: Data Transfer Object, usage: essential }
+          - { id: optimistic-pessimistic-lock, title: Optimistic & Pessimistic Lock, fr: Verrou optimiste ou pessimiste, usage: essential }
+          - { id: transaction-script, title: Transaction Script, usage: common }
+          - { id: data-mapper, title: Data Mapper, usage: common }
+          - { id: unit-of-work, title: Unit of Work, usage: common }
+          - { id: gateway, title: Gateway, usage: common }
+          - { id: lazy-load, title: Lazy Load, usage: common }
+          - { id: money, title: Money, usage: common }
+          - { id: identity-map, title: Identity Map, usage: specialized }
+          - { id: query-object, title: Query Object, usage: specialized }
+          - { id: table-module, title: Table Module, usage: historical }
+      - id: ddd
+        label: DDD tactique
+        items:
+          - { id: ubiquitous-language, title: Ubiquitous Language, fr: Langage omniprésent, usage: essential }
+          - { id: entity, title: Entity, usage: essential }
+          - { id: value-object, title: Value Object, usage: essential }
+          - { id: aggregate, title: Aggregate, usage: essential }
+          - { id: domain-event, title: Domain Event, usage: essential }
+          - { id: domain-service, title: Domain Service, usage: common }
+          - { id: specification, title: Specification, usage: common }
+      - id: modern
+        label: Modernes et transverses
+        items:
+          - { id: dependency-injection, title: Dependency Injection, usage: essential }
+          - { id: result-type, title: Result / Either, fr: Gestion d'erreurs par valeur, usage: essential }
+          - { id: middleware, title: Middleware / Pipeline, usage: essential }
+          - { id: null-object, title: Null Object (Special Case), usage: common }
+          - { id: event-bus, title: In-Process Event Bus, fr: Bus d'événements en mémoire, usage: common }
+          - { id: command-handler, title: Command / Query Handlers, usage: common }
+          - { id: plugin, title: Plugin, usage: common }
+          - { id: lazy-initialization, title: Lazy Initialization, usage: common }
+          - { id: memoization, title: Memoization, usage: common }
+          - { id: fluent-interface, title: Fluent Interface, usage: common }
+          - { id: typestate, title: Typestate, usage: specialized }
+          - { id: object-pool, title: Object Pool, usage: specialized }
+      - id: concurrency
+        label: Concurrence
+        items:
+          - { id: future-promise, title: "Futures, Promises & async/await", usage: essential }
+          - { id: producer-consumer, title: Producer-Consumer, usage: essential }
+          - { id: thread-pool, title: Thread Pool, usage: essential }
+          - { id: actor-model, title: Actor Model, usage: common }
+          - { id: fan-out-fan-in, title: Fan-out / Fan-in, usage: common }
+          - { id: backpressure, title: Backpressure, usage: common }
+          - { id: reactor, title: Reactor, usage: specialized }
+          - { id: read-write-lock, title: Read-Write Lock, usage: specialized }
+          - { id: active-object, title: Active Object, usage: specialized }
+      - id: idioms-ts
+        label: Idiomes TypeScript
+        items:
+          - { id: discriminated-unions, title: Discriminated Unions, usage: essential }
+          - { id: exhaustive-checks, title: Exhaustiveness Checking (never), usage: common }
+          - { id: branded-types, title: Branded Types, usage: common }
+          - { id: module-pattern, title: Module Pattern, usage: common }
+      - id: idioms-java
+        label: Idiomes Java
+        items:
+          - { id: static-factory, title: Static Factory Methods, usage: essential }
+          - { id: records, title: Records, usage: essential }
+          - { id: try-with-resources, title: Try-with-resources, usage: essential }
+          - { id: sealed-interfaces, title: Sealed Interfaces, usage: common }
+          - { id: optional, title: Optional, usage: common }
+          - { id: enum-singleton, title: Enum Singleton, usage: common }
+      - id: idioms-python
+        label: Idiomes Python
+        items:
+          - { id: context-manager, title: Context Managers, usage: essential }
+          - { id: python-decorators, title: Decorators (Python), usage: essential }
+          - { id: dataclasses, title: Dataclasses, usage: essential }
+          - { id: protocols, title: Protocols (structural typing), usage: common }
+          - { id: sentinel-object, title: Sentinel Object, usage: common }
+          - { id: global-object, title: Global Object, usage: common }
+          - { id: prebound-method, title: Prebound Method, usage: specialized }
+      - id: idioms-rust
+        label: Idiomes Rust
+        items:
+          - { id: newtype, title: Newtype, usage: essential }
+          - { id: raii-guards, title: RAII Guards, usage: essential }
+          - { id: from-into, title: From / Into conversions, usage: essential }
+          - { id: default-trait, title: The Default Trait, usage: common }
+          - { id: mem-take-replace, title: mem::take / mem::replace, usage: common }
+          - { id: extension-traits, title: Extension Traits, usage: common }
+          - { id: borrowed-arguments, title: Use Borrowed Types for Arguments, usage: common }
+          - { id: fold, title: Fold, usage: specialized }
+      - id: anti-patterns
+        label: Anti-patterns
+        items:
+          - { id: big-ball-of-mud, title: Big Ball of Mud, usage: essential }
+          - { id: god-object, title: God Object, usage: essential }
+          - { id: distributed-monolith, title: Distributed Monolith, fr: Monolithe distribué, usage: essential, alsoIn: [system] }
+          - { id: anemic-domain-model, title: Anemic Domain Model, usage: common }
+          - { id: premature-abstraction, title: Premature Abstraction, usage: common }
+          - { id: service-locator, title: Service Locator, usage: common }
+          - { id: golden-hammer, title: Golden Hammer, usage: common }
+          - { id: clone-to-satisfy-borrow-checker, title: Clone to Satisfy the Borrow Checker, usage: common }
+          - { id: deref-polymorphism, title: Deref Polymorphism, usage: specialized }
+          - { id: lava-flow, title: Lava Flow, usage: specialized }
+
+  - id: ai
+    num: 4
+    label: Applications IA
+    zoom: Construire des applications avec des LLM, du système au code
+    families:
+      - id: architecture
+        label: Architecture d'une app LLM
+        items:
+          - { id: llm-gateway, title: LLM Gateway, usage: essential }
+          - { id: llm-observability, title: LLM Observability, usage: essential }
+          - { id: cost-latency, title: Cost & Latency Management, fr: Maîtrise du coût et de la latence, usage: essential }
+          - { id: model-routing, title: Model Routing, usage: common }
+          - { id: prompt-caching, title: Prompt & Semantic Caching, usage: common }
+          - { id: streaming-responses, title: Streaming Responses, usage: common }
+          - { id: async-llm-jobs, title: Long-Running LLM Jobs, usage: common }
+      - id: rag
+        label: RAG et connaissance
+        items:
+          - { id: rag, title: Retrieval-Augmented Generation, usage: essential }
+          - { id: chunking-indexing, title: Chunking & Indexing, usage: essential }
+          - { id: hybrid-search, title: Hybrid Search, usage: common }
+          - { id: reranking, title: Reranking, usage: common }
+      - id: agents
+        label: Workflows et agents
+        items:
+          - { id: prompt-chaining, title: Prompt Chaining, usage: essential }
+          - { id: tool-use-mcp, title: Tool Use & MCP, usage: essential }
+          - { id: agents, title: Autonomous Agents, fr: Agents autonomes, usage: essential }
+          - { id: routing-workflow, title: Routing Workflow, usage: common }
+          - { id: parallelization, title: "Parallelization (sectioning, voting)", usage: common }
+          - { id: orchestrator-workers, title: Orchestrator-Workers, usage: common }
+          - { id: evaluator-optimizer, title: Evaluator-Optimizer, usage: common }
+      - id: quality
+        label: Qualité et sûreté
+        items:
+          - { id: guardrails, title: Guardrails, usage: essential }
+          - { id: evals, title: Evals (offline & online), usage: essential }
+          - { id: human-in-the-loop, title: Human-in-the-Loop, usage: common }
+
+  - id: decide
+    num: 5
+    label: Décider et documenter
+    zoom: La méthode pour choisir, justifier et garder la trace
+    families:
+      - id: methode
+        label: Méthode
+        items:
+          - { id: tradeoff-analysis, title: Trade-off Analysis, fr: Analyse de compromis, usage: essential }
+          - { id: adr, title: Architecture Decision Record (ADR), usage: essential }
+          - { id: c4-model, title: C4 Model, usage: essential }
+          - { id: fitness-functions, title: Fitness Functions, fr: Tests d'architecture, usage: common }
+          - { id: architecture-review, title: Architecture Review Checklist, fr: Checklist de revue d'architecture, usage: common }
+          - { id: architecture-katas, title: Architecture Katas, usage: specialized }

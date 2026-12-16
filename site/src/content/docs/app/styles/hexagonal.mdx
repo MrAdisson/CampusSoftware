@@ -1,0 +1,177 @@
+---
+title: Hexagonal Architecture (Ports & Adapters)
+description: Isoler le cœur métier de la technique, en le faisant communiquer avec l'extérieur uniquement par des ports qu'il définit lui-même.
+aka: [Ports & Adapters, Ports et adaptateurs]
+tldr: Le métier au centre ne dépend de rien. Il déclare des ports (ce qu'il offre, ce dont il a besoin), et la technique (HTTP, base de données, messages, tests) s'y branche par des adaptateurs interchangeables.
+signals:
+  - Les règles métier sont éparpillées dans les contrôleurs, les requêtes SQL ou les composants du framework
+  - Impossible de tester un cas d'usage sans démarrer une base de données ou un serveur HTTP
+  - Changer de base, de fournisseur de paiement ou de framework demande de réécrire le métier
+  - Le même cas d'usage doit être déclenché par plusieurs canaux (API, CLI, file de messages, cron)
+useWhen:
+  - Le domaine porte une vraie logique métier, qui vivra plus longtemps que les choix techniques
+  - Plusieurs intégrations externes (paiement, email, stockage) susceptibles de changer
+  - On veut des tests rapides et nombreux sur le métier, sans infrastructure
+avoidWhen:
+  - Un CRUD fin au-dessus d'une base, sans règle métier, où les ports ne feraient que recopier le schéma
+  - Un prototype jetable ou un script
+  - "L'équipe ne partage pas la règle de dépendance : sans discipline ni tests d'architecture, la structure s'érode vite"
+contexts: [backend, frontend, mobile]
+seenIn:
+  - where: NestJS
+    how: Modules et injection par token (`@Inject(EVENT_REPOSITORY)`). L'interface est le port, le provider est l'adaptateur.
+  - where: Spring
+    how: Le port est une interface du package `domain`, l'adaptateur un `@Repository` ou un `@RestController` dans `infrastructure`. ArchUnit vérifie la règle.
+  - where: Front-end (React, Angular)
+    how: Le métier et l'état dans des modules purs, les appels API derrière des interfaces injectées. Les composants ne sont que des adaptateurs d'interface.
+  - where: Tests
+    how: "Le premier adaptateur de toute application hexagonale : des fakes en mémoire branchés sur les ports (« test harness » chez Cockburn)"
+tradeoffs:
+  testability: 5
+  evolvability: 5
+  framework_independence: 5
+  simplicity: 2
+  boilerplate: 2
+  onboarding: 3
+related:
+  - { id: clean, rel: confused-with, note: "même règle de dépendance, avec des couches nommées en plus (entities, use cases)" }
+  - { id: onion, rel: confused-with, note: "même famille : dépendances vers le centre, couches concentriques" }
+  - { id: layered, rel: alternative, note: "plus simple, mais le métier dépend de la couche de données" }
+  - { id: vertical-slice, rel: alternative, note: "découpe par fonctionnalité plutôt que par couche technique" }
+  - { id: solid-dip, rel: part-of, note: "les ports appliquent l'inversion de dépendance à l'échelle de l'application" }
+  - { id: adapter, rel: part-of, note: "chaque adaptateur est un Adapter au sens du GoF" }
+  - { id: dependency-injection, rel: combined-with, note: "pour brancher les adaptateurs dans la racine de composition" }
+  - { id: repository, rel: combined-with }
+  - { id: anti-corruption-layer, rel: combined-with, note: "un adaptateur sortant vers un système externe joue souvent ce rôle" }
+  - { id: modular-monolith, rel: evolves-to, note: "un module par contexte, chacun hexagonal à l'intérieur" }
+code:
+  ts: app/hexagonal/ts/src/domain/event.ts
+runnable:
+  path: examples/app/hexagonal/ts
+  command: pnpm start, puis curl -XPOST localhost:3000/events/jazz-2027/reservations -d '{"quantity":2}'
+sources: [cockburn-2005-hexagonal, cockburn-2024-book, garrido-hexagonal, martin-2012-clean, graca-2017-chronicles]
+---
+import { FileTree } from '@astrojs/starlight/components';
+import Snippet from '../../../../components/Snippet.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Dans une architecture en couches classique, la billetterie ressemble souvent à ceci : le contrôleur appelle un service, qui appelle un ORM, qui *définit* les objets métier. **Le métier dépend de la base de données.** Conséquences :
+
+- pour tester « on ne vend pas plus de places que la capacité », il faut une base de données ;
+- la règle se retrouve dupliquée entre le contrôleur (validation), le service et une contrainte SQL ;
+- changer d'ORM ou exposer le même cas d'usage dans une CLI ou un consommateur Kafka demande de tout reprendre.
+
+## Solution
+
+Alistair Cockburn (2005) propose de séparer *l'intérieur* (l'application et son métier) de *l'extérieur* (tout le reste), et de ne les relier que par des **ports** :
+
+- **Port entrant** (*driving*, côté primaire) : ce que l'application **offre**. Exemple : `ReserveSeats`. HTTP, une CLI ou un test l'**appellent**.
+- **Port sortant** (*driven*, côté secondaire) : ce dont l'application **a besoin**, dans **ses** propres termes. Exemple : `EventRepository`. PostgreSQL, un fake en mémoire ou une API l'**implémentent**.
+- **Adaptateur** : la traduction entre un port et une technologie précise.
+
+```mermaid
+flowchart LR
+  subgraph ext_in[Adaptateurs entrants]
+    direction TB
+    HTTP[Contrôleur HTTP]
+    CLI[CLI]
+    TEST[Tests]
+  end
+  subgraph hexagon[Application]
+    direction TB
+    PIN([Port entrant · ReserveSeats])
+    UC[Cas d'usage]
+    DOM[Domaine · Event, Order]
+    POUT([Ports sortants · EventRepository, OrderRepository])
+    PIN --> UC
+    UC --> DOM
+    UC --> POUT
+  end
+  subgraph ext_out[Adaptateurs sortants]
+    direction TB
+    PG[(PostgreSQL)]
+    MEM[(En mémoire)]
+    PAY[API de paiement]
+  end
+  HTTP --> PIN
+  CLI --> PIN
+  TEST --> PIN
+  POUT -. implémenté par .-> PG
+  POUT -. implémenté par .-> MEM
+  POUT -. implémenté par .-> PAY
+```
+
+**La règle qui fait tout** : les dépendances de code pointent **toujours vers l'intérieur**. Les adaptateurs dépendent des ports, et le domaine ne dépend de rien. Pour la base de données, c'est **l'inversion de dépendance** : le port est déclaré à l'intérieur et implémenté à l'extérieur.
+
+### L'arborescence
+
+<FileTree>
+- src/
+  - domain/ le métier pur, sans aucun import technique
+    - event.ts
+    - order.ts
+  - application/
+    - ports/
+      - in.ts **ReserveSeats** (ce que l'app offre)
+      - out.ts **EventRepository**, **OrderRepository**, **Clock** (ce dont elle a besoin)
+    - reserve-seats.ts le cas d'usage
+  - adapters/
+    - in/http.ts HTTP → port entrant
+    - out/in-memory.ts implémentations des ports sortants
+  - main.ts racine de composition : le seul endroit qui assemble tout
+- .dependency-cruiser.cjs la règle de dépendance, vérifiée en CI
+</FileTree>
+
+## Code
+
+Le use case complet est dans `examples/app/hexagonal/ts`, en TypeScript sans framework. *Les variantes NestJS, Spring Boot, FastAPI et Axum, avec le même use case et les mêmes tests de contrat, arrivent en phase 2.*
+
+<Snippet file="app/hexagonal/ts/src/domain/event.ts" region="domain" lang="ts" title="1. Domaine : la règle métier, sans aucune dépendance" />
+
+<Snippet file="app/hexagonal/ts/src/application/ports/in.ts" region="port-in" lang="ts" title="2. Port entrant : ce que l'application offre" />
+
+<Snippet file="app/hexagonal/ts/src/application/ports/out.ts" region="port-out" lang="ts" title="3. Ports sortants : ce dont l'application a besoin, dans ses termes" />
+
+<Snippet file="app/hexagonal/ts/src/application/reserve-seats.ts" region="use-case" lang="ts" title="4. Cas d'usage : orchestre le domaine à travers les ports" />
+
+<Snippet file="app/hexagonal/ts/src/adapters/in/http.ts" region="adapter-in" lang="ts" title="5. Adaptateur entrant : HTTP vers le port" />
+
+<Snippet file="app/hexagonal/ts/src/adapters/out/in-memory.ts" region="adapter-out" lang="ts" title="6. Adaptateur sortant : une implémentation parmi d'autres" />
+
+<Snippet file="app/hexagonal/ts/src/main.ts" region="composition-root" lang="ts" title="7. Racine de composition : on branche les adaptateurs" />
+
+### Le bénéfice, en un test
+
+<Snippet file="app/hexagonal/ts/test/reserve-seats.test.ts" region="test" lang="ts" title="Le cas d'usage testé sans HTTP ni base de données" />
+
+### La règle de dépendance, vérifiée par la CI
+
+Une architecture qui n'est pas vérifiée finit par s'éroder. dependency-cruiser fait échouer le build si le domaine importe un adaptateur :
+
+<Snippet file="app/hexagonal/ts/.dependency-cruiser.cjs" lang="js" title=".dependency-cruiser.cjs" />
+
+```text
+$ pnpm arch     # après avoir ajouté un import d'adaptateur dans src/domain/order.ts
+  error domain-is-pure: src/domain/order.ts → src/adapters/out/in-memory.ts
+x 1 dependency violations (1 errors, 0 warnings).
+```
+
+Équivalents : **ArchUnit** en Java, **import-linter** en Python, et en Rust, des **crates séparées** (le compilateur refuse alors l'import).
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : un métier testable en millisecondes, des choix techniques réversibles, plusieurs canaux d'entrée sur un même cas d'usage, et une frontière claire pour les nouveaux venus (« le métier est dans `domain/` »).
+- **Payé** : plus de fichiers et d'indirections (interface + implémentation + câblage), du *mapping* entre les modèles du domaine et ceux de la persistance ou de l'API, et un vocabulaire à partager dans l'équipe.
+- **Point d'équilibre** : on n'est pas obligé de créer un port pour tout. On commence par les dépendances qui *changent* ou qui *ralentissent les tests* (base, API externes, horloge).
+
+## Pièges courants
+
+- **Des ports qui parlent technique.** `EventRepository.findByQuery(sql)` fuit la base dans le domaine. Un port s'exprime dans le langage du métier : `availableEvents(on: Date)`.
+- **Le domaine anémique.** Si toute la logique est dans le service applicatif et que `Event` n'est qu'un sac de données, on a des ports mais pas de cœur métier (voir <Ref id="anemic-domain-model" />).
+- **Hexagonale partout.** Pour un CRUD sans règle, la structure coûte plus qu'elle ne rapporte. On peut mélanger : hexagonal pour le cœur, simple pour le reste (voir Vertical Slice).
+- **Confondre avec « une interface par classe ».** Les ports sont aux *frontières* de l'application, pas entre chaque classe interne.

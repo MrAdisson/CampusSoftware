@@ -1,0 +1,8 @@
+[package]
+name = "campus-patterns"
+version = "0.1.0"
+edition = "2024"
+description = "Design patterns en Rust idiomatique — domaine billetterie"
+publish = false
+
+[dependencies]

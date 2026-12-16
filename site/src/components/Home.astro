@@ -1,0 +1,63 @@
+---
+/** Accueil : quatre portes d'entrée et la carte des niveaux de zoom. */
+import { getConcepts, levelHref, levels, withBase } from '../lib/catalog';
+
+const concepts = await getConcepts();
+const published = concepts.filter((c) => c.entry);
+const doors = [
+	{ href: '/probleme/', title: 'Par problème', text: 'Je reconnais un symptôme dans mon projet. Qu’est-ce qui y répond ?', kicker: 'J’ai une situation' },
+	{ href: '/comparer/', title: 'Comparer', text: 'Monolithe ou microservices ? Hexagonale ou clean ? Les compromis côte à côte.', kicker: 'J’hésite entre A et B' },
+	{ href: '/patterns/', title: 'Par catalogue', text: 'Je connais le nom ou la famille. Accès direct par niveau de zoom.', kicker: 'Je sais ce que je cherche' },
+	{ href: '/explorer/', title: 'Explorer', text: `Tout le paysage : ${concepts.length} concepts, filtrables par niveau, usage et contexte.`, kicker: 'Je veux apprendre' },
+];
+---
+
+<div class="home">
+	<nav class="doors" aria-label="Portes d’entrée">
+		{doors.map((d) => (
+			<a class="door" href={withBase(d.href)}>
+				<span class="door-kicker">{d.kicker}</span>
+				<span class="door-title">{d.title}</span>
+				<span class="door-text">{d.text}</span>
+			</a>
+		))}
+	</nav>
+
+	<section class="zoom" aria-labelledby="zoom-title">
+		<h2 id="zoom-title">Trois niveaux de zoom, trois sections transverses</h2>
+		<p>Chaque concept est rangé selon l’échelle à laquelle il agit. Si tu connais le niveau, tu sais où chercher.</p>
+		<ol class="zoom-levels">
+			{levels.map((l) => {
+				const all = concepts.filter((c) => c.level.id === l.id);
+				const done = all.filter((c) => c.entry).length;
+				return (
+					<li data-level={l.id}>
+						<a href={levelHref(l.id)}>
+							<span class="zl-num">{l.num}</span>
+							<span class="zl-body">
+								<span class="zl-label">{l.label}</span>
+								<span class="zl-zoom">{l.zoom}</span>
+								<span class="zl-families">{l.families.map((f) => f.label).join(' · ')}</span>
+							</span>
+							<span class="zl-count">{done}/{all.length}</span>
+						</a>
+					</li>
+				);
+			})}
+		</ol>
+	</section>
+
+	{published.length > 0 && (
+		<section class="latest">
+			<h2>Fiches disponibles</h2>
+			<ul class="latest-list">
+				{published.map((c) => (
+					<li data-level={c.level.id}>
+						<a href={c.href}>{c.title}</a>
+						<span>{c.entry!.data.tldr}</span>
+					</li>
+				))}
+			</ul>
+		</section>
+	)}
+</div>

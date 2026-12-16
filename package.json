@@ -1,0 +1,12 @@
+{
+  "name": "campus-software",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "site": "pnpm --filter site dev",
+    "build": "pnpm --filter site build",
+    "preview": "pnpm --filter site preview",
+    "refs": "pnpm --filter ./site refs"
+  },
+  "packageManager": "pnpm@11.24.0"
+}

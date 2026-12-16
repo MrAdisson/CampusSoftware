@@ -1,0 +1,24 @@
+---
+/**
+ * Mention d'un concept dans le texte d'une fiche.
+ *   <Ref id="state" />              → affiche le titre du catalogue
+ *   <Ref id="state">l'état</Ref>    → affiche le texte donné
+ * Fiche publiée : un lien. Fiche prévue : un texte pointillé, qui deviendra un lien
+ * tout seul à la publication. Id inconnu : le build échoue.
+ */
+import { getConcept } from '../lib/catalog';
+
+interface Props {
+	id: string;
+}
+const { id } = Astro.props;
+const concept = await getConcept(id);
+if (!concept) throw new Error(`<Ref id="${id}"> : concept absent du catalogue`);
+const text = Astro.slots.has('default') ? await Astro.slots.render('default') : concept.title;
+---
+
+{concept.entry ? (
+	<a href={concept.href} class="ref" set:html={text} />
+) : (
+	<span class="planned" title="Fiche prévue, pas encore écrite" set:html={text} />
+)}

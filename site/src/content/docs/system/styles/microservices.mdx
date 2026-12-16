@@ -1,0 +1,104 @@
+---
+title: Microservices
+description: Découper un système en services petits, autonomes, déployables indépendamment, chacun propriétaire de ses données.
+aka: [Architecture microservices]
+tldr: Des services déployables indépendamment, organisés autour de capacités métier, propriétaires de leurs données et communiquant par le réseau. On achète l'autonomie des équipes et la scalabilité fine au prix de la complexité d'un système distribué.
+signals:
+  - De nombreuses équipes bloquées par un cycle de livraison commun
+  - Une partie du système a des besoins de charge, de disponibilité ou de technologie radicalement différents du reste
+  - Une panne dans une fonctionnalité secondaire fait tomber l'ensemble
+  - Les frontières métier sont stables et bien comprises
+useWhen:
+  - Plusieurs équipes autonomes, chacune responsable d'un domaine de bout en bout
+  - Des besoins de scalabilité ou de disponibilité très différents selon les domaines
+  - Une maturité DevOps réelle (CI/CD, observabilité, infrastructure automatisée)
+avoidWhen:
+  - Une petite équipe ou un produit dont les frontières métier bougent encore
+  - Pas d'outillage de déploiement, de test et d'observabilité automatisé
+  - "Le besoin réel est de « mettre de l'ordre dans le code » : c'est un problème de modularité, pas de distribution"
+contexts: [backend, infra]
+seenIn:
+  - where: Kubernetes
+    how: Un déploiement par service, avec services, ingress, sidecars et service mesh pour le trafic inter-services
+  - where: Spring Cloud, NestJS microservices
+    how: Découverte de services, configuration centralisée, transports (HTTP, gRPC, Kafka, NATS)
+  - where: Observabilité
+    how: OpenTelemetry pour suivre une requête qui traverse plusieurs services, indispensable dès le deuxième service
+tradeoffs:
+  deployability: 5
+  scalability: 5
+  fault_isolation: 4
+  team_autonomy: 5
+  operational_simplicity: 1
+  cost: 2
+  data_consistency: 2
+  evolvability: 3
+related:
+  - { id: modular-monolith, rel: alternative, note: "la modularité sans la distribution : souvent la bonne première étape" }
+  - { id: service-based, rel: alternative, note: "quelques gros services : un compromis pragmatique" }
+  - { id: distributed-monolith, rel: confused-with, note: "des services qui doivent être déployés ensemble : le pire des deux mondes" }
+  - { id: database-per-service, rel: part-of }
+  - { id: api-gateway, rel: combined-with }
+  - { id: saga, rel: combined-with, note: "pour la cohérence sans transaction distribuée" }
+  - { id: transactional-outbox, rel: combined-with }
+  - { id: circuit-breaker, rel: combined-with }
+  - { id: observability, rel: combined-with }
+  - { id: event-driven, rel: combined-with }
+  - { id: conways-law, rel: part-of, note: "le découpage des services suit (et façonne) celui des équipes" }
+  - { id: strangler-fig, rel: combined-with, note: "la façon de migrer progressivement depuis un monolithe" }
+sources: [lewis-fowler-2014-microservices, microservices-io-microservices, azure-architecture-styles, newman-building-microservices, segment-2018-goodbye, uber-2020-doma, fowler-2015-monolith-first]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+
+## Problème
+
+La billetterie a grandi : six équipes, une ouverture des ventes qui multiplie la charge par 100 sur la réservation (mais pas sur le reste), un moteur de recommandation qu'une équipe veut écrire en Python, et un déploiement hebdomadaire commun qui bloque tout le monde. **Le goulot n'est plus le code, c'est la coordination.**
+
+## Solution
+
+James Lewis et Martin Fowler (2014) décrivent un style plus qu'une recette. Ses caractéristiques communes :
+
+- des services **organisés autour de capacités métier** (catalogue, réservation, paiement), pas de couches techniques ;
+- **déployables indépendamment**, chacun avec son pipeline ;
+- **gouvernance et données décentralisées** : chaque service possède sa base (*database per service*), et aucun autre service n'y accède directement ;
+- des **endpoints intelligents et des tuyaux simples** : HTTP ou messages, sans bus d'intégration « intelligent » ;
+- **conçus pour la panne** : tout appel réseau peut échouer ou ralentir ;
+- une **automatisation** forte de l'infrastructure.
+
+```mermaid
+flowchart LR
+  C[Clients] --> GW[API Gateway]
+  GW --> CAT[Catalogue<br/>TS · NestJS]
+  GW --> BOOK[Réservation<br/>Java · Spring]
+  BOOK -->|HTTP| PAY[Paiement<br/>Python · FastAPI]
+  BOOK -->|événement| BUS{{Broker}}
+  BUS --> NOTIF[Notifications<br/>Rust · Axum]
+  CAT --- DB1[(Base catalogue)]
+  BOOK --- DB2[(Base réservation)]
+  PAY --- DB3[(Base paiement)]
+```
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : livraisons indépendantes par équipe, scalabilité ciblée (on scale la réservation, pas le catalogue), isolation des pannes (si elle est bien conçue), liberté technologique par service.
+- **Payé**, ce qui coûte réellement :
+  - **la distribution** : latence, pannes partielles, timeouts, retries, idempotence ;
+  - **la cohérence** : plus de transaction ACID entre services, donc sagas, outbox et cohérence éventuelle ;
+  - **l'exploitation** : N pipelines, N bases, du tracing distribué, du versioning d'API, des tests de contrat ;
+  - **le coût** : infrastructure, transferts de données, et une équipe plateforme.
+- Le guide Azure le dit sans détour : le succès exige des pratiques de développement et DevOps **matures**.
+
+## Retours d'expérience
+
+- **Segment (2018)** : plus de 100 microservices quasi identiques (un par destination) sont devenus ingérables faute d'outillage pour tester et déployer des changements en masse. La productivité s'est effondrée. L'équipe a tout regroupé dans un seul service et garde des microservices ailleurs, là où ils se justifient.
+- **Uber (2020)** : avec environ 2 200 microservices critiques, Uber a introduit DOMA, qui regroupe les services en *domaines* et en *couches*, chacun exposé par une *gateway*, pour réduire la complexité tout en gardant la flexibilité.
+- **Prime Video (2023)** : un service de monitoring découpé en composants distribués coûtait surtout en *transferts de données* entre eux. Regroupé en un seul processus, il coûte 90 % de moins. Choisir la granularité est une décision de coût.
+
+## Pièges courants
+
+- **Le monolithe distribué** : des services qui partagent une base, ou qui doivent être déployés ensemble. On a alors tous les coûts du distribué sans aucun bénéfice.
+- **Découper trop tôt, ou trop fin.** Les frontières d'un domaine encore mal compris bougent, et bouger une frontière entre services coûte cher. Commencer par un monolithe modulaire (*MonolithFirst*).
+- **Des appels synchrones en chaîne** : A appelle B, qui appelle C, qui appelle D. La disponibilité se multiplie (0,99⁴ ≈ 0,96) et les latences s'additionnent.
+- **Oublier l'organisation.** D'après la loi de Conway, des microservices sans équipes autonomes qui les possèdent deviennent des goulots de coordination.

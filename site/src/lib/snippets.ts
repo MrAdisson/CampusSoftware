@@ -1,0 +1,50 @@
+/**
+ * Extraction des extraits de code depuis examples/ (technical.md §3.4).
+ * Un extrait n'est jamais copié dans une fiche : il est lu au build depuis le code
+ * testé. Région absente ou fichier introuvable = build en échec.
+ */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+export const EXAMPLES_DIR = process.env.EXAMPLES_DIR ?? resolve(process.cwd(), '..', 'examples');
+
+export const LANGS = {
+	ts: { label: 'TypeScript', ec: 'ts' },
+	java: { label: 'Java', ec: 'java' },
+	python: { label: 'Python', ec: 'python' },
+	rust: { label: 'Rust', ec: 'rust' },
+} as const;
+export type Lang = keyof typeof LANGS;
+
+const marker = /^\s*(?:\/\/|#)\s*#(end)?region\b\s*(\S*)/;
+
+function dedent(lines: string[]): string {
+	const indents = lines.filter((l) => l.trim()).map((l) => l.match(/^\s*/)![0].length);
+	const min = indents.length ? Math.min(...indents) : 0;
+	return lines.map((l) => l.slice(min)).join('\n').replace(/^\n+|\n+$/g, '');
+}
+
+/** Retourne le contenu de la région `region` du fichier (chemin relatif à examples/). */
+export function readRegion(file: string, region?: string): string {
+	const path = resolve(EXAMPLES_DIR, file);
+	let text: string;
+	try {
+		text = readFileSync(path, 'utf8');
+	} catch {
+		throw new Error(`Extrait introuvable : examples/${file}`);
+	}
+	const lines = text.split('\n');
+	if (!region) return dedent(lines.filter((l) => !marker.test(l)));
+
+	const start = lines.findIndex((l) => {
+		const m = l.match(marker);
+		return m && !m[1] && m[2] === region;
+	});
+	if (start < 0) throw new Error(`Région « ${region} » absente de examples/${file}`);
+	const end = lines.findIndex((l, i) => {
+		const m = l.match(marker);
+		return i > start && m && m[1] && m[2] === region;
+	});
+	if (end < 0) throw new Error(`Région « ${region} » non fermée dans examples/${file}`);
+	return dedent(lines.slice(start + 1, end).filter((l) => !marker.test(l)));
+}

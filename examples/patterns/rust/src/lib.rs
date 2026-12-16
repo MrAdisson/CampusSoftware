@@ -1,0 +1,4 @@
+//! Design patterns en Rust idiomatique, sur le domaine fil rouge « billetterie ».
+//! Organisation : un module par famille, un fichier par pattern (cf. catalog.yaml).
+
+pub mod gof_behavioral;

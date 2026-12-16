@@ -1,0 +1,15 @@
+---
+/** Un extrait isolé (variante framework, avant/après…), lu depuis examples/. */
+import { Code } from '@astrojs/starlight/components';
+import { readRegion } from '../lib/snippets';
+
+interface Props {
+	file: string;
+	region?: string;
+	lang: string;
+	title?: string;
+}
+const { file, region, lang, title } = Astro.props;
+---
+
+<Code code={readRegion(file, region)} lang={lang} title={title ?? `examples/${file}`} />

@@ -1,0 +1,10 @@
+packages:
+  - site
+  - examples/patterns/ts
+  - examples/app/hexagonal/ts
+allowBuilds:
+  esbuild: true
+# Une seule version de TypeScript dans tout le workspace : dependency-cruiser
+# (tests d'architecture) a besoin de l'API de TS 6, absente de TS 7.
+overrides:
+  typescript: ^6.0.3

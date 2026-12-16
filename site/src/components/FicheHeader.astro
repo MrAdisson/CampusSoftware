@@ -1,0 +1,57 @@
+---
+import type { Concept } from '../lib/catalog';
+import { CONTEXT_LABEL, USAGE_LABEL, levelHref, familyHref } from '../lib/catalog';
+
+interface Props {
+	concept: Concept;
+	data: {
+		title: string;
+		aka: string[];
+		tldr?: string;
+		signals: string[];
+		useWhen: string[];
+		avoidWhen: string[];
+		contexts: string[];
+	};
+}
+const { concept, data } = Astro.props;
+const aka = [concept.fr, ...data.aka].filter((a, i, all) => a && all.indexOf(a) === i);
+---
+
+<header class="fiche-header" data-level={concept.level.id}>
+	<nav class="crumbs" aria-label="Place dans l'organisation">
+		<a href={levelHref(concept.level.id)} class="lvl">{concept.level.num} · {concept.level.label}</a>
+		<span aria-hidden="true">›</span>
+		<a href={familyHref(concept.level.id, concept.family.id)}>{concept.family.label}</a>
+	</nav>
+	<h1 id="_top">{data.title}</h1>
+	{aka.length > 0 && <p class="aka">{aka.join(' · ')}</p>}
+	<div class="badges">
+		<span class={`usage usage-${concept.usage}`}>{USAGE_LABEL[concept.usage]}</span>
+		{data.contexts.map((c) => <span class="ctx">{CONTEXT_LABEL[c]}</span>)}
+	</div>
+
+	<section class="memo" aria-label="Carte mémo">
+		<p class="tldr">{data.tldr}</p>
+		<div class="memo-grid">
+			{data.signals.length > 0 && (
+				<div class="memo-col signals">
+					<h2 class="memo-title">Signaux : y penser quand…</h2>
+					<ul>{data.signals.map((s) => <li>{s}</li>)}</ul>
+				</div>
+			)}
+			{data.useWhen.length > 0 && (
+				<div class="memo-col use">
+					<h2 class="memo-title">Utiliser quand</h2>
+					<ul>{data.useWhen.map((s) => <li>{s}</li>)}</ul>
+				</div>
+			)}
+			{data.avoidWhen.length > 0 && (
+				<div class="memo-col avoid">
+					<h2 class="memo-title">Éviter quand</h2>
+					<ul>{data.avoidWhen.map((s) => <li>{s}</li>)}</ul>
+				</div>
+			)}
+		</div>
+	</section>
+</header>

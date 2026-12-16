@@ -1,0 +1,17 @@
+---
+/** « Où on le rencontre » : la forme du concept dans les frameworks et contextes réels. */
+interface Props {
+	items: { where: string; how: string }[];
+}
+const { items } = Astro.props;
+---
+
+<h2 id="ou-on-le-rencontre">Où on le rencontre</h2>
+<ul class="seen-in">
+	{items.map((i) => (
+		<li>
+			<strong>{i.where}</strong>
+			<span set:html={i.how.replace(/`([^`]+)`/g, '<code>$1</code>')} />
+		</li>
+	))}
+</ul>

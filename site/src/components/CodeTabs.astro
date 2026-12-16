@@ -1,0 +1,47 @@
+---
+/**
+ * Le même extrait dans les 4 langages, en onglets synchronisés sur tout le site :
+ * choisir Rust une fois suffit (syncKey « lang », mémorisé par le navigateur).
+ *
+ * Usage dans une fiche :
+ *   <CodeTabs region="strategy" />                       → fichiers du frontmatter `code`
+ *   <CodeTabs region="x" files={{ java: 'chemin' }} />   → fichier différent pour un langage
+ *   <CodeTabs region="x" regions={{ python: 'y' }} />    → autre région pour un langage
+ *   <CodeTabs region="x" langs={['ts', 'rust']} />       → seulement certains langages
+ *   <Fragment slot="python">Note propre à Python</Fragment>
+ */
+import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
+import { LANGS, readRegion, type Lang } from '../lib/snippets';
+
+interface Props {
+	region?: string;
+	regions?: Partial<Record<Lang, string>>;
+	files?: Partial<Record<Lang, string>>;
+	langs?: Lang[];
+}
+const { region, regions = {}, files = {}, langs } = Astro.props;
+const fromFrontmatter = (Astro.locals.starlightRoute.entry.data.code ?? {}) as Partial<Record<Lang, string>>;
+
+const tabs = (Object.keys(LANGS) as Lang[])
+	.filter((lang) => !langs || langs.includes(lang))
+	.map((lang) => ({ lang, file: files[lang] ?? fromFrontmatter[lang] }))
+	.filter((t): t is { lang: Lang; file: string } => Boolean(t.file))
+	.map((t) => ({ ...t, code: readRegion(t.file, regions[t.lang] ?? region) }));
+
+const notes = Object.fromEntries(
+	await Promise.all(
+		(Object.keys(LANGS) as Lang[]).map(async (l) => [l, Astro.slots.has(l) ? await Astro.slots.render(l) : '']),
+	),
+);
+---
+
+<div class="code-tabs">
+	<Tabs syncKey="lang">
+		{tabs.map((t) => (
+			<TabItem label={LANGS[t.lang].label}>
+				{notes[t.lang] && <div class="lang-note" set:html={notes[t.lang]} />}
+				<Code code={t.code} lang={LANGS[t.lang].ec} title={`examples/${t.file}`} />
+			</TabItem>
+		))}
+	</Tabs>
+</div>

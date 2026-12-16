@@ -1,0 +1,42 @@
+---
+/** Carte d'un niveau : toutes ses familles, toutes ses fiches (écrites ou prévues). */
+import { getConcepts, levels, USAGE_LABEL, USAGE_ORDER } from '../lib/catalog';
+import ConceptTile from './ConceptTile.astro';
+
+interface Props {
+	level: string;
+	/** Affichage resserré (page Explorer). */
+	compact?: boolean;
+	headingLevel?: 2 | 3;
+}
+const { level: levelId, compact = false, headingLevel = 2 } = Astro.props;
+const level = levels.find((l) => l.id === levelId);
+if (!level) throw new Error(`Niveau inconnu : ${levelId}`);
+const concepts = (await getConcepts()).filter((c) => c.level.id === levelId);
+const H = `h${headingLevel}` as 'h2' | 'h3';
+---
+
+<div class="level-map" data-level={level.id}>
+	{!compact && (
+		<p class="legend">
+			{USAGE_ORDER.map((u) => (
+				<span><span class={`dot usage-${u}`} /> {USAGE_LABEL[u]}</span>
+			))}
+			<span><span class="dot planned-dot" /> Fiche prévue</span>
+		</p>
+	)}
+	{level.families.map((family) => {
+		const items = concepts.filter((c) => c.family.id === family.id);
+		const done = items.filter((c) => c.entry).length;
+		return (
+			<section class="family" data-family={family.id}>
+				<H id={family.id} class="family-title">
+					{family.label} <span class="count">{done}/{items.length}</span>
+				</H>
+				<div class:list={['tiles', { compact }]}>
+					{items.map((c) => <ConceptTile concept={c} compact={compact} />)}
+				</div>
+			</section>
+		);
+	})}
+</div>

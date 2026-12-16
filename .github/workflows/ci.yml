@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  typescript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 26, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @campus/patterns-ts test
+      - run: pnpm --filter @campus/patterns-ts typecheck
+      - name: Hexagonale — tests, types et règle de dépendance
+        run: |
+          pnpm --filter @campus/app-hexagonal-ts test
+          pnpm --filter @campus/app-hexagonal-ts typecheck
+          pnpm --filter @campus/app-hexagonal-ts arch
+
+  java:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: examples/patterns/java } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 25 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew test
+
+  python:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: examples/patterns/python } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - run: uv run pytest
+      - run: uv run ruff check . && uv run ruff format --check .
+
+  rust:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: examples/patterns/rust } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "clippy, rustfmt" }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: examples/patterns/rust }
+      - run: cargo test
+      - run: cargo clippy -- -D warnings
+      - run: cargo fmt --check
+
+  site:
+    # Le build échoue si : frontmatter invalide, concept hors catalogue, source inconnue,
+    # moins de 2 sources, relation vers un concept inexistant, région de code introuvable.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 26, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter site refs --strict   # concept cité en texte brut au lieu de <Ref>
+      - run: pnpm --filter site build
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with: { path: site/dist }
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: [typescript, java, python, rust, site]
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.deployment.outputs.page_url }}" }
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

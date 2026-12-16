@@ -1,0 +1,234 @@
+# Bibliographie centrale. Une fiche cite des ids, jamais des URL en dur.
+# Recherche et statut de vérification : docs/research/references.md
+# type : article | book | doc | case-study | talk
+# origin: true → source d'origine du concept, citée en premier
+
+# ── Design patterns ───────────────────────────────────────────────
+gof-1994:
+  title: "Design Patterns: Elements of Reusable Object-Oriented Software"
+  author: Gamma, Helm, Johnson, Vlissides (« Gang of Four »)
+  year: 1994
+  url: https://www.oreilly.com/library/view/design-patterns-elements/0201633612/
+  type: book
+  origin: true
+refactoring-guru-catalog:
+  title: Catalogue des design patterns
+  author: Refactoring.Guru (Alexander Shvets)
+  url: https://refactoring.guru/design-patterns/catalog
+  type: doc
+  note: 22 patterns ; Interpreter n'y figure pas.
+refactoring-guru-strategy:
+  title: Strategy
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/strategy
+  type: doc
+norvig-1996:
+  title: Design Patterns in Dynamic Languages
+  author: Peter Norvig
+  year: 1996
+  url: https://norvig.com/design-patterns/
+  type: talk
+  note: 16 des 23 patterns GoF deviennent invisibles ou plus simples avec des fonctions et des types de première classe.
+python-patterns-guide:
+  title: Python Design Patterns
+  author: Brandon Rhodes
+  url: https://python-patterns.guide/
+  type: doc
+rust-patterns:
+  title: Rust Design Patterns
+  author: rust-unofficial
+  url: https://rust-unofficial.github.io/patterns/
+  type: doc
+rust-patterns-strategy:
+  title: Strategy (aka Policy)
+  author: rust-unofficial
+  url: https://rust-unofficial.github.io/patterns/patterns/behavioural/strategy.html
+  type: doc
+patterns-dev:
+  title: patterns.dev
+  author: Lydia Hallie & Addy Osmani
+  url: https://www.patterns.dev/
+  type: doc
+poeaa-catalog:
+  title: Catalog of Patterns of Enterprise Application Architecture
+  author: Martin Fowler
+  year: 2002
+  url: https://martinfowler.com/eaaCatalog/
+  type: doc
+  origin: true
+effective-java:
+  title: Effective Java (3e éd.)
+  author: Joshua Bloch
+  year: 2018
+  url: https://www.oreilly.com/library/view/effective-java-3rd/9780134686097/
+  type: book
+
+# ── Architecture applicative ──────────────────────────────────────
+cockburn-2005-hexagonal:
+  title: Hexagonal Architecture
+  author: Alistair Cockburn
+  year: 2005
+  url: https://alistair.cockburn.us/hexagonal-architecture/
+  type: article
+  origin: true
+cockburn-2024-book:
+  title: Hexagonal Architecture Explained
+  author: Alistair Cockburn & Juan Manuel Garrido de Paz
+  year: 2024
+  url: https://alistaircockburn.com/Articles/Hexagonal-Architecture
+  type: book
+garrido-hexagonal:
+  title: Hexagonal Architecture — What is it?
+  author: Juan Manuel Garrido de Paz
+  url: https://jmgarridopaz.github.io/content/whathais.html
+  type: article
+palermo-2008-onion:
+  title: "The Onion Architecture: part 1"
+  author: Jeffrey Palermo
+  year: 2008
+  url: https://jeffreypalermo.com/2008/07/the-onion-architecture-part-1/
+  type: article
+  origin: true
+martin-2012-clean:
+  title: The Clean Architecture
+  author: Robert C. Martin
+  year: 2012
+  url: https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
+  type: article
+  origin: true
+martin-2011-screaming:
+  title: Screaming Architecture
+  author: Robert C. Martin
+  year: 2011
+  url: https://blog.cleancoder.com/uncle-bob/2011/09/30/Screaming-Architecture.html
+  type: article
+  origin: true
+bogard-2018-vsa:
+  title: Vertical Slice Architecture
+  author: Jimmy Bogard
+  year: 2018
+  url: https://jimmybogard.com/vertical-slice-architecture/
+  type: article
+  origin: true
+graca-2017-chronicles:
+  title: Onion Architecture (Software Architecture Chronicles)
+  author: Herberto Graça
+  year: 2017
+  url: https://herbertograca.com/2017/09/21/onion-architecture/
+  type: article
+spring-modulith:
+  title: Spring Modulith — Reference Documentation
+  author: Spring
+  url: https://docs.spring.io/spring-modulith/reference/
+  type: doc
+
+# ── Architecture système ──────────────────────────────────────────
+lewis-fowler-2014-microservices:
+  title: Microservices
+  author: James Lewis & Martin Fowler
+  year: 2014
+  url: https://martinfowler.com/articles/microservices.html
+  type: article
+  origin: true
+fowler-2015-monolith-first:
+  title: MonolithFirst
+  author: Martin Fowler
+  year: 2015
+  url: https://martinfowler.com/bliki/MonolithFirst.html
+  type: article
+fowler-2017-event-driven:
+  title: What do you mean by “Event-Driven”?
+  author: Martin Fowler
+  year: 2017
+  url: https://martinfowler.com/articles/201701-event-driven.html
+  type: article
+microservices-io-patterns:
+  title: A pattern language for microservices
+  author: Chris Richardson
+  url: https://microservices.io/patterns/
+  type: doc
+microservices-io-microservices:
+  title: "Pattern: Microservice Architecture"
+  author: Chris Richardson
+  url: https://microservices.io/patterns/microservices
+  type: doc
+azure-architecture-styles:
+  title: Architecture styles
+  author: Microsoft Azure Architecture Center
+  url: https://learn.microsoft.com/azure/architecture/guide/architecture-styles/
+  type: doc
+azure-cloud-patterns:
+  title: Cloud Design Patterns
+  author: Microsoft Azure Architecture Center
+  url: https://learn.microsoft.com/azure/architecture/patterns/
+  type: doc
+aws-cell-based:
+  title: Reducing the Scope of Impact with Cell-Based Architecture
+  author: AWS Well-Architected
+  year: 2023
+  url: https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html
+  type: doc
+richards-ford-fundamentals:
+  title: Fundamentals of Software Architecture (2e éd.)
+  author: Mark Richards & Neal Ford
+  year: 2025
+  url: https://www.oreilly.com/library/view/fundamentals-of-software/9781098175504/
+  type: book
+newman-building-microservices:
+  title: Building Microservices (2e éd.)
+  author: Sam Newman
+  year: 2021
+  url: https://www.oreilly.com/library/view/building-microservices-2nd/9781492034018/
+  type: book
+
+# ── Retours d'expérience ──────────────────────────────────────────
+segment-2018-goodbye:
+  title: "Goodbye Microservices: From 100s of problem children to 1 superstar"
+  author: Alexandra Noonan (Segment)
+  year: 2018
+  url: https://segment.com/blog/goodbye-microservices/
+  type: case-study
+prime-video-2023:
+  title: Scaling up the Prime Video audio/video monitoring service and reducing costs by 90%
+  author: Marcin Kolny (Prime Video)
+  year: 2023
+  url: https://www.primevideotech.com/video-streaming/scaling-up-the-prime-video-audio-video-monitoring-service-and-reducing-costs-by-90
+  type: case-study
+prime-video-2023-infoq:
+  title: Prime Video Switched from Serverless to EC2 and ECS to Save Costs (InfoQ)
+  author: InfoQ
+  year: 2023
+  url: https://www.infoq.com/news/2023/05/prime-ec2-ecs-saves-costs/
+  type: case-study
+shopify-2019-deconstructing:
+  title: "Deconstructing the Monolith: Designing Software that Maximizes Developer Productivity"
+  author: Kirsten Westeinde (Shopify)
+  year: 2019
+  url: https://shopify.engineering/deconstructing-monolith-designing-software-maximizes-developer-productivity
+  type: case-study
+shopify-packwerk:
+  title: Enforcing Modularity in Rails Apps with Packwerk
+  author: Shopify Engineering
+  url: https://shopify.engineering/enforcing-modularity-rails-apps-packwerk
+  type: case-study
+uber-2020-doma:
+  title: Introducing Domain-Oriented Microservice Architecture
+  author: Adam Gluck (Uber)
+  year: 2020
+  url: https://www.uber.com/blog/microservice-architecture/
+  type: case-study
+
+# ── Décider et documenter ─────────────────────────────────────────
+nygard-2011-adr:
+  title: Documenting Architecture Decisions
+  author: Michael Nygard
+  year: 2011
+  url: https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions
+  type: article
+  origin: true
+c4-model:
+  title: The C4 model for visualising software architecture
+  author: Simon Brown
+  url: https://c4model.com/
+  type: doc
+  origin: true

@@ -1,0 +1,85 @@
+#!/usr/bin/env node
+/**
+ * pnpm refs : ce qu'il reste à relier entre les fiches.
+ *
+ *   1. Noms de concepts écrits en texte brut → à transformer en <Ref id="…" />
+ *   2. Fiches prévues les plus citées → les plus attendues, à écrire en priorité
+ *   3. Réciprocité : A cite B (publiée), B ne cite pas A → à vérifier dans B
+ *
+ * Avec --strict, le script échoue s'il reste des mentions en texte brut (pour la CI).
+ * Les liens eux-mêmes n'ont jamais besoin d'être repris à la main : <Ref> et `related`
+ * deviennent des liens tout seuls à la publication de la fiche cible.
+ */
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { parse } from 'yaml';
+import { citedIds, plainMentions } from '../src/lib/refs.mjs';
+
+const root = new URL('..', import.meta.url).pathname;
+const docsDir = join(root, 'src/content/docs');
+const strict = process.argv.includes('--strict');
+
+const concepts = parse(readFileSync(join(root, 'src/data/catalog.yaml'), 'utf8')).levels.flatMap((l) =>
+	l.families.flatMap((f) => f.items.map((i) => ({ ...i, key: `${l.id}/${f.id}/${i.id}` }))),
+);
+const byId = new Map(concepts.map((c) => [c.id, c]));
+
+const walk = (dir) =>
+	readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+		e.isDirectory() ? walk(join(dir, e.name)) : /\.mdx?$/.test(e.name) ? [join(dir, e.name)] : [],
+	);
+
+// Une fiche = un fichier docs/<level>/<family>/<id>.mdx présent dans le catalogue.
+const fiches = walk(docsDir)
+	.map((file) => {
+		const key = relative(docsDir, file).replace(/\.mdx?$/, '');
+		const concept = concepts.find((c) => c.key === key);
+		if (!concept) return null;
+		const [, fm = '', body = ''] = readFileSync(file, 'utf8').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? [];
+		const data = parse(fm) ?? {};
+		return { concept, file: relative(root, file), related: data.related ?? [], body };
+	})
+	.filter(Boolean);
+const published = new Set(fiches.map((f) => f.concept.id));
+
+const bold = (s) => `\x1b[1m${s}\x1b[0m`;
+const dim = (s) => `\x1b[2m${s}\x1b[0m`;
+
+// 1. Mentions en texte brut
+console.log(bold('\n1. Concepts cités en texte brut (à remplacer par <Ref id="…" />)'));
+let plain = 0;
+for (const f of fiches) {
+	const cited = new Set(citedIds(f));
+	const found = plainMentions(f.body, concepts, f.concept.id).filter((m) => !cited.has(m.id));
+	if (found.length === 0) continue;
+	plain += found.length;
+	console.log(`   ${f.file}`);
+	for (const m of found) console.log(`     « ${m.name} » → <Ref id="${m.id}" />`);
+}
+if (plain === 0) console.log(dim('   rien à signaler'));
+
+// 2. Fiches prévues les plus attendues
+console.log(bold('\n2. Fiches prévues les plus citées (à écrire en priorité)'));
+const wanted = new Map();
+for (const f of fiches)
+	for (const id of citedIds(f))
+		if (!published.has(id)) wanted.set(id, [...(wanted.get(id) ?? []), f.concept.id]);
+const ranking = [...wanted].sort((a, b) => b[1].length - a[1].length);
+for (const [id, by] of ranking)
+	console.log(`   ${String(by.length).padStart(2)} × ${byId.get(id)?.title ?? id} ${dim(`(${id}) ← ${by.join(', ')}`)}`);
+if (ranking.length === 0) console.log(dim('   rien à signaler'));
+
+// 3. Réciprocité
+console.log(bold('\n3. Réciprocité (la fiche citée pourrait citer en retour)'));
+let recip = 0;
+const citesOf = new Map(fiches.map((f) => [f.concept.id, new Set(citedIds(f))]));
+for (const f of fiches)
+	for (const id of citesOf.get(f.concept.id))
+		if (published.has(id) && !citesOf.get(id).has(f.concept.id)) {
+			recip++;
+			console.log(`   ${byId.get(id).title} ne cite pas ${f.concept.title} ${dim('(lien retour affiché automatiquement en attendant)')}`);
+		}
+if (recip === 0) console.log(dim('   rien à signaler'));
+
+console.log(dim(`\n${fiches.length} fiches publiées sur ${concepts.length} concepts.\n`));
+if (strict && plain > 0) process.exit(1);

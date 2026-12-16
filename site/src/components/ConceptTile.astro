@@ -1,0 +1,32 @@
+---
+import type { Concept } from '../lib/catalog';
+import { USAGE_LABEL } from '../lib/catalog';
+
+interface Props {
+	concept: Concept;
+	compact?: boolean;
+}
+const { concept: c, compact = false } = Astro.props;
+const published = Boolean(c.entry);
+const contexts = (c.entry?.data.contexts ?? []).join(' ');
+const Tag = published ? 'a' : 'div';
+---
+
+<Tag
+	class:list={['tile', { planned: !published, compact }]}
+	href={published ? c.href : undefined}
+	data-level={c.level.id}
+	data-family={c.family.id}
+	data-usage={c.usage}
+	data-status={published ? 'published' : 'planned'}
+	data-contexts={contexts}
+	data-search={[c.title, c.fr, ...(c.entry?.data.aka ?? []), c.entry?.data.tldr].filter(Boolean).join(' ').toLowerCase()}
+>
+	<span class="tile-head">
+		<span class={`dot usage-${c.usage}`} title={USAGE_LABEL[c.usage]} />
+		<span class="tile-title">{c.title}</span>
+	</span>
+	{!compact && c.fr && <span class="tile-fr">{c.fr}</span>}
+	{!compact && published && <span class="tile-tldr">{c.entry!.data.tldr}</span>}
+	{!published && <span class="tile-status">prévu</span>}
+</Tag>

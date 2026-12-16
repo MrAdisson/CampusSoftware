@@ -1,0 +1,19 @@
+{
+  "name": "@campus/app-hexagonal-ts",
+  "private": true,
+  "type": "module",
+  "description": "Use case « réserver des places » en architecture hexagonale (Ports & Adapters), TypeScript sans framework",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "arch": "node scripts/arch.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "dependency-cruiser": "^18.9.1",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

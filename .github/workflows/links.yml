@@ -1,0 +1,27 @@
+name: Liens des sources
+
+# Les sources sont au cœur du produit : un lien mort est un bug.
+on:
+  pull_request:
+    paths: ["site/src/data/sources.yaml", "site/src/content/**", "docs/**"]
+  schedule:
+    - cron: "0 6 * * 1" # chaque lundi
+  workflow_dispatch:
+
+jobs:
+  lychee:
+    runs-on: ubuntu-latest
+    permissions: { issues: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: lycheeverse/lychee-action@v2
+        id: lychee
+        with:
+          args: --no-progress --max-retries 3 --accept 200,206,403,429 site/src/data/sources.yaml site/src/content docs
+          fail: ${{ github.event_name == 'pull_request' }}
+      - if: steps.lychee.outputs.exit_code != 0 && github.event_name == 'schedule'
+        uses: peter-evans/create-issue-from-file@v5
+        with:
+          title: Liens de sources cassés
+          content-filepath: ./lychee/out.md
+          labels: sources

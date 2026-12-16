@@ -1,0 +1,125 @@
+---
+/**
+ * Corps de page. Pour une fiche, encadre le contenu MDX des blocs générés depuis le
+ * frontmatter : « Où on le rencontre » avant, puis relations, projet exécutable et
+ * sources après. Le gabarit reste identique d'une fiche à l'autre.
+ */
+import '@astrojs/starlight/style/markdown.css';
+import SeenIn from '../SeenIn.astro';
+import Relations from '../Relations.astro';
+import Sources from '../Sources.astro';
+import Backlinks from '../Backlinks.astro';
+import { conceptForEntry } from '../../lib/catalog';
+
+const { entry } = Astro.locals.starlightRoute;
+const d = entry.data;
+const isFiche = Boolean(d.tldr);
+const concept = isFiche ? await conceptForEntry(entry.id) : undefined;
+---
+
+<div class="sl-markdown-content">
+	{isFiche && d.seenIn.length > 0 && <SeenIn items={d.seenIn} />}
+	<slot />
+	{isFiche && d.runnable && (
+		<>
+			<h2 id="projet-executable">Projet exécutable</h2>
+			<p>
+				Dossier <code>{d.runnable.path}</code>, à lancer avec <code>{d.runnable.command}</code>
+			</p>
+		</>
+	)}
+	{isFiche && d.related.length > 0 && <Relations related={d.related} />}
+	{concept && <Backlinks id={concept.id} exclude={d.related.map((r) => r.id)} />}
+	{isFiche && <Sources ids={d.sources} />}
+</div>
+
+<script>
+	// Code long : on replie l'affichage au-delà de FOLD_AFTER lignes, sans rien couper.
+	// On compte les lignes plutôt que la hauteur : les onglets cachés n'ont pas de hauteur.
+	const FOLD_AFTER = 26;
+	for (const block of document.querySelectorAll<HTMLElement>('.sl-markdown-content .expressive-code')) {
+		const lines = block.querySelectorAll('.ec-line').length;
+		if (lines <= FOLD_AFTER) continue;
+		block.classList.add('is-folded');
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.className = 'code-fold';
+		const label = () => (block.classList.contains('is-folded') ? `Afficher les ${lines} lignes` : 'Replier');
+		button.textContent = label();
+		button.setAttribute('aria-expanded', 'false');
+		button.addEventListener('click', () => {
+			const folded = block.classList.toggle('is-folded');
+			button.textContent = label();
+			button.setAttribute('aria-expanded', String(!folded));
+			if (folded) block.scrollIntoView({ block: 'nearest' });
+		});
+		block.after(button);
+	}
+</script>
+
+<script>
+	// Les schémas Mermaid sont rendus côté client, et seulement si la page en contient.
+	// Mermaid fige les couleurs dans le SVG : on garde la source et on redessine à chaque
+	// changement de thème (sélecteur Starlight ou préférence système en mode auto).
+	const blocks = [...document.querySelectorAll<HTMLElement>('pre.mermaid')];
+	if (blocks.length > 0) {
+		const { default: mermaid } = await import('mermaid');
+		const sources = blocks.map((b) => b.textContent ?? '');
+		const font = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
+		const palettes = {
+			dark: {
+				background: '#0b1120',
+				primaryColor: '#1e293b',
+				primaryTextColor: '#e2e8f0',
+				primaryBorderColor: '#64748b',
+				lineColor: '#94a3b8',
+				secondaryColor: '#312e81',
+				tertiaryColor: '#111827',
+				clusterBkg: '#111827',
+				clusterBorder: '#334155',
+				edgeLabelBackground: '#0b1120',
+			},
+			light: {
+				background: '#ffffff',
+				primaryColor: '#eef2ff',
+				primaryTextColor: '#1e1b4b',
+				primaryBorderColor: '#6366f1',
+				lineColor: '#475569',
+				secondaryColor: '#fef3c7',
+				tertiaryColor: '#f8fafc',
+				clusterBkg: '#f8fafc',
+				clusterBorder: '#cbd5e1',
+				edgeLabelBackground: '#ffffff',
+			},
+		};
+
+		// Les rendus s'enchaînent : un changement de thème pendant un rendu attend la fin de celui-ci.
+		let rendering: Promise<void> = Promise.resolve();
+		const render = () => {
+			rendering = rendering.then(() => {
+				const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+				mermaid.initialize({
+					startOnLoad: false,
+					theme: 'base',
+					fontFamily: font,
+					themeVariables: { ...palettes[theme], fontFamily: font, fontSize: '15px' },
+				});
+				blocks.forEach((b, i) => {
+					b.removeAttribute('data-processed');
+					b.textContent = sources[i];
+				});
+				return mermaid.run({ nodes: blocks });
+			});
+		};
+
+		render();
+		let current = document.documentElement.dataset.theme;
+		new MutationObserver(() => {
+			const next = document.documentElement.dataset.theme;
+			if (next !== current) {
+				current = next;
+				render();
+			}
+		}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+	}
+</script>

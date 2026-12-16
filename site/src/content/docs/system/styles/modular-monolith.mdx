@@ -1,0 +1,112 @@
+---
+title: Modular Monolith
+description: Un seul déployable, découpé en modules métier aux frontières strictes et vérifiées.
+aka: [Monolithe modulaire, Modulith]
+tldr: Un seul déployable et une seule base, mais découpés en modules métier qui ne communiquent que par leurs API publiques. On a la simplicité d'exploitation du monolithe et l'essentiel de la modularité des microservices.
+signals:
+  - Le monolithe devient une « big ball of mud » où tout appelle tout
+  - On envisage les microservices surtout pour « mettre de l'ordre », pas pour des besoins d'échelle ou d'équipes indépendantes
+  - Plusieurs équipes travaillent dans le même code et se marchent dessus
+  - On veut garder la possibilité d'extraire un service plus tard, sans payer la distribution tout de suite
+useWhen:
+  - Nouveau produit dont les frontières métier ne sont pas encore stabilisées
+  - Une à quelques équipes, sans besoin de déployer ou de scaler les parties indépendamment
+  - On veut des transactions ACID entre domaines, et des refactorings transverses faciles
+avoidWhen:
+  - Des parties ont des besoins de scalabilité, de disponibilité ou de technologie très différents
+  - De nombreuses équipes doivent livrer en production de façon totalement indépendante
+  - Le langage ou la plateforme n'offre aucun moyen de faire respecter les frontières (elles s'éroderont)
+contexts: [backend]
+seenIn:
+  - where: Spring Modulith
+    how: Un module par sous-package, `ApplicationModules.verify()` en test, des événements entre modules, des tests isolés par module avec `@ApplicationModuleTest`
+  - where: Ruby on Rails (Shopify)
+    how: Des « packs » et l'outil Packwerk pour interdire les dépendances non déclarées entre composants
+  - where: .NET
+    how: Un projet par module, des références contrôlées, des tests d'architecture (ArchUnitNET, NetArchTest)
+  - where: TypeScript / Nx, Turborepo
+    how: Des bibliothèques par domaine et des règles de frontières entre tags (`@nx/enforce-module-boundaries`)
+tradeoffs:
+  operational_simplicity: 5
+  cost: 5
+  data_consistency: 5
+  evolvability: 4
+  deployability: 2
+  scalability: 2
+  fault_isolation: 2
+  team_autonomy: 3
+related:
+  - { id: microservices, rel: evolves-to, note: "un module aux frontières propres s'extrait en service quand un vrai besoin apparaît" }
+  - { id: monolith, rel: alternative, note: "le même déployable, sans frontières internes" }
+  - { id: service-based, rel: alternative, note: "étape intermédiaire : quelques gros services, souvent une base partagée" }
+  - { id: big-ball-of-mud, rel: confused-with, note: "ce que devient un monolithe sans frontières" }
+  - { id: module-boundaries, rel: part-of }
+  - { id: bounded-context, rel: part-of, note: "un module par bounded context" }
+  - { id: hexagonal, rel: combined-with, note: "chaque module peut être hexagonal à l'intérieur" }
+  - { id: event-bus, rel: combined-with, note: "les modules se notifient par événements internes" }
+  - { id: fitness-functions, rel: combined-with, note: "les frontières sont vérifiées par des tests d'architecture" }
+sources: [shopify-2019-deconstructing, shopify-packwerk, spring-modulith, fowler-2015-monolith-first, richards-ford-fundamentals, prime-video-2023]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+
+## Problème
+
+La billetterie démarre en monolithe : c'est le bon choix. Deux ans plus tard, le code de **paiement** lit directement les tables du **catalogue**, les **notifications** appellent des méthodes internes des **commandes**, et un changement de tarification casse l'envoi d'emails. On parle alors de « passer aux microservices ». Mais le vrai problème n'est pas le nombre de déployables : **ce sont les frontières absentes**.
+
+## Solution
+
+On garde **un seul déployable** (et en général une seule base), mais on le découpe en **modules métier** :
+
+- chaque module expose une **API publique** (interfaces, événements) et cache le reste ;
+- un module ne lit **jamais** les tables d'un autre module ;
+- les dépendances entre modules sont **déclarées** et **vérifiées automatiquement** (tests d'architecture, outils comme Spring Modulith ou Packwerk) ;
+- les réactions asynchrones passent par des **événements internes** (« commande payée » → notification).
+
+```mermaid
+flowchart TB
+  subgraph deploy["Un seul déployable · une seule base"]
+    direction LR
+    subgraph catalog[Catalogue]
+      CAPI[API publique]
+      CINT[interne]
+    end
+    subgraph booking[Réservation]
+      BAPI[API publique]
+      BINT[interne]
+    end
+    subgraph payment[Paiement]
+      PAPI[API publique]
+      PINT[interne]
+    end
+    subgraph notif[Notifications]
+      NAPI[API publique]
+      NINT[interne]
+    end
+    BINT -->|appel| CAPI
+    BINT -->|appel| PAPI
+    PINT -.->|événement « commande payée »| NAPI
+  end
+  BINT -. interdit, et vérifié en CI .-x CINT
+```
+
+Shopify a choisi cette voie en 2019 pour son monolithe Rails, plutôt que les microservices : un système où *tout le code fait tourner une seule application* avec des *frontières strictement imposées entre les domaines*.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : une seule chose à déployer, observer et faire tourner ; des appels en mémoire, sans latence réseau ni panne partielle ; des transactions ACID entre modules ; des refactorings transverses dans l'IDE ; un coût d'infrastructure minimal.
+- **Payé** : tout se déploie et se scale *ensemble* ; une fuite mémoire dans un module fait tomber tous les autres ; une seule stack technique ; les frontières demandent un outillage et une vigilance constants.
+- **L'option gardée** : un module aux frontières propres, qui ne partage pas ses tables, s'**extrait** en microservice le jour où un besoin réel apparaît (scalabilité, équipe, technologie). C'est l'esprit du *MonolithFirst* de Fowler.
+
+## Retours d'expérience
+
+- **Shopify (2019)** a écarté les microservices à cause de la complexité d'un système distribué, et a investi dans la modularisation de son monolithe, puis dans Packwerk pour faire respecter les frontières. Dix-huit mois plus tard, l'équipe dit garder les idées d'origine, alors que presque tous les détails ont changé.
+- **Prime Video (2023)** a regroupé en un seul processus les composants distribués d'un service de monitoring vidéo, et réduit son coût d'infrastructure de plus de 90 %. Attention à la portée de ce cas : c'est un monolithe *à l'échelle d'un service*, pas le retour de tout Prime Video à un monolithe.
+
+## Pièges courants
+
+- **Des frontières déclarées mais jamais vérifiées.** Sans test d'architecture, le monolithe modulaire redevient une big ball of mud en quelques mois.
+- **Partager les tables.** Si le module Paiement fait un `JOIN` sur les tables du Catalogue, l'extraction future est impossible et les modules ne sont que des dossiers.
+- **Découper par couche technique** (`controllers/`, `services/`, `repositories/`) au lieu de découper par domaine : ce sont les modules *métier* qui comptent.
+- **Des événements internes pour tout.** Les appels directs à l'API publique d'un module sont plus simples à suivre. On réserve les événements aux vraies réactions asynchrones.

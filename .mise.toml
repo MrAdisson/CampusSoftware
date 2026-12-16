@@ -1,0 +1,40 @@
+# Toolchains et tâches du monorepo (technical.md §6).
+# Installation : brew install mise && mise install
+[tools]
+node = "26"
+pnpm = "11"
+java = "temurin-25"
+python = "3.13"
+uv = "latest"
+rust = "stable"
+
+[tasks.setup]
+description = "Installe toutes les dépendances"
+run = [
+  "pnpm install",
+  "cd examples/patterns/python && uv sync",
+]
+
+[tasks.site]
+description = "Serveur de dev du site"
+run = "pnpm --filter site dev"
+
+[tasks.build]
+description = "Build du site (valide aussi le catalogue, les sources et les extraits de code)"
+run = "pnpm --filter site build"
+
+[tasks."test:ts"]
+run = ["pnpm --filter @campus/patterns-ts test", "pnpm --filter @campus/patterns-ts typecheck", "pnpm --filter @campus/app-hexagonal-ts test", "pnpm --filter @campus/app-hexagonal-ts typecheck", "pnpm --filter @campus/app-hexagonal-ts arch"]
+
+[tasks."test:java"]
+run = "cd examples/patterns/java && ./gradlew test"
+
+[tasks."test:python"]
+run = "cd examples/patterns/python && uv run pytest && uv run ruff check . && uv run ruff format --check ."
+
+[tasks."test:rust"]
+run = "cd examples/patterns/rust && cargo test && cargo clippy -- -D warnings && cargo fmt --check"
+
+[tasks.test]
+description = "Tests des 4 langages + tests d'architecture"
+depends = ["test:ts", "test:java", "test:python", "test:rust"]

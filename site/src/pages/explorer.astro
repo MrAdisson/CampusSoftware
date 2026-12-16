@@ -1,0 +1,84 @@
+---
+/**
+ * Porte « Explorer » : tout le paysage d'un coup d'œil, filtrable.
+ * Chaque tuile est un concept du catalogue ; les fiches prévues restent visibles.
+ */
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import LevelMap from '../components/LevelMap.astro';
+import { CONTEXT_LABEL, getConcepts, levelHref, levels, USAGE_LABEL, USAGE_ORDER } from '../lib/catalog';
+
+const concepts = await getConcepts();
+const published = concepts.filter((c) => c.entry).length;
+---
+
+<StarlightPage frontmatter={{ title: 'Explorer la carte', tableOfContents: false }}>
+	<p class="lead">
+		Les <strong>{concepts.length} concepts</strong> du catalogue, rangés par niveau de zoom puis par famille.
+		Fiches écrites : <strong>{published}</strong>. Les autres concepts sont prévus et montrent l'étendue du terrain.
+	</p>
+
+	<form class="explorer-filters" id="filters" role="search" aria-label="Filtrer la carte">
+		<input type="search" name="q" placeholder="Filtrer : cache, factory, événement…" aria-label="Filtrer par mot-clé" />
+		<fieldset>
+			<legend>Niveau</legend>
+			{levels.map((l) => (
+				<label class="chip" data-level={l.id}><input type="checkbox" name="level" value={l.id} />{l.num} · {l.label}</label>
+			))}
+		</fieldset>
+		<fieldset>
+			<legend>Usage</legend>
+			{USAGE_ORDER.map((u) => (
+				<label class="chip"><input type="checkbox" name="usage" value={u} /><span class={`dot usage-${u}`} />{USAGE_LABEL[u]}</label>
+			))}
+		</fieldset>
+		<fieldset>
+			<legend>Contexte <small>(fiches écrites)</small></legend>
+			{Object.entries(CONTEXT_LABEL).map(([k, v]) => (
+				<label class="chip"><input type="checkbox" name="context" value={k} />{v}</label>
+			))}
+		</fieldset>
+		<label class="chip"><input type="checkbox" name="published" value="1" />Fiches écrites seulement</label>
+		<output id="result-count" aria-live="polite"></output>
+	</form>
+
+	{levels.map((l) => (
+		<section class="explorer-level" data-level={l.id}>
+			<h2 id={l.id}><a href={levelHref(l.id)}>{l.num} · {l.label}</a> <small>{l.zoom}</small></h2>
+			<LevelMap level={l.id} compact headingLevel={3} />
+		</section>
+	))}
+</StarlightPage>
+
+<script>
+	const form = document.getElementById('filters') as HTMLFormElement;
+	const tiles = [...document.querySelectorAll<HTMLElement>('.explorer-level .tile')];
+	const out = document.getElementById('result-count')!;
+
+	function apply() {
+		const data = new FormData(form);
+		const q = String(data.get('q') ?? '').trim().toLowerCase();
+		const lv = data.getAll('level'), us = data.getAll('usage'), cx = data.getAll('context');
+		const onlyPublished = data.has('published');
+		let shown = 0;
+		for (const t of tiles) {
+			const ok =
+				(!q || t.dataset.search!.includes(q)) &&
+				(!lv.length || lv.includes(t.dataset.level!)) &&
+				(!us.length || us.includes(t.dataset.usage!)) &&
+				(!cx.length || cx.some((c) => t.dataset.contexts!.split(' ').includes(String(c)))) &&
+				(!onlyPublished || t.dataset.status === 'published');
+			t.hidden = !ok;
+			if (ok) shown++;
+		}
+		document.querySelectorAll<HTMLElement>('.explorer-level .family').forEach((f) => {
+			f.hidden = !f.querySelector('.tile:not([hidden])');
+		});
+		document.querySelectorAll<HTMLElement>('.explorer-level').forEach((s) => {
+			s.hidden = !s.querySelector('.tile:not([hidden])');
+		});
+		out.textContent = `${shown} concept${shown > 1 ? 's' : ''}`;
+	}
+	form.addEventListener('input', apply);
+	form.addEventListener('submit', (e) => e.preventDefault());
+	apply();
+</script>

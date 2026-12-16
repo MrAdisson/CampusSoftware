@@ -1,0 +1,19 @@
+# Dépendances et builds
+node_modules/
+dist/
+.astro/
+target/
+build/
+.gradle/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Système / éditeurs
+.DS_Store
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json

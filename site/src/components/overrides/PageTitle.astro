@@ -1,0 +1,30 @@
+---
+/**
+ * Titre de page. Pour une fiche (frontmatter avec `tldr`), affiche aussi sa place
+ * dans l'organisation (niveau › famille), ses badges et la carte mémo :
+ * tout ce qu'il faut pour décider, visible sans défiler (product.md §4.1).
+ */
+import { conceptForEntry } from '../../lib/catalog';
+import FicheHeader from '../FicheHeader.astro';
+
+const { entry } = Astro.locals.starlightRoute;
+const concept = entry.data.tldr ? await conceptForEntry(entry.id) : undefined;
+if (entry.data.tldr && !concept)
+	throw new Error(`La fiche « ${entry.id} » n'est pas rangée dans le catalogue : chemin attendu <niveau>/<famille>/<id>, déclaré dans src/data/catalog.yaml`);
+---
+
+{concept ? (
+	<FicheHeader concept={concept} data={entry.data} />
+) : (
+	<h1 id="_top">{entry.data.title}</h1>
+)}
+
+<style>
+	h1 {
+		margin-top: 1rem;
+		font-size: var(--sl-text-h1);
+		line-height: var(--sl-line-height-headings);
+		font-weight: 600;
+		color: var(--sl-color-white);
+	}
+</style>
