@@ -752,3 +752,51 @@ mdn-structured-clone:
   author: MDN Web Docs
   url: https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Structured_clone_algorithm
   type: doc
+
+# ── Fondamentaux : principes (couplage, masquage, SoC, Déméter, Tell Don't Ask) ──
+stevens-myers-constantine-1974:
+  title: Structured Design
+  author: W. P. Stevens, G. J. Myers, L. L. Constantine (IBM Systems Journal, vol. 13, n° 2)
+  year: 1974
+  url: https://doi.org/10.1147/sj.132.0115
+  type: article
+  origin: true
+constantine-pioneer:
+  title: Larry L. Constantine (Computer Pioneers)
+  author: IEEE Computer Society
+  url: https://history.computer.org/pioneers/constantine.html
+  type: doc
+  note: Couplage et cohésion conçus par Constantine au milieu des années 1960, publiés en 1968 puis dans l'article de 1974.
+fowler-2001-reducing-coupling:
+  title: Reducing Coupling (IEEE Software)
+  author: Martin Fowler
+  year: 2001
+  url: https://martinfowler.com/ieeeSoftware/coupling.pdf
+  type: article
+connascence-io:
+  title: "connascence.io : une référence des formes de connascence"
+  author: connascence.io (d'après Meilir Page-Jones, Communications of the ACM, 1992)
+  url: https://connascence.io/
+  type: doc
+hohpe-2024-coupling-facets:
+  title: The Many Facets of Coupling
+  author: Gregor Hohpe
+  year: 2024
+  url: https://www.enterpriseintegrationpatterns.com/ramblings/coupling_facets.html
+  type: article
+code-maat:
+  title: Code Maat (analyse du couplage logique dans l'historique Git)
+  author: Adam Tornhill
+  url: https://github.com/adamtornhill/code-maat
+  type: doc
+archunit-metrics:
+  title: "ArchUnit User Guide, §8.7 Software Architecture Metrics"
+  author: TNG Technology Consulting
+  url: https://www.archunit.org/userguide/html/000_Index.html
+  type: doc
+martin-2014-srp:
+  title: The Single Responsibility Principle
+  author: Robert C. Martin
+  year: 2014
+  url: https://blog.cleancoder.com/uncle-bob/2014/05/08/SingleReponsibilityPrinciple.html
+  type: article
