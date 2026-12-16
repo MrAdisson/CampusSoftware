@@ -1,0 +1,202 @@
+---
+title: Visitor
+description: Ajouter des opérations sur une famille d'objets sans modifier leurs classes.
+aka: [Visiteur]
+tldr: "Chaque opération (taxe, reçu, export) devient un objet, le **visiteur**, avec une méthode par type d'élément. Ajouter une opération est facile, ajouter un type d'élément oblige à reprendre tous les visiteurs. Si le langage vérifie qu'un `switch` ou un `match` couvre tous les types, une simple fonction peut remplacer le visiteur."
+signals:
+  - "Chaque nouvelle demande (export, reçu, statistiques) ajoute une méthode à toutes les classes d'une famille"
+  - "Le code est rempli de `if (line instanceof Ticket) … else if (line instanceof Merch) …`"
+  - "Des classes métier contiennent du code qui n'est pas leur sujet : CSV, HTML, comptabilité"
+  - On parcourt un arbre (syntaxe, document, fichiers) avec un traitement différent selon le type de nœud
+useWhen:
+  - La liste des types est stable, mais les opérations se multiplient
+  - Les classes sont dans une bibliothèque, et ses utilisateurs doivent pouvoir ajouter leurs opérations
+  - "On veut écrire le parcours d'un arbre une seule fois, et le réutiliser pour plusieurs opérations"
+avoidWhen:
+  - "Des types s'ajoutent souvent. Une méthode sur chaque type est plus adaptée"
+  - "Le langage a un `switch` ou un `match` exhaustif, et la structure est simple. Une fonction suffit"
+  - Il n'y a qu'une ou deux opérations, propres à l'objet. Elles ont leur place dans la classe
+contexts: [library, backend]
+seenIn:
+  - where: Python
+    how: "`ast.NodeVisitor` : on écrit `visit_Name`, `visit_Call`… et la classe parcourt l'arbre du code. `NodeTransformer` permet de le modifier"
+  - where: JavaScript (Babel, ESLint)
+    how: "Un plugin Babel (propriété `visitor`) ou une règle ESLint (méthode `create`) fournit un objet : les clés sont des types de nœuds (`FunctionDeclaration`…), les valeurs des fonctions appelées pendant le parcours"
+  - where: Java
+    how: "`ElementVisitor` pour les processeurs d'annotations, avec un vrai `accept`. `FileVisitor` pour `Files.walkFileTree`, sans `accept`"
+  - where: "Rust (`syn`)"
+    how: "Le trait `Visit` : une méthode par type de nœud, qui par défaut parcourt les enfants"
+  - where: "Rust (`serde`)"
+    how: "Le trait `Visitor` : le format lu (JSON…) appelle `visit_i64`, `visit_str`… selon ce qu'il trouve dans les données"
+tradeoffs:
+  flexibility: 3
+  testability: 4
+  readability: 2
+  simplicity: 2
+  boilerplate: 1
+related:
+  - { id: composite, rel: combined-with, note: "l'arbre à parcourir est souvent un composite ; Visitor lui ajoute des opérations" }
+  - { id: iterator, rel: alternative, note: "Iterator donne les éléments un par un ; Visitor choisit le traitement selon leur type" }
+  - { id: interpreter, rel: combined-with, note: "pour ajouter d'autres opérations que l'évaluation sur l'arbre d'expressions" }
+  - { id: strategy, rel: confused-with, note: "Strategy remplace un algorithme par un autre ; un visiteur est une opération avec une variante par type d'élément" }
+  - { id: discriminated-unions, rel: alternative, note: "en TypeScript, une union et un `switch` remplacent les classes et `accept`" }
+  - { id: sealed-interfaces, rel: alternative, note: "en Java, une interface scellée rend le `switch` exhaustif" }
+  - { id: fold, rel: confused-with, note: "Fold construit une nouvelle version de la structure ; Visitor la parcourt" }
+code:
+  ts: patterns/ts/src/gof-behavioral/visitor/order-lines.ts
+  java: patterns/java/core/src/main/java/patterns/gof_behavioral/visitor/OrderLines.java
+  python: patterns/python/src/patterns/gof_behavioral/visitor.py
+  rust: patterns/rust/src/gof_behavioral/visitor.rs
+sources: [gof-1994, refactoring-guru-visitor, wadler-1998-expression-problem, rust-patterns-visitor, jep-441-pattern-switch, java-element-visitor]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Snippet from '../../../../components/Snippet.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Une commande contient des lignes de plusieurs types : billet, produit de la boutique, don, frais de service. La comptabilité veut la taxe de chaque ligne, puis le service client veut un reçu, puis il faut un export. Si chaque demande ajoute une méthode à chaque type, les classes grossissent et se remplissent de code qui n'est pas leur sujet.
+
+<div class="pseudo">
+
+Avant : chaque opération modifie toutes les classes
+
+```text
+classe Billet     taxe()  reçu()  compte()  // + export PDF ?
+classe Produit    taxe()  reçu()  compte()  // + export PDF ?
+classe Don        taxe()  reçu()  compte()  // + export PDF ?
+classe Frais      taxe()  reçu()  compte()  // + export PDF ?
+```
+
+</div>
+
+## Solution
+
+On sort l'opération des classes. Elle devient un objet, le **visiteur**, qui a une méthode par type de ligne. Les classes de lignes reçoivent une seule méthode, `accept`, écrite une fois pour toutes. Elle répond au visiteur : « je suis un billet, appelle ta méthode pour les billets ».
+
+```mermaid
+sequenceDiagram
+  participant P as Parcours
+  participant L as Ticket
+  participant V as TaxVisitor
+  P->>L: accept(visiteur)
+  Note over L: 1er choix : le type de la ligne
+  L->>V: visitTicket(this)
+  Note over V: 2e choix : l'opération
+  V-->>L: 320
+  L-->>P: 320
+```
+
+Le code exécuté dépend de **deux** types : celui de la ligne et celui du visiteur. C'est le **double dispatch**, obtenu ici avec deux appels de méthode à la suite.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+interface Visiteur
+    visiterBillet(b) ; visiterProduit(p) ; visiterDon(d) ; …
+
+classe Billet
+    accepter(v) → v.visiterBillet(moi)      // une fois pour toutes
+classe Don
+    accepter(v) → v.visiterDon(moi)
+
+classe CalculTaxe est un Visiteur           // une opération
+    visiterBillet(b) → b.montant × 4 %
+    visiterDon(d)    → 0
+
+classe Reçu est un Visiteur                 // une autre opération
+    visiterBillet(b) → "Billet " + b.événement
+    visiterDon(d)    → "Don, merci !"
+
+pour chaque ligne de la commande → ligne.accepter(CalculTaxe)
+```
+
+</div>
+
+**Pourquoi `accept` ?** On pourrait croire que la surcharge suffit : une méthode par type, et le langage choisit. Mais Java choisit la surcharge **à la compilation**, d'après le type déclaré de la variable, pas d'après l'objet réel :
+
+<Snippet file="patterns/java/core/src/main/java/patterns/gof_behavioral/visitor/OrderLines.java" region="overload" lang="java" />
+
+Dans `accept`, le type de `this` est connu à la compilation : c'est la classe où la méthode est écrite. Le bon appel est donc choisi sans `instanceof`.
+
+## Code
+
+Les taux de taxe de l'exemple (4, 8 et 12 %) sont **fictifs**. Les lignes et leur méthode `accept` :
+
+<CodeTabs region="elements">
+	<Fragment slot="ts">
+		**En TypeScript**, il n'y a qu'une implémentation par nom de méthode : on écrit donc `visitTicket`, `visitMerch`… et non plusieurs `visit`.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, les quatre méthodes peuvent s'appeler `visit`. Les quatre `accept` se ressemblent, mais on ne peut pas les remonter dans l'interface : `this` y serait un `OrderLine`, et aucun `visit` ne convient.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, `accept` n'est pas indispensable. `ast.NodeVisitor`, dans la bibliothèque standard, s'en passe : sa méthode `visit` cherche `visit_<nom de la classe>` sur le visiteur.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, un `enum` regroupe les types et `match` sait lequel est présent. Les lignes n'ont donc pas de méthode `accept`.
+	</Fragment>
+</CodeTabs>
+
+Les opérations, une par visiteur, et le parcours :
+
+<CodeTabs region="visitors">
+	<Fragment slot="rust">
+		**En Rust**, le visiteur sert à **partager un parcours**. Une fonction `walk_…` descend dans la structure, et chaque visiteur n'écrit que les méthodes qui l'intéressent. Il peut garder un état entre deux éléments : ici, les lignes du reçu.
+	</Fragment>
+</CodeTabs>
+
+### La forme moderne
+
+Si le langage sait vérifier qu'un `switch` ou un `match` traite **tous** les types, l'opération peut être une simple fonction. Les types de lignes n'ont plus rien à prévoir, et ajouter une opération reste aussi facile. La JEP 441, qui apporte le `switch` par motifs à Java, le dit elle-même : sans motifs, ce genre de calcul passe par le pattern Visitor, qualifié de lourd (*cumbersome*).
+
+<CodeTabs region="modern" files={{ java: 'patterns/java/core/src/main/java/patterns/gof_behavioral/visitor/SealedOrderLines.java' }}>
+	<Fragment slot="ts">
+		**En TypeScript**, on combine une <Ref id="discriminated-unions">union discriminée</Ref> et une <Ref id="exhaustive-checks">vérification d'exhaustivité</Ref> : dans `default`, il ne doit rester que `never`.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, il faut une <Ref id="sealed-interfaces">`sealed interface`</Ref> (Java 17) et le `switch` par motifs (Java 21). L'absence de `default` est voulue : c'est elle qui fait échouer la compilation si un type manque.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, la vérification vient de l'outil de typage (mypy, pyright), grâce à `assert_never`. Python lui-même ne signale rien avant l'exécution : un type oublié lève alors une erreur.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, c'est la forme de base. `match` est exhaustif : sans bras `_`, une variante oubliée est une erreur de compilation.
+	</Fragment>
+</CodeTabs>
+
+Python propose aussi `functools.singledispatch` : une fonction dont la version est choisie selon le type du premier argument. Un autre module peut y ajouter ses types, sans modifier ni les classes ni la fonction. En échange, rien ne vérifie que tous les types sont couverts.
+
+<CodeTabs region="singledispatch" langs={['python']} />
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : une opération tient dans un seul endroit, et on l'ajoute sans toucher aux types. Le visiteur peut garder un état pendant le parcours (un total, les lignes d'un reçu).
+- **Payé** : le chemin du code est indirect (`accept`, puis `visitTicket`). Surtout, un nouveau type de ligne oblige à modifier l'interface et **chaque** visiteur. Le visiteur ne voit aussi que ce que les éléments exposent : il peut pousser à rendre publics des champs qui ne l'étaient pas.
+
+Tout se joue sur une question : qu'est-ce qui change le plus souvent, les types ou les opérations ?
+
+| Forme | Ajouter une opération | Ajouter un type |
+|---|---|---|
+| Une méthode sur chaque type | Modifier tous les types | **Écrire une classe** |
+| Visitor | **Écrire un visiteur** | Modifier l'interface et tous les visiteurs |
+| Union et `switch` exhaustif | **Écrire une fonction** | Modifier toutes les fonctions |
+
+Dans les deux dernières formes, la vérification de types montre tout ce qui reste à compléter.
+
+Cette tension a un nom, l'**expression problem**, donné par Philip Wadler en 1998 : pouvoir ajouter à la fois des types et des fonctions, sans recompiler l'existant et en gardant un typage statique. La forme moderne est plus courte que Visitor, mais elle reste du même côté du tableau.
+
+- **Dans une bibliothèque publiée** : les visiteurs sont écrits par d'autres, on ne peut pas les corriger soi-même. L'interface `ElementVisitor` de Java a reçu `visitModule` (Java 9) et `visitRecordComponent` (Java 16) sous forme de méthodes `default`, qui appellent `visitUnknown`. Les anciens visiteurs compilent toujours, mais l'oubli n'apparaît plus qu'à l'exécution.
+
+## Pièges courants
+
+- **Choisir Visitor quand les types changent souvent.** Chaque nouveau type casse tous les visiteurs. Si les opérations sont stables, mettre une méthode sur chaque type : le polymorphisme ordinaire est fait pour cela.
+- **Ajouter un `default` qui avale tout.** Dans un `switch` ou un `match`, un cas par défaut qui renvoie `0` cache le type oublié. Le supprimer (Java, Rust), ou n'y mettre que la vérification d'exhaustivité (TypeScript, Python).
+- **Oublier de descendre dans les enfants.** Avec `ast.NodeVisitor`, une méthode `visit_FunctionDef` qui n'appelle pas `self.generic_visit(node)` arrête le parcours à ce nœud : les fonctions imbriquées ne sont jamais vues. Pour chaque visiteur d'arbre, savoir qui fait le parcours.
+- **Confondre avec <Ref id="iterator" />.** Si le traitement est le même pour tous les éléments, une boucle suffit. Visitor n'a d'intérêt que si le traitement dépend du type.
+- **Sortir une opération qui appartient à l'objet.** Le montant d'une ligne est l'affaire de la ligne. Déplacer tout le comportement dans des visiteurs laisse des classes vides : c'est un <Ref id="anemic-domain-model" />.
