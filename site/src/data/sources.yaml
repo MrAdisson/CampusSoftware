@@ -872,3 +872,88 @@ gcp-dataflow-exactly-once:
   author: Google Cloud
   url: https://docs.cloud.google.com/dataflow/docs/concepts/exactly-once
   type: doc
+# — Modèles de cohérence —
+herlihy-wing-1990-linearizability:
+  title: "Linearizability: A Correctness Condition for Concurrent Objects"
+  author: Maurice P. Herlihy, Jeannette M. Wing
+  year: 1990
+  url: https://cs.brown.edu/people/mph/HerlihyW90/p463-herlihy.pdf
+  type: article
+  origin: true
+  note: ACM Transactions on Programming Languages and Systems 12(3)
+terry-1994-session-guarantees:
+  title: Session Guarantees for Weakly Consistent Replicated Data
+  author: Douglas B. Terry, Alan J. Demers, Karin Petersen, Mike J. Spreitzer, Marvin M. Theimer, Brent B. Welch
+  year: 1994
+  url: https://www.cs.cornell.edu/courses/cs734/2000FA/cached%20papers/SessionGuaranteesPDIS_1.html
+  type: article
+  note: PDIS 1994 (Xerox PARC, projet Bayou) ; copie hébergée par Cornell
+vogels-2008-eventually-consistent:
+  title: Eventually Consistent, Revisited
+  author: Werner Vogels
+  year: 2008
+  url: https://www.allthingsdistributed.com/2008/12/eventually_consistent.html
+  type: article
+  note: Version revue de l'article paru dans ACM Queue
+jepsen-consistency-models:
+  title: Consistency Models
+  author: Jepsen (Kyle Kingsbury)
+  url: https://jepsen.io/consistency/models
+  type: doc
+  note: La carte cliquable des modèles et de leur disponibilité
+bailis-2014-linearizability-serializability:
+  title: Linearizability versus Serializability
+  author: Peter Bailis
+  year: 2014
+  url: https://www.bailis.org/blog/linearizability-versus-serializability/
+  type: article
+brewer-2012-cap-twelve-years:
+  title: "CAP Twelve Years Later: How the \"Rules\" Have Changed"
+  author: Eric Brewer
+  year: 2012
+  url: https://www.infoq.com/articles/cap-twelve-years-later-how-the-rules-have-changed/
+  type: article
+  note: Paru d’abord dans IEEE Computer ; republié par InfoQ le 30 mai 2012
+abadi-2012-pacelc:
+  title: "Consistency Tradeoffs in Modern Distributed Database System Design"
+  author: Daniel J. Abadi
+  year: 2012
+  url: https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf
+  type: article
+  note: IEEE Computer, février 2012 ; l'article qui formalise PACELC
+kleppmann-2015-cp-ap:
+  title: Please stop calling databases CP or AP
+  author: Martin Kleppmann
+  year: 2015
+  url: https://martin.kleppmann.com/2015/05/11/please-stop-calling-databases-cp-or-ap.html
+  type: article
+postgresql-replication-consistency:
+  title: "Log-Shipping Standby Servers (§26.2.8 Synchronous Replication, §26.2.9 Read-Your-Writes Consistency)"
+  author: PostgreSQL Global Development Group (documentation 19)
+  url: https://www.postgresql.org/docs/current/warm-standby.html
+  type: doc
+postgresql-hot-standby:
+  title: Hot Standby
+  author: PostgreSQL Global Development Group
+  url: https://www.postgresql.org/docs/current/hot-standby.html
+  type: doc
+dynamodb-read-consistency:
+  title: DynamoDB read consistency
+  author: Amazon Web Services
+  url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html
+  type: doc
+mongodb-causal-consistency:
+  title: Causal Consistency and Read and Write Concerns
+  author: MongoDB
+  url: https://www.mongodb.com/docs/manual/core/causal-consistency-read-write-concerns/
+  type: doc
+etcd-api-guarantees:
+  title: etcd API guarantees
+  author: etcd (documentation 3.6)
+  url: https://etcd.io/docs/v3.6/learning/api_guarantees/
+  type: doc
+spanner-external-consistency:
+  title: TrueTime and external consistency
+  author: Google Cloud Spanner
+  url: https://docs.cloud.google.com/spanner/docs/true-time-external-consistency
+  type: doc
