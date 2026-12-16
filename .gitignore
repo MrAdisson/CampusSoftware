@@ -17,3 +17,6 @@ __pycache__/
 *.iml
 .vscode/*
 !.vscode/extensions.json
+
+# Copies de travail des agents
+.claude/worktrees/
