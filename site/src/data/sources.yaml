@@ -803,3 +803,72 @@ postgresql-insert-on-conflict:
   author: PostgreSQL Global Development Group
   url: https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT
   type: doc
+# — Sémantiques de livraison —
+gray-1978-notes-db-os:
+  title: "Notes on Data Base Operating Systems (§5.8.3.3, The Generals Paradox)"
+  author: Jim Gray
+  year: 1978
+  url: https://jimgray.azurewebsites.net/papers/dbos.pdf
+  type: article
+  note: "Dans Operating Systems: An Advanced Course, LNCS 60 ; le paradoxe des deux généraux, puis le commit à deux phases"
+halpern-moses-1990-common-knowledge:
+  title: Knowledge and Common Knowledge in a Distributed Environment
+  author: Joseph Y. Halpern, Yoram Moses
+  year: 1990
+  url: https://arxiv.org/abs/cs/0006009
+  type: article
+  note: Journal of the ACM 37(3) ; première version à PODC 1984
+fekete-1993-reliable-communication:
+  title: The Impossibility of Implementing Reliable Communication in the Face of Crashes
+  author: Alan Fekete, Nancy Lynch, Yishay Mansour, John Spinelli
+  year: 1993
+  url: https://groups.csail.mit.edu/tds/papers/Lynch/jacm93.pdf
+  type: article
+  note: Journal of the ACM 40(5)
+saltzer-1984-end-to-end:
+  title: End-to-End Arguments in System Design
+  author: J. H. Saltzer, D. P. Reed, D. D. Clark
+  year: 1984
+  url: https://web.mit.edu/Saltzer/www/publications/endtoend/endtoend.pdf
+  type: article
+  note: ACM Transactions on Computer Systems 2(4) ; voir « Duplicate message suppression »
+kafka-design-delivery-semantics:
+  title: "Kafka Design, Message Delivery Semantics et Using Transactions"
+  author: Apache Kafka (documentation 4.4)
+  url: https://kafka.apache.org/44/design/design/
+  type: doc
+kafka-producer-javadoc:
+  title: KafkaProducer (Javadoc, idempotent and transactional producer)
+  author: Apache Kafka (documentation 4.4)
+  url: https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/producer/KafkaProducer.html
+  type: doc
+kafka-streams-exactly-once:
+  title: "Kafka Streams Core Concepts, Processing Guarantees"
+  author: Apache Kafka (documentation 4.4)
+  url: https://kafka.apache.org/44/streams/core-concepts/
+  type: doc
+rabbitmq-reliability:
+  title: Reliability Guide
+  author: RabbitMQ
+  url: https://www.rabbitmq.com/docs/reliability
+  type: doc
+aws-sqs-at-least-once:
+  title: Amazon SQS at-least-once delivery
+  author: Amazon Web Services
+  url: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues-at-least-once-delivery.html
+  type: doc
+gcp-pubsub-exactly-once:
+  title: Exactly-once delivery
+  author: Google Cloud Pub/Sub
+  url: https://docs.cloud.google.com/pubsub/docs/exactly-once-delivery
+  type: doc
+rabbitmq-effectively-once:
+  title: Effectively-Once Stream Processing
+  author: RabbitMQ (documentation 4.4)
+  url: https://www.rabbitmq.com/docs/stream-effectively-once-processing
+  type: doc
+gcp-dataflow-exactly-once:
+  title: Exactly-once in Dataflow
+  author: Google Cloud
+  url: https://docs.cloud.google.com/dataflow/docs/concepts/exactly-once
+  type: doc
