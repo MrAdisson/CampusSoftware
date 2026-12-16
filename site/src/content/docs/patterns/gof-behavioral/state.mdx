@@ -1,0 +1,166 @@
+---
+title: State
+description: Faire changer le comportement d'un objet quand son état interne change, sans conditions répétées dans chaque méthode.
+aka: [Objets-états, État]
+tldr: "Chaque état devient un objet qui sait ce que chaque action veut dire **pour lui**, et quel est l'état suivant. L'objet principal délègue à son état courant. Quand les états ne portent presque pas de comportement, une **table de transitions** ou un `enum` fait le même travail en plus court."
+signals:
+  - "Le même `if (status === …)` ou `switch (status)` revient dans plusieurs méthodes"
+  - "Des booléens se combinent en cas impossibles : `isPaid` et `isCancelled` vrais en même temps"
+  - "Des bugs du type « on a pu scanner un billet remboursé » : une action permise dans un état où elle n'a pas de sens"
+  - "Le métier décrit un cycle de vie : commande, dossier, document, abonnement"
+useWhen:
+  - Un objet se comporte différemment selon son état, et ces différences touchent plusieurs opérations
+  - Les transitions permises sont une règle métier, à écrire à un seul endroit
+  - Les états sont nombreux, ou leur code change souvent
+avoidWhen:
+  - "Il y a deux ou trois états qui ne changent presque jamais. Un simple `if` suffit"
+  - "Les états n'ont pas de comportement propre, seulement des transitions. Une table suffit, sans une classe par état"
+  - "C'est l'appelant qui choisit le comportement. Voir Strategy"
+contexts: [backend, frontend, library]
+seenIn:
+  - where: React
+    how: "La documentation conseille un seul `status` (`'typing'`, `'submitting'`, `'success'`) plutôt que plusieurs booléens qui peuvent se contredire"
+  - where: XState (JavaScript, TypeScript)
+    how: "Une bibliothèque de machines à états et de statecharts pour la logique applicative"
+  - where: Spring Statemachine
+    how: "États, transitions, gardes et actions déclarés dans la configuration Spring, avec des états hiérarchiques"
+  - where: Jeux vidéo
+    how: "Le personnage debout, accroupi, en saut : la même touche n'a pas le même effet (exemple de Game Programming Patterns)"
+tradeoffs:
+  readability: 4
+  testability: 5
+  flexibility: 4
+  simplicity: 3
+related:
+  - { id: strategy, rel: confused-with, note: "même structure ; avec Strategy, l'appelant choisit et les variantes s'ignorent ; avec State, les états se succèdent" }
+  - { id: typestate, rel: evolves-to, note: "l'état passe dans le type : une transition interdite ne compile plus" }
+  - { id: flyweight, rel: combined-with, note: "un état sans champs peut être partagé par tous les objets : une seule instance suffit" }
+  - { id: bridge, rel: confused-with, note: "même délégation à un objet interne ; Bridge sépare deux hiérarchies, rien n'y change d'état" }
+  - { id: memento, rel: combined-with, note: "une machine à états ne garde pas d'historique ; Memento permet de revenir en arrière" }
+code:
+  ts: patterns/ts/src/gof-behavioral/state/order.ts
+  java: patterns/java/core/src/main/java/patterns/gof_behavioral/state/Orders.java
+  python: patterns/python/src/patterns/gof_behavioral/state.py
+  rust: patterns/rust/src/gof_behavioral/state.rs
+sources: [gof-1994, refactoring-guru-state, nystrom-state, rust-book-state, react-reacting-to-input, xstate, spring-statemachine]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Une commande est en attente, payée, utilisée, annulée ou remboursée. **La même action n'a pas le même sens partout** : annuler une commande en attente l'annule, annuler une commande payée la rembourse, annuler une commande déjà utilisée est interdit. Écrites avec des conditions, ces règles se dispersent dans chaque méthode.
+
+<div class="pseudo">
+
+Avant : le même test dans chaque méthode
+
+```text
+classe Commande
+    annuler()
+        si état = "en attente"   → état ← "annulée"
+        sinon si état = "payée"  → état ← "remboursée"
+        sinon                    → erreur
+    scanner()
+        si état = "payée"        → état ← "utilisée"
+        sinon                    → erreur
+    payer() …
+// Un état de plus : relire et modifier toutes les méthodes.
+```
+
+</div>
+
+## Solution
+
+On commence par dessiner le cycle de vie. Ce schéma **est** la règle métier : tout ce qui n'y figure pas est interdit.
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  attente: En attente
+  payee: Payée
+  utilisee: Utilisée
+  annulee: Annulée
+  remboursee: Remboursée
+  [*] --> attente
+  attente --> payee : payer
+  attente --> annulee : annuler
+  payee --> utilisee : scanner
+  payee --> remboursee : annuler
+  utilisee --> [*]
+  annulee --> [*]
+  remboursee --> [*]
+```
+
+Dans la forme du GoF, chaque état devient un objet qui répond à toutes les actions. La commande, appelée **contexte**, garde son état courant et lui **délègue** chaque action. Ici, l'état renvoie l'état suivant, ou refuse. D'autres versions donnent à l'état une référence vers le contexte, pour qu'il y change lui-même l'état courant.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+classe État                          // par défaut, tout est refusé
+    payer(), annuler(), scanner()  → erreur "impossible"
+
+classe EnAttente hérite de État
+    payer()    → Payée
+    annuler()  → Annulée
+
+classe Payée hérite de État
+    annuler()  → Remboursée          // même action, autre effet
+    scanner()  → Utilisée
+
+classe Commande
+    état ← EnAttente
+    annuler()  état ← état.annuler() // elle délègue, sans condition
+```
+
+</div>
+
+## Code
+
+<CodeTabs region="state">
+	<Fragment slot="ts">
+		**En TypeScript**, la classe de base refuse tout, et chaque état n'écrit que ce qu'il autorise. Ajouter un état ne demande pas de toucher à `Order`.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, un `enum` peut redéfinir des méthodes pour chaque constante. Ces états n'ont pas de champs : une seule instance de chacun suffit, et c'est ce que garantit l'`enum`.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, la structure est la même que celle du GoF. Pour un cycle de vie aussi simple, la table de la section suivante est plus courte.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, un `enum` et un `match` sur le couple (état, action) remplacent la hiérarchie. La dernière branche refuse tout le reste. En contrepartie, si on ajoute un état, le compilateur ne signalera pas qu'on a oublié ses transitions : elles seront simplement refusées.
+	</Fragment>
+</CodeTabs>
+
+### Variante : une table de transitions
+
+Quand les états n'ont pas de comportement, seulement des successeurs, une table suffit. Elle se lit comme le schéma. En TypeScript, `next(status, action)` a aussi la signature d'un *reducer* React.
+
+<CodeTabs region="table" langs={['ts', 'python']} />
+
+### Variante : l'état dans le type
+
+Les formes précédentes refusent une mauvaise transition **à l'exécution**. En Rust, on peut la refuser **à la compilation** : chaque état est un type, et une commande non payée n'a tout simplement pas de méthode `scan`. C'est le <Ref id="typestate" />. Le second exemple du commentaire est un test : il vérifie que ce code ne compile pas.
+
+<CodeTabs region="typestate" langs={['rust']} />
+
+Cette forme convient quand l'enchaînement est connu en écrivant le code. Une commande relue en base, dont l'état n'est connu qu'à l'exécution, demande plutôt l'`enum`.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : les règles d'un état sont au même endroit, et une action interdite est refusée par défaut. Chaque transition se teste seule. Le schéma métier et le code se correspondent.
+- **Payé** : avec une classe par état, le cycle de vie complet ne se lit plus d'un coup d'œil. Les états se connaissent entre eux : insérer une étape entre deux états oblige à modifier celui qui la précède.
+- **La limite** : deux dimensions indépendantes (payée ou non, imprimée ou non) multiplient les états. Mieux vaut deux petites machines qu'une seule qui combine tout. Si les états s'emboîtent ou portent des gardes et des minuteries, une bibliothèque comme XState ou Spring Statemachine devient intéressante.
+
+## Pièges courants
+
+- **Confondre avec Strategy.** Les deux délèguent à un objet interchangeable. Avec <Ref id="strategy" />, l'appelant choisit une variante, et les variantes s'ignorent. Avec State, l'objet passe d'un état à l'autre au fil des actions, et les états connaissent leurs successeurs.
+- **Garder des booléens à côté de l'état.** `status = "paid"` et `isRefunded = true` peuvent se contredire. Un seul champ dit l'état, le reste s'en déduit.
+- **Ignorer une transition interdite.** Ne rien faire en silence cache un bug. Refuser clairement, avec l'action et l'état dans le message.
+- **Mélanger la transition et ses effets.** Rembourser par la banque puis changer l'état, ou l'inverse : si l'un échoue, les deux divergent. La transition décide ; l'effet est déclenché à part, et doit pouvoir être rejoué.
+- **Oublier la concurrence.** Deux requêtes lisent « payée » en même temps : l'une scanne, l'autre rembourse. La transition doit être protégée en base, par exemple avec une mise à jour conditionnelle (`… WHERE status = 'paid'`).

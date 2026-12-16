@@ -563,3 +563,34 @@ apple-hig:
   author: Apple
   url: https://developer.apple.com/design/human-interface-guidelines/
   type: doc
+
+# — State —
+rust-book-state:
+  title: Implementing an Object-Oriented Design Pattern (The Rust Programming Language, ch. 18.3)
+  author: The Rust Project
+  url: https://doc.rust-lang.org/book/ch18-03-oo-design-patterns.html
+  type: doc
+
+nystrom-state:
+  title: State (Game Programming Patterns)
+  author: Robert Nystrom
+  url: https://gameprogrammingpatterns.com/state.html
+  type: book
+
+react-reacting-to-input:
+  title: Reacting to Input with State
+  author: React
+  url: https://react.dev/learn/reacting-to-input-with-state
+  type: doc
+
+xstate:
+  title: XState
+  author: Stately
+  url: https://stately.ai/docs/xstate
+  type: doc
+
+spring-statemachine:
+  title: Spring Statemachine — Reference Documentation
+  author: Spring
+  url: https://docs.spring.io/spring-statemachine/docs/current/reference/
+  type: doc
