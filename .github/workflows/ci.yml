@@ -37,7 +37,7 @@ jobs:
     defaults: { run: { working-directory: examples/patterns/python } }
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - run: uv sync
       - run: uv run pytest
       - run: uv run ruff check . && uv run ruff format --check .
