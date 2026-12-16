@@ -1,0 +1,177 @@
+---
+title: Memento
+description: Garder une photo de l'état d'un objet pour pouvoir y revenir, sans exposer ce qu'elle contient.
+aka: [Snapshot, Token, Photo, Point de restauration]
+tldr: "L'objet fabrique lui-même une **photo** de son état et sait la restaurer. Un autre objet, l'historique, garde les photos et décide quand revenir en arrière, sans regarder ce qu'elles contiennent. Avec un état **immuable**, prendre une photo revient à garder une référence."
+signals:
+  - "Un point de restauration : « revenir à la version d'avant l'import », « annuler toute la modification »"
+  - "Pour annuler, du code extérieur copie un à un les champs d'un objet, et oublie celui qu'on vient d'ajouter"
+  - "L'opération à annuler n'a pas d'inverse simple : arrondi, import, modèle appliqué en bloc"
+  - "Après une erreur au milieu d'une opération, l'objet reste à moitié modifié"
+useWhen:
+  - Il faut pouvoir revenir à un état antérieur d'un objet
+  - "Lire cet état de l'extérieur obligerait à exposer les détails internes de l'objet"
+  - Calculer l'inverse de chaque opération est difficile, impossible ou source d'erreurs
+avoidWhen:
+  - "L'état est gros, modifiable, et les photos fréquentes : chaque copie coûte du temps et de la mémoire"
+  - "Chaque opération a un inverse simple et fiable. Voir Command"
+  - "L'état est déjà immuable et n'a rien à cacher. Une pile d'anciens états suffit, sans classe dédiée"
+contexts: [frontend, backend, library]
+seenIn:
+  - where: Python
+    how: "`random.getstate()` renvoie un objet qui capture l'état du générateur ; `random.setstate(état)` le restaure"
+  - where: Java (Swing, JDBC)
+    how: "`StateEditable` : l'objet range lui-même son état, puis le reprend. `Connection.setSavepoint()` et `rollback(savepoint)` : la même idée pour une transaction"
+  - where: Redux
+    how: "La recette d'annulation garde trois champs : `past`, `present` et `future`. L'état est immuable, mais lisible par tous"
+  - where: Rust (winnow)
+    how: "`checkpoint()` garde la position dans l'entrée analysée, `reset(&checkpoint)` y revient"
+  - where: Canvas (navigateur)
+    how: "`ctx.save()` et `ctx.restore()` : le contexte de dessin empile ses propres états. Il n'y a pas de gardien séparé"
+tradeoffs:
+  simplicity: 4
+  readability: 4
+  testability: 4
+  performance: 2
+related:
+  - { id: command, rel: alternative, note: "Command garde l'action et son inverse ; Memento garde l'état d'avant. Une commande peut aussi contenir une photo" }
+  - { id: prototype, rel: confused-with, note: "Prototype copie un objet pour en créer un autre ; Memento garde un état pour y revenir" }
+  - { id: iterator, rel: combined-with, note: "pour sauver la position d'un parcours et y revenir" }
+  - { id: state, rel: confused-with, note: "State change le comportement selon l'état courant ; Memento garde les états passés" }
+  - { id: event-sourcing, rel: alternative, note: "garder tous les événements et recalculer l'état ; des photos (« snapshots ») y servent d'optimisation" }
+  - { id: undo-over-confirmation, rel: combined-with, note: "côté interface : proposer « Annuler » plutôt que demander confirmation" }
+  - { id: autosave, rel: combined-with, note: "côté interface : des photos prises automatiquement" }
+code:
+  ts: patterns/ts/src/gof-behavioral/memento/room-draft.ts
+  java: patterns/java/core/src/main/java/patterns/gof_behavioral/memento/RoomDraft.java
+  python: patterns/python/src/patterns/gof_behavioral/memento.py
+  rust: patterns/rust/src/gof_behavioral/memento.rs
+sources: [gof-1994, refactoring-guru-memento, redux-undo-history, jls-access-control, python-private-variables, mdn-structured-clone]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Un organisateur prépare la configuration d'une salle : des prix par zone, des places retirées de la vente. Il applique une hausse de 10 %, arrondie à l'euro supérieur, puis change d'avis. Aucun calcul ne redonne les anciens prix : 45,00 € et 45,40 € sont tous les deux devenus 50 €. Il faut donc avoir gardé l'état d'avant. Si c'est l'historique qui copie les champs du brouillon, il dépend de tous ses détails internes.
+
+<div class="pseudo">
+
+Avant : l'historique fouille dans le brouillon
+
+```text
+classe Historique
+    sauver(brouillon)
+        copie ← { prix: copier(brouillon.prix),
+                  bloquées: copier(brouillon.bloquées) }
+        empiler(pile, copie)
+
+// Un nouveau champ "accès PMR" dans le brouillon ?
+// Personne ne pense à l'ajouter ici : il n'est jamais restauré.
+// Et les champs du brouillon ont dû devenir publics.
+```
+
+</div>
+
+## Solution
+
+Le brouillon prend **lui-même** la photo de son état, et lui seul sait la relire. L'historique la reçoit comme une boîte fermée : il la range, puis la rend quand il faut revenir en arrière.
+
+```mermaid
+sequenceDiagram
+  participant H as Historique (gardien)
+  participant D as Brouillon (auteur)
+  H->>D: save("avant la hausse")
+  D-->>H: photo, fermée
+  Note over D: hausse de 10 %, place bloquée
+  H->>D: restore(photo)
+  Note over D: l'état d'avant, exactement
+```
+
+Les trois rôles du GoF :
+
+- l'**auteur** (*originator*) : le brouillon, qui crée la photo et s'en sert pour revenir en arrière ;
+- la **photo** (*memento*) : l'état enregistré ;
+- le **gardien** (*caretaker*) : l'historique, qui garde les photos sans regarder dedans.
+
+La photo a donc **deux visages**. Le gardien n'en voit presque rien, par exemple un nom à afficher. L'auteur voit tout. Cette séparation est le cœur du pattern, et chaque langage la garantit plus ou moins bien.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```text
+classe Brouillon
+    privé état                      // remplacé, jamais modifié
+    sauver(nom)      → Photo(nom, état)
+    restaurer(photo)   état ← photo.état
+
+classe Photo
+    public nom
+    privé  état                     // lisible par Brouillon seul
+
+classe Historique(brouillon, limite)
+    sauver(nom)  empiler(pile, brouillon.sauver(nom))
+                 si taille(pile) > limite → oublier la plus ancienne
+    annuler()    si pile non vide
+                     brouillon.restaurer(dépiler(pile))
+```
+
+</div>
+
+**Une photo, ou l'action inverse ?** <Ref id="command" /> annule en appliquant l'inverse de l'action : c'est léger, mais il faut écrire un inverse juste pour chaque action. Memento remet l'état d'avant : un seul mécanisme pour toutes les opérations, mais il faut garder l'état. Les deux se combinent : une commande sans inverse simple peut garder une photo prise juste avant de s'exécuter.
+
+## Code
+
+L'auteur et sa photo :
+
+<CodeTabs region="originator">
+	<Fragment slot="ts">
+		**En TypeScript**, la photo contient une fonction `restore`, et l'état n'est visible que depuis cette fonction. Il est donc vraiment caché, même à l'exécution. Un champ `private` de TypeScript ne l'est qu'à la compilation. De même, `ReadonlyMap` ne bloque rien à l'exécution.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, la photo est une classe imbriquée aux champs privés : seul le code écrit dans `RoomDraft` peut les lire (hors réflexion). Un `record` public ne convient pas, car ses accesseurs sont publics.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, rien n'est vraiment privé. Le `_` de `_state` est une convention, et un test montre qu'on peut lire l'état quand même. `frozen=True` et `MappingProxyType` évitent au moins les modifications par accident.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, la limite est le **module** : les champs privés de `Snapshot` sont fermés hors de `draft` et de ses sous-modules. `Rc::make_mut` ne copie une collection que si une photo la partage encore. `restore` prend la photo par valeur : elle ne peut servir qu'une fois.
+	</Fragment>
+</CodeTabs>
+
+Le gardien, qui ne lit que le nom des photos :
+
+<CodeTabs region="caretaker">
+	<Fragment slot="java">
+		**En Java**, le gardien doit être une classe **de premier niveau** séparée. Imbriqué dans `RoomDraft`, il aurait accès aux champs privés de la photo.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, le gardien ne garde pas de référence vers le brouillon : il le reçoit à chaque appel. Sinon, son emprunt empêcherait de modifier le brouillon entre deux sauvegardes.
+	</Fragment>
+</CodeTabs>
+
+Si l'état est immuable et n'a rien à cacher, le pattern se réduit à une **pile d'anciens états**. C'est la forme décrite par la documentation de Redux, avec de quoi annuler et rétablir :
+
+<CodeTabs region="history" langs={['ts']} />
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : on revient à l'état exact, sans écrire d'inverse pour chaque opération. L'état interne reste caché, et l'historique ne change pas quand le brouillon gagne un champ.
+- **Payé** : la mémoire. Le GoF signale un coût caché : le gardien ne sait pas quelle quantité d'état contient une photo, donc un historique d'apparence légère peut peser lourd.
+- **Ce qui réduit le coût** : l'état **immuable et partagé**. Ici, prendre une photo ne copie aucune collection. Changer un prix copie les prix, et les places bloquées restent partagées entre le brouillon et la photo. Les tests le vérifient dans les quatre langages.
+
+## Pièges courants
+
+- **La copie superficielle.** Copier le premier niveau ne suffit pas si un champ est modifiable : la photo change en même temps que l'original, et « Annuler » ne restaure rien sur ce champ. Copier en profondeur, ou rendre l'état immuable.
+
+<CodeTabs region="shallow" langs={['ts', 'python']} />
+
+- **Copier une classe avec `structuredClone`.** Les champs privés (`#state`) ne sont pas copiés. Sur notre brouillon, la copie est un objet vide.
+- **Un historique sans limite.** Une photo par frappe au clavier, gardée toute la journée, finit par compter. Fixer un nombre maximum, et regrouper les petits changements.
+- **Croire que tout est annulé.** Une photo ne restaure que l'objet photographié. L'e-mail envoyé ou la ligne écrite en base ne reviennent pas en arrière : il faut une action de compensation.
+- **Enregistrer les photos sans version.** Une photo sauvée en base ou dans le navigateur sera relue par un code plus récent. Son format devient un contrat : y mettre un numéro de version, et prévoir la conversion.
+- **Confondre avec <Ref id="prototype" />.** Les deux copient un état. Prototype crée un **nouvel objet**, qui vit sa vie. Memento garde un état passé pour le remettre dans le **même** objet.
