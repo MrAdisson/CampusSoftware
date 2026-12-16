@@ -833,3 +833,38 @@ rust-reference-visibility:
   author: The Rust Project
   url: https://doc.rust-lang.org/reference/visibility-and-privacy.html
   type: doc
+dijkstra-1974-ewd447:
+  title: "On the role of scientific thought (EWD447)"
+  author: Edsger W. Dijkstra
+  year: 1974
+  url: https://www.cs.utexas.edu/~EWD/transcriptions/EWD04xx/EWD447.html
+  type: article
+  origin: true
+kiczales-1997-aop:
+  title: Aspect-Oriented Programming (ECOOP 1997)
+  author: Gregor Kiczales et al.
+  year: 1997
+  url: https://www.cs.ubc.ca/~gregor/papers/kiczales-ECOOP1997-AOP.pdf
+  type: article
+spring-aop-concepts:
+  title: Aspect Oriented Programming with Spring
+  author: Spring
+  url: https://docs.spring.io/spring-framework/reference/core/aop.html
+  type: doc
+fowler-2015-presentation-domain-data:
+  title: Presentation Domain Data Layering
+  author: Martin Fowler
+  year: 2015
+  url: https://martinfowler.com/bliki/PresentationDomainDataLayering.html
+  type: article
+react-writing-markup-jsx:
+  title: Writing Markup with JSX
+  author: React
+  url: https://react.dev/learn/writing-markup-with-jsx
+  type: doc
+htmx-locality-of-behaviour:
+  title: Locality of Behaviour (LoB)
+  author: Carson Gross
+  year: 2020
+  url: https://htmx.org/essays/locality-of-behaviour/
+  type: article
