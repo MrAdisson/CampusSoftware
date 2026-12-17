@@ -1,0 +1,151 @@
+---
+title: Transactional Outbox
+description: "Enregistrer un message à publier dans une table de la base, dans la même transaction que la modification qu'il annonce, puis le faire publier par un relais séparé : le message part si et seulement si la modification est validée."
+aka: [Outbox, Boîte d'envoi transactionnelle, Outbox pattern]
+tldr: "Écrire en base puis publier un message, ce sont deux opérations : une panne entre les deux perd le message, ou l'envoie pour rien. On écrit donc le message dans une table `outbox`, dans la même transaction que les données. Un relais lit cette table et publie. Le message peut partir deux fois : le consommateur doit être idempotent."
+signals:
+  - "Un service enregistre en base puis publie un événement, et les deux peuvent diverger après une panne"
+  - "Des remboursements, e-mails ou mises à jour d'autres services qui manquent de temps en temps, sans erreur visible"
+  - "Un événement publié alors que la transaction a ensuite échoué"
+useWhen:
+  - "Un service doit modifier sa base ET prévenir d'autres services (file de messages, bus d'événements)"
+  - "Perdre un message coûte cher : paiement, remboursement, stock, notification légale"
+  - "Avec des événements du domaine qui doivent sortir du service"
+avoidWhen:
+  - "Le message n'est qu'informatif et une perte occasionnelle est acceptable : publier après la validation suffit"
+  - "Tout se passe dans la même base : une seule transaction couvre déjà l'ensemble"
+contexts: [backend, data]
+seenIn:
+  - where: Debezium
+    how: "L'« Outbox Event Router » lit la table outbox dans le journal des transactions de la base (capture de changements) et publie les événements dans Kafka."
+  - where: microservices.io
+    how: "Chris Richardson décrit deux façons de relayer : interroger la table périodiquement, ou suivre le journal des transactions."
+tradeoffs:
+  data_consistency: 5
+  fault_isolation: 4
+  simplicity: 2
+  operational_simplicity: 2
+related:
+  - { id: domain-event, rel: combined-with, note: "les événements du domaine qui doivent sortir du service passent par l'outbox" }
+  - { id: unit-of-work, rel: combined-with, note: "le message s'écrit dans la même unité de travail que les données" }
+  - { id: idempotency, rel: combined-with, note: "le relais peut publier deux fois : le consommateur doit le supporter" }
+  - { id: delivery-semantics, rel: part-of, note: "l'outbox donne une livraison au moins une fois, pas exactement une fois" }
+  - { id: saga, rel: combined-with, note: "chaque étape d'une saga publie son événement par une outbox" }
+  - { id: event-sourcing, rel: alternative, note: "si les événements sont la source de vérité, il n'y a plus deux écritures à synchroniser" }
+sources: [richardson-transactional-outbox, debezium-outbox-router, python-sqlite3]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : la double écriture
+
+Quand une réservation est annulée, le service des réservations doit prévenir le service des paiements, qui rembourse l'acompte. Première version :
+
+```python title="cancel_booking.py"
+with conn:  # transaction
+    conn.execute("UPDATE bookings SET status = 'cancelled' WHERE id = ?", (booking_id,))
+broker.publish("booking.cancelled", {"booking_id": booking_id})
+```
+
+Deux écritures dans deux systèmes, et aucune ne peut attendre l'autre :
+
+- le processus s'arrête **entre** les deux : la réservation est annulée, le remboursement ne viendra jamais ;
+- on publie **avant** de valider, et la validation échoue : le client est remboursé d'une réservation toujours active.
+
+Chris Richardson (*microservices.io*) résume la contrainte : on ne peut pas mettre la base et le courtier de messages dans une même transaction distribuée (2PC), souvent parce que l'un ou l'autre ne le permet pas ; et sans 2PC, envoyer un message au milieu d'une transaction n'est pas fiable.
+
+## La solution : écrire le message en base, le publier ensuite
+
+1. Dans **la même transaction** que la modification, on insère le message dans une table `outbox`.
+2. Un **relais** lit les messages non envoyés, les publie, puis les marque comme envoyés.
+
+Le message est ainsi publié **si et seulement si** la transaction est validée, et dans l'ordre où l'application l'a écrit.
+
+```mermaid
+flowchart LR
+  S[Service réservations] -->|"une transaction"| DB[("bookings + outbox")]
+  R[Relais] -->|lit les messages non envoyés| DB
+  R -->|publie| B[[Courtier de messages]]
+  B --> P[Service paiements<br/>idempotent]
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+annuler(résa)
+    BEGIN
+    UPDATE bookings SET statut = annulée
+    INSERT INTO outbox (id, sujet, contenu)
+    COMMIT                    // les deux, ou aucun
+
+relais()                      // en boucle, à part
+    pour chaque message non envoyé, dans l'ordre
+        publier(message)      // peut se répéter après une panne
+        marquer envoyé
+```
+
+</div>
+
+## Code
+
+```sql title="outbox.sql"
+CREATE TABLE outbox (
+    id      TEXT PRIMARY KEY,           -- sert à dédoublonner chez le consommateur
+    topic   TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    sent_at TEXT                        -- NULL tant que le relais ne l'a pas publié
+);
+```
+
+```python title="outbox.py"
+import json
+import sqlite3
+import uuid
+from collections.abc import Callable
+
+
+def cancel_booking(conn: sqlite3.Connection, booking_id: str) -> None:
+    with conn:  # une seule transaction : la modification et le message
+        conn.execute("UPDATE bookings SET status = 'cancelled' WHERE id = ?", (booking_id,))
+        conn.execute(
+            "INSERT INTO outbox (id, topic, payload) VALUES (?, ?, ?)",
+            (str(uuid.uuid4()), "booking.cancelled", json.dumps({"booking_id": booking_id})),
+        )
+
+
+def relay(conn: sqlite3.Connection, publish: Callable[[str, str, str], None]) -> int:
+    rows = conn.execute(
+        "SELECT id, topic, payload FROM outbox WHERE sent_at IS NULL ORDER BY rowid"
+    ).fetchall()
+    for message_id, topic, payload in rows:
+        publish(topic, message_id, payload)  # une panne ici : republié au prochain passage
+        with conn:
+            conn.execute(
+                "UPDATE outbox SET sent_at = CURRENT_TIMESTAMP WHERE id = ?", (message_id,)
+            )
+    return len(rows)
+```
+
+Le relais tourne à part (tâche planifiée, processus dédié). Il publie l'identifiant du message avec son contenu : c'est ce qui permet au consommateur de reconnaître un doublon.
+
+## Au moins une fois, donc idempotent
+
+Si le relais s'arrête après avoir publié mais avant d'avoir marqué le message, il le republiera au passage suivant. Richardson le note : le relais **peut publier un message plus d'une fois**, et le consommateur doit donc être <Ref id="idempotency">idempotent</Ref>, par exemple en retenant les identifiants des messages déjà traités.
+
+L'outbox garantit qu'aucun message n'est perdu ni inventé ; elle ne garantit pas qu'il n'arrive qu'une fois (<Ref id="delivery-semantics" />).
+
+## Deux façons de relayer
+
+| Relais | Principe | Pour | Contre |
+|---|---|---|---|
+| **Interrogation périodique** (*polling publisher*) | une requête régulière sur `outbox WHERE sent_at IS NULL` | simple, n'importe quelle base | délai et charge selon la fréquence ; la table grossit, il faut la purger |
+| **Lecture du journal** (*transaction log tailing*) | on lit les insertions dans le journal des transactions de la base | quasi temps réel, pas de requêtes répétées | une infrastructure de plus (Debezium et Kafka Connect, par exemple) |
+
+## Pièges courants
+
+- **Publier dans la transaction, « en plus ».** Garder l'appel au courtier à côté de l'insertion dans l'outbox : on retrouve la double écriture. Seul le relais publie.
+- **Un consommateur qui n'est pas idempotent.** Le remboursement est exécuté deux fois. Le consommateur retient les identifiants traités, ou rend l'opération naturellement idempotente.
+- **Plusieurs relais en parallèle sans coordination.** Deux instances lisent les mêmes messages et les publient chacune. On n'en fait tourner qu'une, ou l'on verrouille les lignes prises (`FOR UPDATE SKIP LOCKED` dans PostgreSQL).
+- **La table qui grossit sans fin.** Les messages envoyés restent pour toujours. On les purge après un délai de rétention.
+- **Un contenu qui dépend de l'état futur.** Le message ne contient qu'un identifiant, et le consommateur relit la réservation plus tard : elle a pu changer. On met dans le message les données du fait, au moment où il s'est produit.

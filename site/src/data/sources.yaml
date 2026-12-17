@@ -2329,3 +2329,20 @@ azure-anti-corruption-layer:
   url: https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer
   type: doc
   note: Façade ou adaptateur entre sous-systèmes ; ajoute de la latence ; lié au Strangler Fig
+richardson-transactional-outbox:
+  title: "Pattern: Transactional outbox"
+  author: Chris Richardson (microservices.io)
+  url: https://microservices.io/patterns/data/transactional-outbox.html
+  type: doc
+  origin: true
+  note: Pas de 2PC ; message envoyé si et seulement si la transaction est validée ; relais qui peut publier deux fois
+debezium-outbox-router:
+  title: Outbox Event Router (Debezium)
+  author: Debezium
+  url: https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html
+  type: doc
+python-sqlite3:
+  title: sqlite3 — DB-API 2.0 interface for SQLite databases
+  author: Python Software Foundation
+  url: https://docs.python.org/3/library/sqlite3.html
+  type: doc

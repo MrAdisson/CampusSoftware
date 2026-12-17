@@ -383,6 +383,12 @@
       "lang": "python",
       "title": "pms_reservations.py",
       "to": "python/snippets/anti_corruption_layer/pms_reservations.py"
+    },
+    {
+      "fiche": "system/data/transactional-outbox",
+      "lang": "python",
+      "title": "outbox.py",
+      "to": "python/snippets/outbox/outbox.py"
     }
   ]
 }
