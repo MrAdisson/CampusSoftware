@@ -9,7 +9,8 @@
     "refs": "pnpm --filter ./site refs",
     "snippets": "node scripts/snippets.mjs",
     "progress": "pnpm --filter ./site progress",
-    "i18n": "pnpm --filter ./site i18n"
+    "i18n": "pnpm --filter ./site i18n",
+    "check": "pnpm snippets --check && pnpm i18n --strict && pnpm progress --check && pnpm refs --strict && pnpm build && pnpm --filter ./site links"
   },
   "packageManager": "pnpm@11.24.0"
 }

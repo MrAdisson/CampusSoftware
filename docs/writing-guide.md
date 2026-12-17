@@ -98,7 +98,7 @@ Une nouvelle fiche s'écrit **en français et en anglais**, dans le même commit
 (cd examples/patterns/java && ./gradlew test)
 (cd examples/patterns/python && uv run pytest && uv run ruff check . && uv run ruff format --check .)
 (cd examples/patterns/rust && cargo test && cargo clippy --all-targets -- -D warnings && cargo fmt --check)
-pnpm snippets --check && pnpm --filter site i18n --strict && pnpm refs --strict && pnpm build && pnpm --filter site links
+pnpm check   # tout le reste : extraits, traductions, tableau de bord, renvois, build, liens
 ```
 
 Vérifier les codes de sortie, pas seulement la fin de l'affichage. Ne jamais lancer `npx <paquet>` pour un outil qui n'est pas dans le dépôt.

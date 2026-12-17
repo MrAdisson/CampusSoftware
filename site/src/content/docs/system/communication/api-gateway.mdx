@@ -1,0 +1,116 @@
+---
+title: API Gateway
+description: "Un serveur placé à l'entrée d'un système, par lequel passent toutes les requêtes des clients : il les dirige vers le bon service et prend en charge ce qui est commun à tous, comme l'authentification et la limitation de débit."
+aka: [Passerelle d'API, Edge gateway]
+tldr: "Les clients connaissent une seule adresse. Derrière, la passerelle sait quel service répond à quoi, vérifie l'identité, limite le débit, chiffre et journalise, pour que chaque service n'ait pas à le refaire. On peut découper ou déplacer les services sans que les clients le voient. Elle doit rester technique : dès qu'elle contient des règles métier, elle devient un goulot pour toutes les équipes."
+signals:
+  - "L'application mobile connaît l'adresse de huit services, et casse quand l'un d'eux déménage"
+  - "Chaque service réécrit la vérification du jeton, la limitation de débit et le journal des accès, avec ses écarts"
+  - "Des services internes sont joignables depuis Internet parce qu'un client en avait besoin"
+useWhen:
+  - "Plusieurs services exposés à des clients extérieurs : web, mobile, partenaires"
+  - "Des exigences communes à toutes les entrées : authentification, quotas, chiffrement, journalisation"
+  - "On veut pouvoir redécouper les services sans modifier les clients"
+avoidWhen:
+  - "Une seule application : un proxy inverse ordinaire (nginx, l'équilibreur du cloud) suffit"
+  - "Les appels entre services internes : les faire ressortir par la passerelle ajoute un détour et un point de panne"
+  - "Y écrire des règles métier ou des enchaînements d'appels complexes"
+contexts: [backend, infra]
+seenIn:
+  - where: Produits
+    how: "Kong, Amazon API Gateway, Azure API Management, Apigee ; ou un proxy comme nginx, Envoy ou Traefik, configuré pour ce rôle."
+  - where: Azure Architecture Center
+    how: "Trois usages : le routage, l'agrégation de plusieurs appels en un, et la décharge des fonctions communes (chiffrement, authentification, limitation de débit)."
+  - where: Thoughtworks Technology Radar
+    how: "« Overambitious API gateways » : une mise en garde répétée d'édition en édition contre les passerelles qui accueillent la logique métier."
+tradeoffs:
+  evolvability: 4
+  operational_simplicity: 3
+  performance: 3
+  fault_isolation: 2
+  team_autonomy: 3
+related:
+  - { id: backend-for-frontend, rel: confused-with, note: "le BFF est propre à une interface et appartient à son équipe ; la passerelle sert tous les clients" }
+  - { id: facade, rel: specializes, note: "la même idée à l'échelle d'un système : une entrée simple devant des services nombreux" }
+  - { id: middleware, rel: alternative, note: "les mêmes contrôles, mais dans chaque service" }
+  - { id: strangler-fig, rel: combined-with, note: "la passerelle est un bon endroit pour diriger peu à peu le trafic vers le nouveau système" }
+  - { id: microservices, rel: combined-with, note: "elle cache aux clients le découpage en services" }
+  - { id: circuit-breaker, rel: combined-with, note: "la passerelle coupe les appels vers un service en panne au lieu d'attendre" }
+sources: [richardson-api-gateway, azure-api-gateway, radar-overambitious-api-gateways]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : huit adresses à connaître
+
+L'hôtel a découpé son application en huit services. L'application mobile appelle directement `bookings.hotel.example`, `rooms.hotel.example`, `loyalty.hotel.example`… Chaque service vérifie le jeton à sa façon, et l'un d'eux a oublié de le faire. Le jour où l'on coupe le service des chambres en deux, il faut publier une nouvelle version de l'application, et attendre que tout le monde la télécharge.
+
+## La solution : une seule entrée
+
+Chris Richardson (*microservices.io*) la définit comme **l'unique point d'entrée de tous les clients**. Elle les isole de deux choses qui changent : la façon dont l'application est découpée en services, et l'endroit où tournent ces services.
+
+```mermaid
+flowchart LR
+  Mob[Mobile] --> G
+  Web[Site web] --> G
+  Par[Partenaire] --> G
+  G["Passerelle<br/>routage · identité · débit · journal"] --> B[Réservations]
+  G --> R[Chambres]
+  G --> L[Fidélité]
+```
+
+Le Centre d'architecture Azure distingue trois usages :
+
+| Usage | Ce que fait la passerelle |
+|---|---|
+| **Routage** | `/bookings/…` va au service des réservations ; les clients ne voient qu'une adresse |
+| **Agrégation** | un appel du client en devient plusieurs, dont elle assemble les réponses |
+| **Décharge** | chiffrement, authentification, limitation de débit, cache, journal : faits une fois, à l'entrée |
+
+Le routage et la décharge se prêtent bien à une passerelle commune. L'agrégation, elle, dépend de chaque écran : elle a souvent mieux sa place dans un <Ref id="backend-for-frontend" />.
+
+## Code : ce que fait une passerelle
+
+On n'écrit presque jamais la sienne. Ce modèle réduit montre l'essentiel, et une règle de sécurité facile à oublier : l'identité transmise aux services vient **de la passerelle**, jamais du client.
+
+```ts title="gateway.ts"
+export type Req = { path: string; headers: Record<string, string> };
+export type Res = { status: number; body?: string };
+export type Route = { prefix: string; service: (req: Req) => Promise<Res>; isPublic?: boolean };
+
+export function gateway(routes: Route[], userOf: (token?: string) => string | undefined) {
+  return async (req: Req): Promise<Res> => {
+    const route = routes.find((r) => req.path.startsWith(r.prefix));
+    if (!route) return { status: 404 };
+
+    // Un client peut envoyer n'importe quel en-tête : celui-ci est toujours retiré.
+    const { "x-user-id": _forged, ...headers } = req.headers;
+    const user = userOf(headers.authorization);
+    if (!user && !route.isPublic) return { status: 401 };
+
+    return route.service({ ...req, headers: user ? { ...headers, "x-user-id": user } : headers });
+  };
+}
+```
+
+Les services font alors confiance à `x-user-id`, à une condition : qu'ils ne soient **joignables que par la passerelle**. Sinon, il suffit de les appeler directement pour se faire passer pour n'importe qui.
+
+## Ce qui n'y va pas
+
+Le Technology Radar de Thoughtworks a longtemps mis en garde contre les **passerelles trop ambitieuses**. Une passerelle est à la base un proxy inverse. Elle rend service pour des besoins génériques, comme l'authentification ou la limitation de débit. Mais **toute intelligence métier** (transformer des données, appliquer des règles) doit rester dans les services, sous le contrôle des équipes qui connaissent le domaine. Autrement, on obtient un système difficile à tester et à déployer.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : des clients qui ignorent le découpage interne ; les contrôles communs écrits et audités une fois ; une seule surface exposée à Internet.
+- **Payé** : un composant de plus à développer, déployer et surveiller ; un saut réseau supplémentaire ; une configuration que toutes les équipes modifient.
+- **Limite** : tout passe par elle. Si elle tombe, tout tombe : il en faut plusieurs instances, et des déploiements prudents.
+
+## Pièges courants
+
+- **Les règles métier dans la passerelle.** « Si le client est Gold, appliquer −10 % » dans un script de routage : personne ne le trouvera, personne ne le testera.
+- **L'équipe passerelle comme guichet.** Chaque nouvelle route demande un ticket et trois jours d'attente. Les équipes doivent pouvoir déclarer leurs routes elles-mêmes, dans leur dépôt.
+- **L'autorisation entièrement déléguée.** La passerelle sait **qui** appelle. Savoir si cette personne a le droit d'annuler **cette** réservation reste le travail du service.
+- **Pas de délai d'expiration.** Un service lent retient les connexions de la passerelle, et bloque aussi les autres services. Un <Ref id="timeout" /> par route.
+- **Faire passer les appels internes par l'entrée.** Les services se parlent directement, ou par un maillage de services ; la passerelle est pour l'extérieur.

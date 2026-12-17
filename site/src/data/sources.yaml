@@ -2676,3 +2676,40 @@ python-packaging-plugins:
   type: doc
   note: Trois approches, dont les points d'entrée déclarés dans les métadonnées du paquet
   noteEn: "Three approaches, including entry points declared in package metadata"
+richardson-api-gateway:
+  title: "Pattern: API Gateway / Backends for Frontends"
+  author: Chris Richardson (microservices.io)
+  url: https://microservices.io/patterns/apigateway.html
+  type: doc
+  note: Point d'entrée unique ; isole les clients du découpage en services
+  noteEn: "The single entry point for all clients; insulates them from how services are partitioned"
+azure-api-gateway:
+  title: Use API gateways in microservices (Azure Architecture Center)
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/architecture/microservices/design/gateway
+  type: doc
+  note: Routage, agrégation, décharge des fonctions communes
+  noteEn: "Gateway routing, aggregation and offloading"
+radar-overambitious-api-gateways:
+  title: Overambitious API gateways (Technology Radar)
+  author: Thoughtworks
+  url: https://www.thoughtworks.com/radar/platforms/overambitious-api-gateways
+  type: doc
+  note: « Any domain smarts should live in applications or services »
+  noteEn: "“Any domain smarts should live in applications or services”"
+fowler-strangler-fig:
+  title: Strangler Fig
+  author: Martin Fowler
+  year: 2024
+  url: https://martinfowler.com/bliki/StranglerFigApplication.html
+  type: article
+  origin: true
+  note: Réécriture du billet d'origine, quelques années après l'observation des figuiers en 2001
+  noteEn: "A rewrite of the original post, which followed a couple of years after he saw the figs in 2001"
+azure-strangler-fig:
+  title: Strangler Fig pattern (Azure Architecture Center)
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/architecture/patterns/strangler-fig
+  type: doc
+  note: Façade, données partagées, couche anti-corruption pendant la cohabitation
+  noteEn: "Facade, shared data, anti-corruption layer while both systems coexist"

@@ -1,0 +1,109 @@
+---
+title: API Gateway
+description: "A server placed at the entrance of a system that every client request goes through: it sends each one to the right service and takes care of what they all need, such as authentication and rate limiting."
+aka: [Edge gateway]
+tldr: "Clients know a single address. Behind it, the gateway knows which service answers what, checks identity, limits traffic, encrypts and logs, so that each service does not have to do it again. You can split or move services without clients noticing. It must stay technical: once it holds business rules, it becomes a bottleneck for every team."
+signals:
+  - "The mobile app knows the address of eight services, and breaks when one of them moves"
+  - "Every service rewrites token checks, rate limiting and access logs, each slightly differently"
+  - "Internal services can be reached from the Internet because one client needed them"
+useWhen:
+  - "Several services are exposed to outside clients: web, mobile, partners"
+  - "All entrances share requirements: authentication, quotas, encryption, logging"
+  - "You want to be able to split services differently without changing the clients"
+avoidWhen:
+  - "There is a single application: an ordinary reverse proxy (nginx, the cloud load balancer) is enough"
+  - "Calls between internal services: sending them back out through the gateway adds a detour and a point of failure"
+  - "You plan to write business rules or complex call sequences in it"
+seenIn:
+  - where: Products
+    how: "Kong, Amazon API Gateway, Azure API Management, Apigee; or a proxy such as nginx, Envoy or Traefik configured for the role."
+  - where: Azure Architecture Center
+    how: "Three uses: routing, aggregating several calls into one, and offloading shared functions (encryption, authentication, rate limiting)."
+  - where: Thoughtworks Technology Radar
+    how: "“Overambitious API gateways”: a warning repeated from one edition to the next against gateways that take in business logic."
+notes:
+  backend-for-frontend: "a BFF belongs to one interface and its team; the gateway serves every client"
+  facade: "the same idea at the scale of a system: a simple entrance in front of many services"
+  middleware: "the same checks, but inside each service"
+  strangler-fig: "the gateway is a good place to steer traffic to the new system little by little"
+  microservices: "it hides from clients how the system is split into services"
+  circuit-breaker: "the gateway cuts calls to a failing service instead of waiting"
+translationOf: "2bde9c3858f9"
+---
+import Tradeoffs from '../../../../../components/Tradeoffs.astro';
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: eight addresses to know
+
+A hotel has split its application into eight services. The mobile app calls `bookings.hotel.example`, `rooms.hotel.example`, `loyalty.hotel.example` and so on directly. Each service checks the token in its own way, and one of them forgot to. The day the rooms service is split in two, a new version of the app has to be released, and everyone has to download it.
+
+## The solution: a single entrance
+
+Chris Richardson (*microservices.io*) defines it as **the single entry point for all clients**. It insulates them from two things that change: how the application is partitioned into services, and where those services run.
+
+```mermaid
+flowchart LR
+  Mob[Mobile] --> G
+  Web[Website] --> G
+  Par[Partner] --> G
+  G["Gateway<br/>routing · identity · rate · logs"] --> B[Bookings]
+  G --> R[Rooms]
+  G --> L[Loyalty]
+```
+
+The Azure Architecture Center describes three uses:
+
+| Use | What the gateway does |
+|---|---|
+| **Routing** | `/bookings/…` goes to the bookings service; clients only see one address |
+| **Aggregation** | one client call becomes several, and the gateway combines the responses |
+| **Offloading** | encryption, authentication, rate limiting, caching, logging: done once, at the entrance |
+
+Routing and offloading suit a shared gateway well. Aggregation depends on each screen, so it often belongs in a <Ref id="backend-for-frontend" /> instead.
+
+## Code: what a gateway does
+
+You almost never write your own. This scale model shows the essentials, and a security rule that is easy to forget: the identity passed to the services comes **from the gateway**, never from the client.
+
+```ts title="gateway.ts"
+export type Req = { path: string; headers: Record<string, string> };
+export type Res = { status: number; body?: string };
+export type Route = { prefix: string; service: (req: Req) => Promise<Res>; isPublic?: boolean };
+
+export function gateway(routes: Route[], userOf: (token?: string) => string | undefined) {
+  return async (req: Req): Promise<Res> => {
+    const route = routes.find((r) => req.path.startsWith(r.prefix));
+    if (!route) return { status: 404 };
+
+    // A client can send any header it likes: this one is always removed.
+    const { "x-user-id": _forged, ...headers } = req.headers;
+    const user = userOf(headers.authorization);
+    if (!user && !route.isPublic) return { status: 401 };
+
+    return route.service({ ...req, headers: user ? { ...headers, "x-user-id": user } : headers });
+  };
+}
+```
+
+The services can then trust `x-user-id`, on one condition: they must be **reachable only through the gateway**. Otherwise, calling them directly is enough to impersonate anyone.
+
+## What does not belong there
+
+The Thoughtworks Technology Radar warned for years against **overambitious API gateways**. A gateway is essentially a reverse proxy. It is useful for generic concerns such as authentication and rate limiting. But **any domain smarts** (transforming data, processing rules) should live in the services, under the control of the teams that know the domain. Otherwise you get a design that is “difficult to test and deploy”.
+
+## Trade-offs
+
+<Tradeoffs />
+
+- **Gained**: clients that know nothing about the internal split; shared checks written and audited once; a single surface exposed to the Internet.
+- **Paid**: one more component to develop, deploy and monitor; an extra network hop; a configuration that every team edits.
+- **Limit**: everything goes through it. If it goes down, everything does: run several instances, and deploy it carefully.
+
+## Common pitfalls
+
+- **Business rules in the gateway.** “If the customer is Gold, take 10% off” in a routing script: nobody will find it, and nobody will test it.
+- **The gateway team as a ticket desk.** Every new route takes a ticket and three days of waiting. Teams should be able to declare their own routes, in their own repository.
+- **Handing over all authorization.** The gateway knows **who** is calling. Whether that person may cancel **this** booking is still the service's job.
+- **No timeout.** A slow service holds on to the gateway's connections and blocks the other services too. Set a <Ref id="timeout" /> per route.
+- **Sending internal calls through the front door.** Services talk to each other directly, or through a service mesh; the gateway is for the outside.

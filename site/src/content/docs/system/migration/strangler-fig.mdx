@@ -1,0 +1,116 @@
+---
+title: Strangler Fig
+description: "Remplacer un système ancien morceau par morceau, en faisant grandir le nouveau à côté et en lui confiant peu à peu les requêtes, jusqu'à pouvoir éteindre l'ancien."
+aka: [Figuier étrangleur, Strangler Fig Application, Migration progressive]
+tldr: "Au lieu de tout réécrire puis de basculer un soir, on place une façade devant l'ancien système. On réécrit une fonction, on dirige ses requêtes vers le nouveau, on observe, et l'on revient en arrière en une minute si besoin. Puis la suivante. Les deux systèmes cohabitent des mois : c'est le prix, et il faut prévoir la fin dès le début."
+signals:
+  - "Une réécriture complète est annoncée pour « dans dix-huit mois », et les utilisateurs attendent"
+  - "Personne ne connaît tout ce que fait l'ancien système"
+  - "Le moindre ajout dans l'ancien système prend des semaines"
+useWhen:
+  - "Un système important qu'on ne peut ni arrêter, ni remplacer d'un coup"
+  - "On peut intercepter les requêtes qui y arrivent : HTTP, messages, fichiers"
+  - "On veut des résultats visibles tôt, et pouvoir s'arrêter en route"
+avoidWhen:
+  - "Un petit système, bien compris : le réécrire d'un coup est plus simple que de faire cohabiter deux versions"
+  - "Aucun point d'interception possible, et aucun moyen d'en créer un"
+  - "Personne ne s'engage à finir : on se retrouverait avec deux systèmes à maintenir pour toujours"
+contexts: [backend, frontend, infra]
+seenIn:
+  - where: Martin Fowler
+    how: "Le nom vient de figuiers vus en 2001 dans les forêts du Queensland : ils germent sur un arbre, l'enveloppent, et finissent par tenir seuls. Son texte, réécrit en 2024, décrit une modernisation graduelle."
+  - where: Azure Architecture Center
+    how: "Une façade dirige les requêtes vers l'ancien ou le nouveau système ; la part du nouveau augmente, puis la façade est retirée."
+  - where: Front-end
+    how: "Migrer un site page par page : le routeur envoie certaines adresses à la nouvelle application, les autres à l'ancienne."
+tradeoffs:
+  evolvability: 5
+  fault_isolation: 4
+  simplicity: 2
+  operational_simplicity: 2
+  cost: 2
+related:
+  - { id: anti-corruption-layer, rel: combined-with, note: "pendant la cohabitation, elle traduit entre les deux modèles et protège le nouveau" }
+  - { id: api-gateway, rel: combined-with, note: "un endroit naturel pour la façade qui répartit les requêtes" }
+  - { id: big-ball-of-mud, rel: combined-with, note: "la façon la moins risquée d'en sortir" }
+  - { id: modular-monolith, rel: combined-with, note: "une cible fréquente : on n'est pas obligé de migrer vers des microservices" }
+  - { id: facade, rel: combined-with, note: "les clients ne voient qu'une entrée, quel que soit le système qui répond" }
+sources: [fowler-strangler-fig, azure-strangler-fig]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : la grande réécriture
+
+Le logiciel de réservation de l'hôtel a vingt ans. Le projet est lancé : réécrire la même chose avec une technologie moderne, et basculer dans dix-huit mois. Au bout de deux ans, il manque toujours des cas particuliers que personne n'avait documentés, l'ancien système a continué d'évoluer, et la date de bascule recule encore.
+
+Fowler décrit ce scénario : un remplacement à l'identique semble simple à spécifier, mais il est difficile de retrouver **tous les détails du comportement existant**, et une bonne partie de ce comportement **n'est plus vraiment voulue**. Le plan paraît simple, et il échoue le plus souvent.
+
+## La solution : pousser autour
+
+Le figuier étrangleur germe en haut d'un arbre, descend jusqu'au sol, prend racine, et finit par tenir debout tout seul. Le nouveau système fait pareil : il commence par de **petits ajouts** à côté de l'ancien, puis on y déplace des morceaux de comportement, un par un.
+
+```mermaid
+flowchart LR
+  C[Clients] --> F{{Façade}}
+  F -->|"/search, /rates"| N[Nouveau système]
+  F -->|tout le reste| A[(Ancien système)]
+  N <-->|couche de traduction| A
+```
+
+Pour chaque morceau :
+
+1. **Choisir** une fonction qui se détache bien et qui apporte quelque chose : la recherche de chambres, pas la facturation en premier.
+2. **Réécrire** ce qui est encore utile, pas l'existant ligne à ligne.
+3. **Diriger** une petite part du trafic vers le nouveau, comparer, augmenter.
+4. **Supprimer** le code de l'ancien système. Sans cette étape, rien n'est terminé.
+
+Les clients ne voient que la façade : ils ignorent qui leur répond.
+
+## Code : une bascule progressive et réversible
+
+La façade décide, pour chaque requête, qui répond. Une même personne doit **toujours** tomber du même côté : sinon, elle voit une interface différente à chaque page.
+
+```ts title="strangler-route.ts"
+/** Pour chaque début d'adresse migré : la part d'utilisateurs (0 à 100) sur le nouveau système. */
+export type Rollout = Record<string, number>;
+
+/** Un nombre de 0 à 99, toujours le même pour un utilisateur donné. */
+export function bucket(userId: string): number {
+  let hash = 0;
+  for (const char of userId) hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
+  return hash % 100;
+}
+
+export function systemFor(path: string, userId: string, rollout: Rollout): "new" | "legacy" {
+  const [share = 0] = Object.entries(rollout)
+    .filter(([prefix]) => path.startsWith(prefix))
+    .sort(([a], [b]) => b.length - a.length) // la règle la plus précise l'emporte
+    .map(([, value]) => value);
+  return bucket(userId) < share ? "new" : "legacy";
+}
+```
+
+`{ "/search": 5 }` envoie 5 % des utilisateurs vers la nouvelle recherche. Passer à 50 **ajoute** des utilisateurs sans en renvoyer aucun vers l'ancienne. Revenir à 0 annule tout, sans déploiement si la valeur est dans la configuration.
+
+## Les données, la partie difficile
+
+Diriger des requêtes est simple. Partager les données l'est moins : pendant la cohabitation, les deux systèmes en ont besoin. Azure recommande de s'assurer que les deux peuvent y accéder **en même temps**, et de placer entre eux une <Ref id="anti-corruption-layer" />, pour que le nouveau n'hérite pas du modèle de l'ancien.
+
+La règle qui évite le plus d'ennuis : à chaque instant, **un seul système est responsable d'écrire une donnée**. L'autre la lit, ou en reçoit une copie.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : un risque découpé en petits morceaux, chacun réversible ; des résultats visibles en semaines ; ce qu'on apprend sur un morceau sert au suivant.
+- **Payé** : une architecture de transition (façade, traductions, synchronisation) qu'on jettera ; deux systèmes à exploiter pendant des mois. Fowler juge que la baisse du risque et les gains plus précoces **valent ce coût**.
+- **Limite** : sans changement dans la façon de travailler, le nouveau système finira dans le même état que l'ancien. Fowler insiste autant sur l'organisation que sur la technique.
+
+## Pièges courants
+
+- **Ne jamais finir.** Les 80 % faciles sont migrés, l'intérêt retombe, et l'ancien système reste pour les 20 % restants. Fixer la date d'extinction et suivre ce qu'il reste à supprimer.
+- **Recopier l'ancien à l'identique.** Y compris les écrans que plus personne n'utilise. Mesurer l'usage avant de réécrire.
+- **Commencer par le plus dur.** Ou par un morceau sans intérêt. Le premier doit être petit, utile, et permettre de roder toute la chaîne.
+- **Deux systèmes qui écrivent la même donnée.** Ils divergent, et personne ne sait plus lequel a raison.
+- **La façade qui grossit.** Elle répartit les requêtes, rien de plus. Azure rappelle qu'elle ne doit devenir ni un point de panne unique, ni un goulot.

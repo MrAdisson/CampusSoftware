@@ -1,0 +1,109 @@
+---
+title: Strangler Fig
+description: "Replacing an old system piece by piece, by growing the new one next to it and handing over requests little by little, until the old one can be switched off."
+aka: [Strangler Fig Application, Incremental migration]
+tldr: "Instead of rewriting everything and switching over one night, you put a facade in front of the old system. You rewrite one feature, send its requests to the new system, watch, and go back within a minute if needed. Then the next one. The two systems live side by side for months: that is the price, and the end has to be planned from the start."
+signals:
+  - "A complete rewrite is announced for “eighteen months from now”, and users are waiting"
+  - "Nobody knows everything the old system does"
+  - "The smallest addition to the old system takes weeks"
+useWhen:
+  - "An important system that can be neither stopped nor replaced in one go"
+  - "You can intercept the requests that reach it: HTTP, messages, files"
+  - "You want visible results early, and the option to stop along the way"
+avoidWhen:
+  - "The system is small and well understood: rewriting it in one go is simpler than running two versions"
+  - "There is nowhere to intercept requests, and no way to create such a place"
+  - "Nobody commits to finishing: you would be left with two systems to maintain forever"
+seenIn:
+  - where: Martin Fowler
+    how: "The name comes from figs seen in 2001 in the rain forests of Queensland: they germinate on a tree, grow around it, and end up standing on their own. His text, rewritten in 2024, describes gradual modernization."
+  - where: Azure Architecture Center
+    how: "A facade sends requests to the old or the new system; the share of the new one grows, then the facade is removed."
+  - where: Frontend
+    how: "Migrating a site page by page: the router sends some addresses to the new application and the rest to the old one."
+notes:
+  anti-corruption-layer: "while both systems coexist, it translates between the two models and protects the new one"
+  api-gateway: "a natural place for the facade that splits the requests"
+  big-ball-of-mud: "the least risky way out of it"
+  modular-monolith: "a frequent destination: nothing forces you to migrate to microservices"
+  facade: "clients see a single entrance, whichever system answers"
+translationOf: "06d8c2039226"
+---
+import Tradeoffs from '../../../../../components/Tradeoffs.astro';
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: the big rewrite
+
+A hotel's booking software is twenty years old. The project starts: rewrite the same thing with modern technology, and switch over in eighteen months. Two years later, special cases that nobody had documented are still missing, the old system has kept evolving, and the switch-over date slips again.
+
+Fowler describes this scenario: a like-for-like replacement seems easy to specify, but it is hard to figure out **all the details of the existing behavior**, and much of that behavior **isn't really wanted** anymore. It is a “simple-sounding plan” that he has seen “go down in flames most of the time”.
+
+## The solution: grow around it
+
+A strangler fig germinates high in a tree, reaches down to the ground, takes root, and ends up standing on its own. The new system does the same: it begins with **small additions** next to the old one, then pieces of behavior are moved into it, one at a time.
+
+```mermaid
+flowchart LR
+  C[Clients] --> F{{Facade}}
+  F -->|"/search, /rates"| N[New system]
+  F -->|everything else| A[(Old system)]
+  N <-->|translation layer| A
+```
+
+For each piece:
+
+1. **Choose** a feature that separates cleanly and brings some value: room search, not invoicing first.
+2. **Rewrite** what is still useful, not the existing code line by line.
+3. **Send** a small share of the traffic to the new system, compare, increase.
+4. **Delete** the code from the old system. Without this step, nothing is finished.
+
+Clients only see the facade: they do not know who is answering.
+
+## Code: a gradual, reversible switch
+
+For each request, the facade decides who answers. The same person must **always** land on the same side; otherwise they see a different interface on every page.
+
+```ts title="strangler-route.ts"
+/** For each migrated path prefix: the share of users (0 to 100) on the new system. */
+export type Rollout = Record<string, number>;
+
+/** A number from 0 to 99, always the same for a given user. */
+export function bucket(userId: string): number {
+  let hash = 0;
+  for (const char of userId) hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
+  return hash % 100;
+}
+
+export function systemFor(path: string, userId: string, rollout: Rollout): "new" | "legacy" {
+  const [share = 0] = Object.entries(rollout)
+    .filter(([prefix]) => path.startsWith(prefix))
+    .sort(([a], [b]) => b.length - a.length) // the most specific rule wins
+    .map(([, value]) => value);
+  return bucket(userId) < share ? "new" : "legacy";
+}
+```
+
+`{ "/search": 5 }` sends 5% of users to the new search. Going to 50 **adds** users without sending any of them back to the old one. Returning to 0 undoes everything, with no deployment if the value lives in configuration.
+
+## Data, the hard part
+
+Routing requests is simple. Sharing data is less so: while both systems coexist, both need it. Azure recommends making sure they can access it **at the same time**, and placing an <Ref id="anti-corruption-layer" /> between them, so that the new system does not inherit the old one's model.
+
+The rule that prevents the most trouble: at any moment, **a single system is responsible for writing a given piece of data**. The other one reads it, or receives a copy.
+
+## Trade-offs
+
+<Tradeoffs />
+
+- **Gained**: risk cut into small pieces, each of them reversible; results visible within weeks; what you learn on one piece helps with the next.
+- **Paid**: a transitional architecture (facade, translations, synchronization) that will be thrown away; two systems to run for months. Fowler's view is that “the reduced risk and earlier value from the gradual approach **outweigh its costs**”.
+- **Limit**: without a change in the way people work, the new system will end up like the old one. Fowler puts as much weight on the organization as on the technology.
+
+## Common pitfalls
+
+- **Never finishing.** The easy 80% is migrated, interest fades, and the old system stays for the remaining 20%. Set a switch-off date and track what is left to delete.
+- **Copying the old system as is.** Including the screens nobody uses anymore. Measure usage before rewriting.
+- **Starting with the hardest part.** Or with a piece nobody cares about. The first one should be small, useful, and a chance to break in the whole process.
+- **Two systems writing the same data.** They diverge, and nobody knows which one is right.
+- **The facade that keeps growing.** It splits requests, nothing more. Azure points out that it must become neither a single point of failure nor a bottleneck.

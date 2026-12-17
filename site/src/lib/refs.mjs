@@ -58,6 +58,9 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  */
 export function plainMentions(body, concepts, selfId) {
 	let prose = proseOf(body);
+	// Le nom de la fiche elle-même d'abord : sur « API Gateway », « Amazon API Gateway » ne cite pas « Gateway ».
+	const self = concepts.find((c) => c.id === selfId);
+	for (const name of [self?.title, self?.fr]) if (name) prose = prose.replaceAll(name, ' ');
 	// Titres les plus longs d'abord, puis on efface ce qui a été trouvé :
 	// « Anemic Domain Model » ne doit pas signaler aussi « Domain Model ».
 	const names = concepts

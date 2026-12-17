@@ -500,6 +500,18 @@
       "lang": "python",
       "title": "exporters.py",
       "to": "python/snippets/plugin/exporters.py"
+    },
+    {
+      "fiche": "system/communication/api-gateway",
+      "lang": "ts",
+      "title": "gateway.ts",
+      "to": "ts/src/snippets/api-gateway/gateway.ts"
+    },
+    {
+      "fiche": "system/migration/strangler-fig",
+      "lang": "ts",
+      "title": "strangler-route.ts",
+      "to": "ts/src/snippets/strangler-fig/strangler-route.ts"
     }
   ]
 }
