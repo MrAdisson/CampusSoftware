@@ -1,0 +1,202 @@
+---
+title: Module Boundaries (public API vs internal)
+description: "La séparation, pour chaque module, entre ce qu'il expose aux autres (son API publique) et ce qui reste interne, et les moyens de la faire respecter."
+aka: [Frontières de modules, API publique d'un module, Encapsulation de module]
+tldr: "Chaque module choisit ce qu'il expose ; le reste, les autres n'y touchent pas. Une frontière qui n'est qu'une convention s'érode : on la fait respecter par le langage (visibilité, modules, crates, « exports ») ou par un test d'architecture en CI."
+signals:
+  - "Un module importe un fichier au fond d'un autre module (`orders/internal/pricing/discounts.ts`)"
+  - "Renommer une classe « interne » casse trois autres fonctionnalités"
+  - "Tout est `public` ou exporté, par défaut ou pour les tests"
+  - "Un module lit directement les tables d'un autre"
+useWhen:
+  - "Le code est découpé par fonctionnalité ou par domaine et l'on veut que ce découpage tienne ([[package-by-feature]])"
+  - "On prépare un [[modular-monolith|monolithe modulaire]] ou l'extraction future d'un service"
+  - Plusieurs équipes partagent un dépôt
+avoidWhen:
+  - "Un petit projet où tout le monde connaît tout le code : la cérémonie (API, règles de lint) coûte plus qu'elle ne protège"
+  - "Des frontières tracées avant de comprendre le domaine : on les déplacera, et chaque déplacement coûte"
+contexts: [backend, frontend, library]
+seenIn:
+  - where: Java
+    how: "`module-info.java` (JPMS) n'exporte que les packages choisis. À défaut, les classes package-private et un test ArchUnit ou Spring Modulith."
+  - where: Node.js, TypeScript
+    how: "Le champ `exports` de `package.json` ferme tous les chemins non listés d'un package. Dans une même application : un `index.ts` par module et une règle de lint."
+  - where: Python
+    how: "Le préfixe `_` signale un nom interne (PEP 8) et `__all__` liste l'API publique. import-linter vérifie les contrats d'import en CI."
+  - where: Rust
+    how: "Tout est privé par défaut. `pub`, `pub(crate)` et `pub use` dessinent l'API publique, que le compilateur fait respecter."
+  - where: Monorepos (Nx, Packwerk)
+    how: "Des règles déclarées entre projets ou packages, vérifiées à chaque build."
+tradeoffs:
+  evolvability: 5
+  team_autonomy: 5
+  testability: 4
+  simplicity: 3
+  boilerplate: 3
+related:
+  - { id: information-hiding, rel: specializes, note: "le principe de Parnas appliqué aux modules : chacun cache ses décisions derrière une interface" }
+  - { id: package-by-feature, rel: combined-with, note: "le découpage donne les modules, les frontières les protègent" }
+  - { id: modular-monolith, rel: part-of, note: "sans frontières respectées, un monolithe modulaire n'est qu'un monolithe" }
+  - { id: facade, rel: combined-with, note: "l'API publique d'un module prend souvent la forme d'une façade" }
+  - { id: fitness-functions, rel: combined-with, note: "les tests d'architecture vérifient la frontière à chaque build" }
+  - { id: bounded-context, rel: combined-with, note: "une frontière de module qui suit une frontière de sens dans le domaine" }
+  - { id: coupling-cohesion, rel: part-of, note: "une petite API publique limite le couplage entre modules" }
+sources: [parnas-1972, fowler-published-interface, spring-modulith-fundamentals, nodejs-package-exports, pep8-naming, rust-visibility, shopify-packwerk]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le problème
+
+Le code est rangé par fonctionnalité : `orders/`, `cart/`, `billing/`. Six mois plus tard, `billing` importe `orders/pricing/discounts`, `cart` lit directement le dépôt des commandes, et un test de `checkout` construit un objet interne de `orders`. Les dossiers existent toujours, mais **plus rien n'est interne** : chaque fichier de `orders` est devenu une dépendance de quelqu'un, et le moindre renommage casse le reste.
+
+L'idée vient de David Parnas (1972) : un module se définit par ce qu'il **cache** (<Ref id="information-hiding" />). Pour que cela tienne, il faut deux choses : **décider** de ce qui est exposé, et **empêcher** le reste d'être utilisé.
+
+## Trois niveaux de protection
+
+| Niveau | Exemple | Ce qui se passe si on passe outre |
+|---|---|---|
+| **Convention** | « on n'importe que par `index.ts` », préfixe `_` en Python | Rien. La revue de code doit le voir. |
+| **Outil** | règle de lint, ArchUnit, Spring Modulith, import-linter, dependency-cruiser | Le build ou la CI échoue. |
+| **Langage** | visibilité Java ou Rust, modules JPMS, crates, `exports` d'un package Node | Le code ne compile pas ou l'import échoue. |
+
+Plus le niveau est bas dans le tableau, moins la frontière dépend de la discipline. Une convention suffit dans une petite équipe ; à partir de plusieurs équipes, on veut au moins un outil.
+
+## Dans chaque langage
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+Dans un même projet, TypeScript n'a pas de visibilité par dossier. On déclare l'API publique dans `index.ts`, et une règle de lint interdit d'aller plus loin :
+
+```ts title="src/features/orders/index.ts"
+export { placeOrder } from './place-order';
+export type { Order, OrderId } from './order';
+// pricing/, repository.ts… restent internes
+```
+
+```js title="eslint.config.js"
+export default [
+  {
+    files: ['src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['@/features/*/*'],
+          message: "Passer par l'index.ts de la fonctionnalité.",
+        }],
+      }],
+    },
+  },
+];
+```
+
+`@/features/orders` est permis, `@/features/orders/pricing` est refusé. Entre **packages** d'un monorepo, le langage s'en charge : avec un champ `exports`, Node refuse tout chemin non listé (`ERR_PACKAGE_PATH_NOT_EXPORTED`).
+
+```json title="packages/orders/package.json"
+{
+  "name": "@shop/orders",
+  "exports": { ".": "./dist/index.js" }
+}
+```
+
+</TabItem>
+<TabItem label="Java">
+
+Première protection : la visibilité de package. Une classe sans `public` est invisible hors de son package.
+
+```java title="orders/OrderService.java"
+package com.shop.orders;
+
+public class OrderService {            // l'API publique du module
+    private final PriceCalculator prices = new PriceCalculator();
+    // …
+}
+
+class PriceCalculator { /* interne : invisible depuis com.shop.billing */ }
+```
+
+Les sous-packages sont un trou : `com.shop.orders.internal` est un autre package, ses classes doivent être `public` pour servir à `com.shop.orders`, donc visibles de tous. Deux réponses. **JPMS** n'exporte que les packages listés :
+
+```java title="module-info.java"
+module shop.orders {
+    exports com.shop.orders;   // com.shop.orders.internal n'est pas exporté
+}
+```
+
+Ou, plus courant dans une application Spring, **Spring Modulith** : chaque sous-package direct du package principal est un module, ses sous-packages sont internes, et un test le vérifie.
+
+```java title="ModularityTests.java"
+class ModularityTests {
+    @Test
+    void respecteLesFrontieresDesModules() {
+        ApplicationModules.of(Application.class).verify();
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Python">
+
+Python ne cache rien : la frontière est une convention. PEP 8 décrit le préfixe `_` comme un indicateur « faible » d'usage interne. `__all__` liste ce que le module expose.
+
+```python title="shop/orders/__init__.py"
+from shop.orders.place_order import place_order
+from shop.orders.order import Order
+
+__all__ = ["place_order", "Order"]
+```
+
+```python title="shop/orders/_pricing.py"
+# Le « _ » dit : interne à orders. Rien n'empêche de l'importer…
+def apply_discounts(lines): ...
+```
+
+…d'où **import-linter**, qui vérifie en CI des contrats d'import déclarés dans `pyproject.toml` : couches, modules indépendants, imports interdits.
+
+</TabItem>
+<TabItem label="Rust">
+
+Rust prend le parti inverse : **tout est privé par défaut**. On ouvre explicitement, et le compilateur fait respecter la frontière.
+
+```rust title="src/orders/mod.rs"
+mod pricing;        // module privé : invisible hors de orders
+mod repository;
+
+pub use pricing::Quote; // un type interne, ré-exporté volontairement
+
+pub fn place_order(cart: &Cart) -> Result<Order, OrderError> {
+    let quote = pricing::quote(cart)?; // permis : on est dans orders
+    repository::save(&quote)
+}
+
+pub(crate) fn recompute_all() { /* visible dans la crate, pas au-dehors */ }
+```
+
+`crate::orders::pricing::quote(…)` depuis `billing` ne compile pas. Pour une frontière plus nette encore, chaque module devient une crate d'un workspace.
+
+</TabItem>
+</Tabs>
+
+## Public n'est pas publié
+
+Martin Fowler distingue *public* et *publié* (2003) : une interface publique, utilisée seulement dans votre code, peut changer, puisqu'on met à jour les appelants dans le même commit. Une interface **publiée**, utilisée par du code que vous ne contrôlez pas, ne peut plus changer librement. Il juge cette distinction « plus importante que celle entre public et privé ».
+
+Pour les frontières de modules, cela donne une règle pratique : **dans un même dépôt**, l'API d'un module peut évoluer, si chaque changement met à jour ses appelants. Dès qu'un module est consommé par une autre équipe ou publié comme package, son API devient un contrat, à versionner.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : l'intérieur d'un module se refactore sans risque, on sait qui dépend de quoi, et l'on peut extraire un module en service ou le confier à une équipe sans découvrir des dépendances cachées.
+- **Payé** : une API à concevoir et à maintenir pour chaque module, des ré-exports, et des outils à configurer. Une frontière mal placée coûte cher à déplacer.
+- **Limite** : la frontière du code ne suffit pas si les données sont partagées. Deux modules qui lisent les mêmes tables restent couplés, quelle que soit la visibilité de leurs classes.
+
+## Pièges courants
+
+- **Une API qui fuit.** `placeOrder` est public, mais il renvoie un `PricingContext` interne. Les appelants en dépendent désormais. Une API publique ne renvoie que des types publics, souvent de simples structures (<Ref id="dto" />).
+- **Tout ouvrir pour les tests.** Rendre une classe publique pour la tester l'expose à tout le monde. On teste à travers l'API publique, ou depuis le même package (Java), le même module (`#[cfg(test)] mod tests` en Rust).
+- **La base de données comme porte de derrière.** `billing` fait un `SELECT` dans la table `orders`. La frontière du code est respectée, celle du module ne l'est pas. Chaque module possède ses tables et les autres passent par son API.
+- **Des fichiers `index.ts` partout, sans règle.** Le *barrel* seul ne protège rien si l'on peut toujours importer le fichier du dessous. Sans règle de lint, c'est une convention. Les gros barrels ralentissent aussi certains outils et favorisent les imports circulaires.
+- **Confondre avec <Ref id="facade" />.** Une façade simplifie l'accès à un sous-système. Une frontière de module interdit le reste. On les combine souvent : l'API publique du module est une façade, et la frontière garantit qu'on passe par elle.

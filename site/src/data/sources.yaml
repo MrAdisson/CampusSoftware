@@ -1868,3 +1868,24 @@ spring-modulith-fundamentals:
   author: Spring
   url: https://docs.spring.io/spring-modulith/reference/fundamentals.html
   type: doc
+nodejs-package-exports:
+  title: "Modules: Packages (« exports »)"
+  author: Node.js
+  url: https://nodejs.org/api/packages.html#package-entry-points
+  type: doc
+pep8-naming:
+  title: "PEP 8 : Naming Conventions"
+  author: Guido van Rossum, Barry Warsaw, Alyssa Coghlan
+  url: https://peps.python.org/pep-0008/#naming-conventions
+  type: doc
+rust-visibility:
+  title: Visibility and Privacy (The Rust Reference)
+  author: The Rust Project
+  url: https://doc.rust-lang.org/reference/visibility-and-privacy.html
+  type: doc
+fowler-published-interface:
+  title: Published Interface
+  author: Martin Fowler
+  year: 2003
+  url: https://martinfowler.com/bliki/PublishedInterface.html
+  type: article
