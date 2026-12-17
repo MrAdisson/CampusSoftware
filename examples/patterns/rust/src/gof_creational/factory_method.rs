@@ -1,148 +1,164 @@
-//! Factory Method · Billetterie : émettre des billets dans le bon format (PDF, wallet…).
-//! L'algorithme d'émission est commun ; seule la création du billet varie.
+//! Factory · deux cas réels.
+//! 1. Fabrique simple : l'URL de connexion choisit l'implémentation de base de données.
+//! 2. Factory Method (GoF) : un export commun, dont chaque format crée son propre « writer ».
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct Seat {
-    pub event_id: String,
-    pub row: String,
-    pub number: u32,
-    pub holder: String,
+use std::collections::HashMap;
+
+// #region products
+/// Ce dont le code de l'application a besoin. Il ne connaît que ce contrat.
+pub trait Database {
+    fn kind(&self) -> &'static str;
+    fn save(&mut self, collection: &str, id: &str, doc: &str);
+    fn find(&self, collection: &str, id: &str) -> Option<&String>;
 }
 
-#[derive(Debug, PartialEq)]
-pub enum IssueError {
-    NoSeats,
-    MixedEvents,
+/// Faux pilote, en mémoire, pour que l'exemple tourne sans serveur.
+pub struct Store {
+    kind: &'static str,
+    data: HashMap<String, String>,
 }
 
-fn check(seats: &[Seat]) -> Result<(), IssueError> {
-    let first = seats.first().ok_or(IssueError::NoSeats)?;
-    if seats.iter().any(|s| s.event_id != first.event_id) {
-        return Err(IssueError::MixedEvents);
+impl Store {
+    fn new(kind: &'static str) -> Self {
+        Self {
+            kind,
+            data: HashMap::new(),
+        }
     }
-    Ok(())
 }
+
+impl Database for Store {
+    fn kind(&self) -> &'static str {
+        self.kind
+    }
+    fn save(&mut self, collection: &str, id: &str, doc: &str) {
+        self.data.insert(format!("{collection}/{id}"), doc.into());
+    }
+    fn find(&self, collection: &str, id: &str) -> Option<&String> {
+        self.data.get(&format!("{collection}/{id}"))
+    }
+}
+// #endregion products
+
+// #region simple-factory
+/// Le seul endroit qui connaît les implémentations. Changer de base = changer d'URL.
+pub fn create_database(url: &str) -> Result<Box<dyn Database>, String> {
+    let scheme = url.split("://").next().unwrap_or_default();
+    match scheme {
+        "postgres" => Ok(Box::new(Store::new("postgres"))), // PostgresDatabase en vrai
+        "mongodb" => Ok(Box::new(Store::new("mongodb"))),
+        "memory" => Ok(Box::new(Store::new("memory"))), // pour les tests
+        other => Err(format!("Base inconnue : {other}")),
+    }
+}
+
+/// Le reste de l'application ne voit que `dyn Database`.
+pub struct UserRepository {
+    db: Box<dyn Database>,
+}
+
+impl UserRepository {
+    pub fn new(db: Box<dyn Database>) -> Self {
+        Self { db }
+    }
+    pub fn add(&mut self, id: &str, email: &str) {
+        self.db.save("users", id, email);
+    }
+    pub fn exists(&self, id: &str) -> bool {
+        self.db.find("users", id).is_some()
+    }
+}
+// #endregion simple-factory
 
 // #region factory-method
-/// Le produit : tout ce que l'émetteur sait d'un billet.
-pub trait Ticket {
-    fn format(&self) -> &'static str;
-    fn render(&self) -> String;
+pub trait Writer {
+    fn write(&mut self, row: &[(&str, &str)]);
+    fn done(self: Box<Self>) -> String;
 }
 
-/// Le créateur : un trait avec une méthode par défaut (l'émission)
-/// et une méthode requise (la création). Pas d'héritage, mais le même partage des rôles.
-pub trait TicketIssuer {
-    type Output: Ticket;
+/// Le code commun est une méthode par défaut ; `create_writer` est la factory method.
+pub trait Exporter {
+    fn create_writer(&self) -> Box<dyn Writer>;
 
-    /// LA factory method : chaque implémentation choisit le type de billet.
-    fn create_ticket(&self, seat: &Seat) -> Self::Output;
-
-    fn issue(&self, seats: &[Seat]) -> Result<Vec<Self::Output>, IssueError> {
-        check(seats)?;
-        Ok(seats.iter().map(|seat| self.create_ticket(seat)).collect())
+    fn export(&self, rows: &[Vec<(&str, &str)>]) -> String {
+        let mut writer = self.create_writer();
+        for row in rows {
+            writer.write(row);
+        }
+        writer.done()
     }
 }
 
-pub struct PdfIssuer;
-pub struct WalletIssuer;
+#[derive(Default)]
+pub struct CsvWriter {
+    lines: Vec<String>,
+}
 
-impl TicketIssuer for PdfIssuer {
-    type Output = PdfTicket;
-    fn create_ticket(&self, seat: &Seat) -> PdfTicket {
-        PdfTicket(seat.clone())
+impl Writer for CsvWriter {
+    fn write(&mut self, row: &[(&str, &str)]) {
+        if self.lines.is_empty() {
+            self.lines
+                .push(row.iter().map(|(k, _)| *k).collect::<Vec<_>>().join(","));
+        }
+        self.lines
+            .push(row.iter().map(|(_, v)| *v).collect::<Vec<_>>().join(","));
+    }
+    fn done(self: Box<Self>) -> String {
+        self.lines.join("\n")
     }
 }
 
-impl TicketIssuer for WalletIssuer {
-    type Output = WalletPass;
-    fn create_ticket(&self, seat: &Seat) -> WalletPass {
-        WalletPass(seat.clone())
+pub struct CsvExporter;
+
+impl Exporter for CsvExporter {
+    fn create_writer(&self) -> Box<dyn Writer> {
+        Box::new(CsvWriter::default())
     }
 }
 // #endregion factory-method
 
-// Les produits concrets : de simples structs qui implémentent Ticket.
-pub struct PdfTicket(pub Seat);
-pub struct WalletPass(pub Seat);
-
-impl Ticket for PdfTicket {
-    fn format(&self) -> &'static str {
-        "pdf"
-    }
-    fn render(&self) -> String {
-        let s = &self.0;
-        format!(
-            "PDF · {} · rang {}, place {} · {}",
-            s.event_id, s.row, s.number, s.holder
-        )
-    }
-}
-
-impl Ticket for WalletPass {
-    fn format(&self) -> &'static str {
-        "wallet"
-    }
-    fn render(&self) -> String {
-        format!(
-            r#"{{"event":"{}","seat":"{}{}"}}"#,
-            self.0.event_id, self.0.row, self.0.number
-        )
-    }
-}
-
 // #region closure
-/// Sans trait dédié : la factory est une closure, le type du billet est inféré.
-pub fn issue_with<T: Ticket>(
-    make: impl Fn(&Seat) -> T,
-    seats: &[Seat],
-) -> Result<Vec<T>, IssueError> {
-    check(seats)?;
-    Ok(seats.iter().map(make).collect())
+/// Sans trait : la fabrique est une fermeture passée en paramètre.
+pub fn export_rows<W: Writer>(rows: &[Vec<(&str, &str)>], create_writer: impl Fn() -> W) -> String {
+    let mut writer = create_writer();
+    for row in rows {
+        writer.write(row);
+    }
+    Box::new(writer).done()
 }
-
-// Usage : issue_with(|s| WalletPass(s.clone()), &seats)
 // #endregion closure
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn seat(event: &str, number: u32, holder: &str) -> Seat {
-        Seat {
-            event_id: event.into(),
-            row: "B".into(),
-            number,
-            holder: holder.into(),
+    #[test]
+    fn l_url_choisit_l_implementation_et_le_code_ne_change_pas() {
+        for url in [
+            "postgres://db.local/app",
+            "mongodb://db.local/app",
+            "memory://",
+        ] {
+            let db = create_database(url).unwrap();
+            assert!(url.starts_with(db.kind()));
+            let mut users = UserRepository::new(db);
+            users.add("u1", "ada@example.com");
+            assert!(users.exists("u1"));
         }
-    }
-
-    #[test]
-    fn chaque_implementation_cree_son_billet() {
-        let seats = [seat("jazz-2027", 12, "Ada"), seat("jazz-2027", 13, "Alan")];
-        let pdf = PdfIssuer.issue(&seats).unwrap();
         assert_eq!(
-            pdf.iter().map(|t| t.format()).collect::<Vec<_>>(),
-            ["pdf", "pdf"]
+            create_database("oracle://db").err().unwrap(),
+            "Base inconnue : oracle"
         );
-        assert_eq!(pdf[1].render(), "PDF · jazz-2027 · rang B, place 13 · Alan");
-        assert_eq!(WalletIssuer.issue(&seats).unwrap()[0].format(), "wallet");
     }
 
     #[test]
-    fn logique_d_emission_partagee() {
-        let mixed = [seat("jazz-2027", 12, "Ada"), seat("rock-2027", 1, "Grace")];
-        assert_eq!(
-            WalletIssuer.issue(&mixed).err(),
-            Some(IssueError::MixedEvents)
-        );
-        assert_eq!(PdfIssuer.issue(&[]).err(), Some(IssueError::NoSeats));
-    }
-
-    #[test]
-    fn variante_closure() {
-        let seats = [seat("jazz-2027", 12, "Ada")];
-        let tickets = issue_with(|s| WalletPass(s.clone()), &seats).unwrap();
-        assert_eq!(tickets[0].render(), r#"{"event":"jazz-2027","seat":"B12"}"#);
+    fn chaque_format_cree_son_writer() {
+        let rows = vec![
+            vec![("id", "u1"), ("email", "ada@example.com")],
+            vec![("id", "u2"), ("email", "alan@example.com")],
+        ];
+        let csv = "id,email\nu1,ada@example.com\nu2,alan@example.com";
+        assert_eq!(CsvExporter.export(&rows), csv);
+        assert_eq!(export_rows(&rows, CsvWriter::default), csv);
     }
 }

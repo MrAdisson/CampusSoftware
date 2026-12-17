@@ -1754,3 +1754,21 @@ aws-builders-timeouts-retries:
   author: Marc Brooker (Amazon Builders' Library)
   url: https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/
   type: article
+
+refactoring-guru-factory-comparison:
+  title: Factory Comparison
+  author: Refactoring.Guru
+  url: https://refactoring.guru/design-patterns/factory-comparison
+  type: doc
+
+sqlalchemy-engines:
+  title: Engine Configuration (SQLAlchemy)
+  author: SQLAlchemy
+  url: https://docs.sqlalchemy.org/en/20/core/engines.html
+  type: doc
+
+jdk-driver-manager:
+  title: Class DriverManager (Java SE 25)
+  author: Oracle
+  url: https://docs.oracle.com/en/java/javase/25/docs/api/java.sql/java/sql/DriverManager.html
+  type: doc

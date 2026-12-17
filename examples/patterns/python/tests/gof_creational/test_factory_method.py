@@ -1,46 +1,31 @@
 import pytest
 
 from patterns.gof_creational.factory_method import (
-    Issuer,
-    PdfTicket,
-    Seat,
-    Ticket,
-    TicketIssuer,
-    WalletIssuer,
-    WalletPass,
+    JsonLinesExporter,
+    JsonLinesWriter,
+    UserRepository,
+    create_database,
+    export_rows,
 )
 
-ada = Seat("jazz-2027", "B", 12, "Ada")
-alan = Seat("jazz-2027", "B", 13, "Alan")
+URLS = ["postgres://db.local/app", "mongodb://db.local/app", "memory://"]
 
 
-def test_la_factory_est_un_parametre():
-    assert [t.format for t in Issuer().issue([ada, alan])] == ["pdf", "pdf"]
-    assert [t.format for t in Issuer(WalletPass).issue([ada])] == ["wallet"]
+@pytest.mark.parametrize("url", URLS)
+def test_l_url_choisit_l_implementation_et_le_code_ne_change_pas(url):
+    db = create_database(url)
+    assert url.startswith(db.kind)
+    users = UserRepository(db)
+    users.add("u1", "ada@example.com")
+    assert users.exists("u1")
 
 
-def test_logique_d_emission_partagee():
-    with pytest.raises(ValueError, match="un seul événement"):
-        Issuer(WalletPass).issue([ada, Seat("rock-2027", "A", 1, "Grace")])
+def test_une_base_inconnue_est_refusee():
+    with pytest.raises(ValueError, match="Base inconnue : oracle"):
+        create_database("oracle://db")
 
 
-def test_nouveau_format_sans_modifier_l_emetteur():
-    class SmsTicket:
-        format = "sms"
-
-        def __init__(self, seat: Seat):
-            self.seat = seat
-
-        def render(self) -> str:
-            return f"Billet {self.seat.row}{self.seat.number}"
-
-    assert [t.render() for t in Issuer(SmsTicket).issue([ada])] == ["Billet B12"]
-
-
-def test_forme_classique_gof():
-    class PdfIssuer(TicketIssuer):
-        def create_ticket(self, seat: Seat) -> Ticket:
-            return PdfTicket(seat)
-
-    assert [t.format for t in WalletIssuer().issue([ada])] == ["wallet"]
-    assert PdfIssuer().issue([alan])[0].render() == "PDF · jazz-2027 · rang B, place 13 · Alan"
+def test_factory_method_et_fabrique_en_parametre_donnent_le_meme_export():
+    rows = [{"id": "u1", "email": "ada@example.com"}, {"id": "u2", "email": "alan@example.com"}]
+    assert JsonLinesExporter().export(rows) == export_rows(rows, JsonLinesWriter)
+    assert len(export_rows(rows, JsonLinesWriter).splitlines()) == 2

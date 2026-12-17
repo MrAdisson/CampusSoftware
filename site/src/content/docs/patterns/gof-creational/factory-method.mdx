@@ -1,11 +1,12 @@
 ---
 title: Factory Method
-description: Laisser une sous-classe, ou une fonction passée en paramètre, décider quel objet créer, pendant que le code commun s'occupe du reste.
-aka: [Virtual Constructor]
-tldr: Le code commun ne fait pas `new UneClasse()` lui-même. Il appelle une méthode (ou une fonction) de création que chaque variante fournit.
+description: Ne plus écrire `new PostgresClient()` partout. Un seul endroit décide quelle classe créer ; le reste du code ne connaît que l'interface.
+aka: [Fabrique, Virtual Constructor]
+tldr: "Le code ne fait plus `new UneClasse()` lui-même : il demande l'objet à une **fabrique**. Changer de base de données, de prestataire ou de format ne touche plus qu'elle. Deux formes : une **fonction de fabrique** qui choisit selon la configuration (la plus courante), et le **Factory Method** du GoF, où une sous-classe décide."
 signals:
+  - "`new PostgresClient(…)`, `new S3Client(…)` ou `new StripeClient(…)` apparaissent dans des dizaines de fichiers"
+  - Changer de base, de stockage ou de prestataire ressemble à une migration du code entier
   - Un algorithme commun contient un `if` ou un `switch` qui choisit la classe à instancier
-  - Ajouter un format, un canal ou un fournisseur oblige à modifier le code qui les utilise
   - Une bibliothèque ou un framework doit laisser l'utilisateur fournir ses propres objets
   - On veut remplacer l'objet créé par un faux dans les tests
 useWhen:
@@ -18,8 +19,12 @@ avoidWhen:
   - "Les objets créés forment des familles cohérentes. Voir [[abstract-factory]]"
 contexts: [backend, frontend, library]
 seenIn:
+  - where: Python (SQLAlchemy)
+    how: "`create_engine(\"postgresql://…\")` renvoie un moteur dont le dialecte dépend de l'URL : changer de base, c'est changer d'URL"
+  - where: Java (JDBC)
+    how: "`DriverManager.getConnection(url)` choisit le pilote adapté parmi ceux qui sont enregistrés"
   - where: Java (bibliothèque standard)
-    how: "`Collection.iterator()` : chaque collection crée son propre itérateur. C'est l'exemple que donne le GoF"
+    how: "`Collection.iterator()` : chaque collection crée son propre itérateur. C'est la forme du GoF"
   - where: Spring
     how: Les méthodes `@Bean` d'une `@Configuration` sont des méthodes de fabrique, qui décident quel objet le conteneur va gérer
   - where: Django / DRF
@@ -44,132 +49,114 @@ related:
   - { id: flyweight, rel: combined-with, note: "une fabrique qui renvoie un objet partagé plutôt qu'un objet neuf" }
   - { id: iterator, rel: combined-with, note: "`iterator()` est la factory method classique : chaque collection crée son propre itérateur" }
 code:
-  ts: patterns/ts/src/gof-creational/factory-method/tickets.ts
-  java: patterns/java/core/src/main/java/patterns/gof_creational/factory_method/Tickets.java
+  ts: patterns/ts/src/gof-creational/factory-method/factories.ts
+  java: patterns/java/core/src/main/java/patterns/gof_creational/factory_method/Factories.java
   python: patterns/python/src/patterns/gof_creational/factory_method.py
   rust: patterns/rust/src/gof_creational/factory_method.rs
-sources: [gof-1994, refactoring-guru-factory-method, python-patterns-factory-method, norvig-1996]
+sources: [gof-1994, refactoring-guru-factory-method, refactoring-guru-factory-comparison, python-patterns-factory-method, sqlalchemy-engines, jdk-driver-manager]
 ---
 import CodeTabs from '../../../../components/CodeTabs.astro';
-import Snippet from '../../../../components/Snippet.astro';
 import Tradeoffs from '../../../../components/Tradeoffs.astro';
 import Ref from '../../../../components/Ref.astro';
 
-## Problème
+## Le cas que tout le monde a rencontré
 
-La billetterie émet des billets : en PDF au début, puis dans le wallet du téléphone, demain par SMS. L'émission elle-même ne change pas (vérifier les places, refuser un mélange d'événements, numéroter). Mais si elle choisit elle-même la classe à créer, chaque nouveau format rouvre le cœur de l'émission :
+Une application se connecte à PostgreSQL. Chaque repository, chaque script, chaque test fait `new PostgresClient(url)`. Le jour où l'on passe à MongoDB, ou simplement où les tests veulent une base en mémoire, il faut retrouver et modifier chacun de ces appels.
 
 <div class="pseudo">
 
-Avant : l'émission connaît tous les formats
-
 ```pseudo
-fonction émettre(format, places)
-    vérifier(places)                       // la logique commune
-    pour chaque place
-        si format = "pdf"     → créer BilletPdf(place)
-        si format = "wallet"  → créer PassWallet(place)
-        // SMS, impression… : une branche de plus, ici, à chaque fois
+// Avant : la classe concrète est écrite partout
+utilisateurs ← Repository(nouveau PostgresClient(url))
+commandes    ← Repository(nouveau PostgresClient(url))
+tests        ← Repository(nouveau PostgresClient(urlDeTest))
+// passer à Mongo : modifier chacune de ces lignes
+
+// Après : un seul endroit décide
+fonction créerBase(url)
+    selon schéma(url)
+        "postgres" → renvoyer PostgresClient(url)
+        "mongodb"  → renvoyer MongoClient(url)
+        "memory"   → renvoyer BaseEnMémoire()   // pour les tests
+utilisateurs ← Repository(créerBase(config.url))
 ```
 
 </div>
 
-## Solution
+Le reste du code ne connaît plus que l'interface `Database`. Changer de base revient à changer l'URL dans la configuration. C'est exactement ce que font `create_engine` en SQLAlchemy et `DriverManager.getConnection` en JDBC.
 
-On sépare **ce qui est commun** (l'émission) de **ce qui varie** (la création). Le GoF le formule ainsi : définir une interface de création, mais laisser les sous-classes décider quelle classe instancier.
+<CodeTabs region="simple-factory" regions={{ python: 'simple-factory' }}>
+	<Fragment slot="ts">
+		**En TypeScript**, une simple fonction suffit. Le type de retour est l'interface : rien n'empêche l'appelant de l'ignorer, mais rien ne l'y invite.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, le `switch` en expression refuse de compiler s'il manque une valeur de retour. Les vrais pilotes JDBC s'enregistrent eux-mêmes auprès de `DriverManager`, qui les essaie un par un.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, un dictionnaire de classes remplace le `switch` : une classe est déjà un appelable qui crée une instance. Ajouter une base, c'est ajouter une entrée.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, la fabrique renvoie un `Box<dyn Database>` : le type concret n'est connu qu'à l'exécution. Une URL inconnue devient une erreur (`Result`), pas une exception.
+	</Fragment>
+</CodeTabs>
+
+Refactoring.Guru, d'après *Head First Design Patterns*, appelle cette forme une **fabrique simple** (*simple factory*). Le GoF la mentionne comme une variante (une méthode de création qui reçoit un paramètre), mais l'intention de son pattern est autre : laisser des sous-classes décider. C'est pourtant la forme qu'on rencontre le plus.
+
+## Le Factory Method du GoF
+
+Le GoF décrit un cas plus précis : un code **commun**, souvent dans une classe de base, a besoin de créer un objet, mais ne sait pas lequel. Il appelle une méthode de création, et ce sont les **sous-classes** qui la définissent.
+
+Exemple réel : un export. Les étapes sont les mêmes quel que soit le format (parcourir les lignes, les écrire, terminer). Seul l'objet qui écrit change.
 
 ```mermaid
 classDiagram
   direction LR
-  class TicketIssuer {
-    <<abstract>>
-    +issue(seats)
-    #createTicket(seat)*
+  class Exporter {
+    +export(rows)
+    #createWriter()*
   }
-  class Ticket {
-    <<interface>>
-    +render()
+  class CsvExporter {
+    #createWriter()
   }
-  TicketIssuer <|-- PdfIssuer
-  TicketIssuer <|-- WalletIssuer
-  PdfIssuer ..> PdfTicket : crée
-  WalletIssuer ..> WalletPass : crée
-  Ticket <|.. PdfTicket
-  Ticket <|.. WalletPass
-  TicketIssuer ..> Ticket : utilise
+  class JsonLinesExporter {
+    #createWriter()
+  }
+  Exporter <|-- CsvExporter
+  Exporter <|-- JsonLinesExporter
+  Exporter ..> Writer : utilise
 ```
 
-Quatre rôles :
-
-- **Product** : le contrat de ce qui est créé (`Ticket`) ;
-- **ConcreteProduct** : chaque variante (`PdfTicket`, `WalletPass`) ;
-- **Creator** : le code commun, qui appelle la factory method (`TicketIssuer.issue`) ;
-- **ConcreteCreator** : chaque façon de créer (`PdfIssuer`, `WalletIssuer`).
-
-<div class="pseudo">
-
-L'essentiel, en pseudo-code
-
-```pseudo
-abstrait ÉmetteurDeBillets
-    créerBillet(place) → Billet      // LA factory method, à fournir
-
-    émettre(places)                  // logique commune, écrite 1 fois
-        vérifier(places)
-        retourner [créerBillet(p) pour p dans places]
-
-ÉmetteurPdf    : créerBillet(p) = BilletPdf(p)
-ÉmetteurWallet : créerBillet(p) = PassWallet(p)
-
-// Sans héritage : la fabrique est un paramètre
-Émetteur(créerBillet : place → Billet)
-Émetteur(PassWallet).émettre(places)
-```
-
-</div>
-
-**Un mot sur les noms.** Dans le langage courant, on appelle « factory » n'importe quelle fonction qui crée des objets. Le **Factory Method** du GoF est plus précis : c'est un *point d'extension* dans un code commun. Une fonction `create(type)` qui contient un `switch` (souvent appelée *simple factory*) ou un constructeur nommé comme `List.of()` (la <Ref id="static-factory" />) sont des choses différentes.
-
-## Code
-
-La forme GoF avec héritage, puis la forme par composition, plus courante aujourd'hui. Le langage choisi est mémorisé pour tout le site.
-
-<CodeTabs region="factory-method" regions={{ python: 'pythonic' }}>
+<CodeTabs region="factory-method" langs={['ts', 'java', 'rust']}>
 	<Fragment slot="ts">
-		**En TypeScript**, la forme GoF s'écrit telle quelle avec une classe `abstract` et une méthode `protected abstract`.
+		**En TypeScript**, `createWriter` est `protected abstract` : seules les sous-classes l'écrivent, et l'appelant n'a que `export`.
 	</Fragment>
 	<Fragment slot="java">
-		**En Java**, la méthode `issue` est `final` : les sous-classes peuvent changer la création, pas l'algorithme d'émission. Les produits sont des `record`.
-	</Fragment>
-	<Fragment slot="python">
-		**En Python, le pattern est presque inutile** (Rhodes le juge « a poor fit for Python »). Une classe *est* déjà une fabrique : on l'appelle pour créer un objet. On passe donc simplement ce qu'il faut appeler, comme `json.loads(parse_float=Decimal)`. La forme GoF avec `ABC` est dans la région `classic` du même fichier.
+		**En Java**, `export` est `final` : les sous-classes peuvent choisir le writer, pas changer les étapes. C'est la même structure que `Collection.iterator()`, où chaque collection crée son propre itérateur.
 	</Fragment>
 	<Fragment slot="rust">
-		**En Rust**, pas d'héritage : le créateur est un **trait** avec une méthode par défaut (`issue`) et une méthode requise (`create_ticket`). Le type associé `Output` garde un dispatch statique, sans `Box<dyn Ticket>`.
+		**En Rust**, sans héritage, la méthode commune est une méthode par défaut du trait, et `create_writer` la méthode que chaque type doit fournir.
 	</Fragment>
 </CodeTabs>
 
-### Variante : la fabrique en paramètre
+On reconnaît un <Ref id="template-method" /> dont l'étape variable est une création. C'est la forme qu'utilisent beaucoup de frameworks : une méthode à redéfinir (`get_queryset()` de Django, `get_serializer_class()` de DRF) pour choisir l'objet que le framework va utiliser.
 
-Quand le choix se fait à l'assemblage, une fonction suffit. En Java, une référence de constructeur (`WalletPass::new`) est une fabrique.
+### Sans héritage : la fabrique en paramètre
 
-<CodeTabs region="functional" regions={{ rust: 'closure' }} langs={['ts', 'java', 'rust']} />
+Dans les langages à fonctions de première classe, on passe souvent la fabrique au lieu d'en hériter. C'est la forme la plus courante en Python, où une classe est déjà une fonction qui crée des instances.
 
-### Dans les frameworks
-
-<Snippet file="patterns/ts/src/gof-creational/factory-method/TicketList.tsx" region="react" lang="tsx" title="React : le parent choisit le composant que la liste va créer" />
+<CodeTabs region="functional" regions={{ python: 'pythonic', rust: 'closure' }} />
 
 ## Compromis
 
 <Tradeoffs />
 
-- **Gagné** : un nouveau produit s'ajoute sans modifier le code commun (Open/Closed). Le code commun ne dépend que de l'interface du produit, et un test peut lui fournir un faux.
-- **Payé** : une classe de créateur par produit dans la forme GoF, et une indirection de plus à suivre en lisant le code.
-- **En pratique** : la forme par héritage a beaucoup reculé. Avec des fonctions de première classe et l'<Ref id="dependency-injection">injection de dépendances</Ref>, on passe la fabrique en paramètre. L'idée reste la même : le code commun ne choisit pas la classe.
+- **Gagné** : le choix de la classe concrète est à un seul endroit. Changer de prestataire ou brancher une version de test ne touche pas le code qui utilise l'objet.
+- **Payé** : une interface et une fabrique de plus. Tant qu'il n'existe qu'une implémentation et aucun besoin de test, c'est de l'abstraction pour rien.
+- **La limite** : une fabrique ne règle pas les différences **de comportement**. Si Mongo et Postgres ne savent pas faire les mêmes requêtes, l'interface `Database` mentira à l'une des deux. La migration reste à faire, mais à un seul endroit.
 
 ## Pièges courants
 
-- **Appeler « Factory Method » un simple `switch`.** Une fonction `createTicket(format)` qui teste le format n'est pas le pattern. Elle reste utile, mais à un seul endroit : l'assemblage de l'application.
-- **Une hiérarchie de créateurs pour rien.** Si chaque sous-classe ne fait que `return new X()`, une fonction passée en paramètre suffit.
-- **Mélanger création et configuration.** Si la création demande dix paramètres et plusieurs étapes, c'est un <Ref id="builder" /> qu'il faut.
-- **Oublier le cas où les produits vont ensemble.** Si le billet PDF exige aussi un reçu PDF et un email assorti, on a une famille : voir <Ref id="abstract-factory" />.
+- **Une fabrique pour un seul produit.** Sans seconde implémentation ni besoin de test, `createX()` qui renvoie toujours la même classe n'apporte rien. Attendre la deuxième.
+- **Appeler la fabrique partout.** Si chaque fichier appelle `createDatabase(url)`, on a déplacé le `new` sans le centraliser. On l'appelle une fois, au démarrage, et on passe l'objet : c'est l'<Ref id="dependency-injection">injection de dépendances</Ref>.
+- **Une interface calquée sur un fournisseur.** Une `Database` qui expose des notions propres à PostgreSQL rend la fabrique inutile : changer de base cassera quand même les appelants.
+- **Confondre les « factory ».** La fonction de fabrique de cette fiche, le Factory Method du GoF (une sous-classe choisit), la <Ref id="static-factory" /> d'*Effective Java* (un constructeur nommé, comme `List.of`) et l'<Ref id="abstract-factory" /> (une famille d'objets qui vont ensemble) sont quatre choses différentes. Refactoring.Guru les compare dans un article dédié.
