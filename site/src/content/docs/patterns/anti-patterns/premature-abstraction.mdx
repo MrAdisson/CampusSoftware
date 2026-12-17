@@ -1,0 +1,97 @@
+---
+title: Premature Abstraction
+description: "Un anti-pattern qui consiste à généraliser trop tôt (interface, paramètre, classe de base, framework maison) à partir d'un ou deux cas, avant de savoir ce qui varie vraiment, et à payer ensuite le coût d'une abstraction qui ne colle pas."
+aka: [Abstraction prématurée, Mauvaise abstraction, Wrong Abstraction, Hasty Abstraction]
+tldr: "Deux bouts de code se ressemblent, on les fusionne en une fonction générique. Puis un troisième cas diffère un peu : on ajoute un paramètre, puis un `if`, puis un autre. Sandi Metz : la duplication coûte bien moins cher que la mauvaise abstraction. Le remède est contre-intuitif : réintroduire la duplication, puis extraire ce qui est vraiment commun."
+signals:
+  - "Une fonction « partagée » qui prend des drapeaux booléens ou une option `mode` pour se comporter différemment selon l'appelant"
+  - "Une interface avec une seule implémentation, créée « au cas où »"
+  - "Un framework ou une classe de base maison pour un seul usage"
+  - "Modifier un comportement pour un appelant oblige à vérifier tous les autres"
+useWhen:
+  - "Reconnaître une abstraction qui ne tient plus, et la défaire"
+  - "Se poser la question avant d'extraire : ces deux cas changent-ils pour les mêmes raisons ?"
+avoidWhen:
+  - "Refuser toute abstraction : une règle métier réellement partagée doit exister une fois (voir DRY)"
+  - "Garder trois copies d'un calcul qui doit rester identique partout (une taxe, un arrondi légal) : là, la duplication est un risque"
+contexts: [backend, frontend, library]
+seenIn:
+  - where: Sandi Metz (2016)
+    how: "« The Wrong Abstraction » : une abstraction qu'on garde par respect pour le travail fait, en lui ajoutant paramètres et conditions, jusqu'à la rendre incompréhensible."
+  - where: AHA (Kent C. Dodds)
+    how: "« Avoid Hasty Abstractions » : préférer la duplication tant qu'on ne sait pas encore quelle abstraction convient."
+related:
+  - { id: dry-kiss-yagni, rel: confused-with, note: "DRY parle de connaissance dupliquée, pas de code qui se ressemble ; YAGNI met en garde contre le code écrit « au cas où »" }
+  - { id: solid-ocp, rel: confused-with, note: "prévoir des points d'extension partout, avant d'en avoir besoin, est une abstraction prématurée" }
+  - { id: solid-dip, rel: confused-with, note: "une interface par classe, sans seconde implémentation ni frontière à protéger" }
+  - { id: solid-srp, rel: combined-with, note: "deux codes semblables servis par des acteurs différents changeront pour des raisons différentes" }
+  - { id: strategy, rel: alternative, note: "quand les variantes sont réellement connues, une stratégie par variante vaut mieux qu'une fonction à drapeaux" }
+  - { id: god-object, rel: combined-with, note: "l'abstraction « générique » qui absorbe tous les cas finit souvent en objet dieu" }
+sources: [metz-2016-wrong-abstraction, dodds-aha-programming]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## À quoi ça ressemble
+
+L'hôtel affiche des prix à trois endroits : la page de réservation, la facture, et l'e-mail de confirmation. Les trois fonctions se ressemblent, on les fusionne :
+
+```ts title="format-price.ts"
+export function formatPrice(cents: number) {
+  return `${(cents / 100).toFixed(2)} €`;
+}
+```
+
+Puis la facture a besoin des taxes, l'e-mail de la devise du client, la page d'un arrondi à l'euro supérieur pour les promotions :
+
+```ts title="format-price.ts"
+export function formatPrice(
+  cents: number,
+  opts: { withTax?: boolean; currency?: string; roundUp?: boolean; forInvoice?: boolean } = {},
+) {
+  let value = opts.withTax ? cents * 1.1 : cents;
+  if (opts.roundUp && !opts.forInvoice) value = Math.ceil(value / 100) * 100;
+  if (opts.forInvoice && opts.currency !== "EUR") { /* ... */ }
+  // ... chaque appelant a ajouté sa branche
+}
+```
+
+Changer l'arrondi pour la page de réservation demande désormais de vérifier la facture et l'e-mail. La fonction « partagée » couple trois besoins qui n'ont jamais changé pour les mêmes raisons.
+
+## Pourquoi on en arrive là
+
+Sandi Metz (*The Wrong Abstraction*, 2016) décrit l'enchaînement :
+
+1. Un développeur voit de la duplication et l'extrait dans une abstraction.
+2. Un nouveau besoin arrive, presque identique. Le développeur suivant se sent **tenu de garder l'abstraction** existante : il lui ajoute un paramètre et une condition.
+3. On recommence, jusqu'à ce que le code ne se comprenne plus.
+
+Plus on a investi dans l'abstraction, plus on se sent obligé de la garder : c'est le **biais des coûts irrécupérables**. D'où sa formule : **la duplication coûte bien moins cher que la mauvaise abstraction**, et son conseil : préférer la duplication à la mauvaise abstraction.
+
+## Le remède : revenir en arrière
+
+Metz encore : quand l'abstraction est mauvaise, **le chemin le plus rapide pour avancer est de revenir en arrière**.
+
+1. **Réintroduire la duplication** : recopier le code de l'abstraction dans chaque appelant (*inline*).
+2. Dans chaque copie, **supprimer les branches** qui ne concernent pas cet appelant. Chaque copie redevient simple.
+3. **Regarder ce qui reste vraiment commun.** Ici : formater un montant en centimes avec deux décimales. Ce morceau-là mérite une fonction ; l'arrondi promotionnel et les taxes de facture n'en font pas partie.
+
+```ts title="après.ts"
+export const formatCents = (cents: number, currency = "EUR") =>
+  new Intl.NumberFormat("fr-FR", { style: "currency", currency }).format(cents / 100);
+
+// la page de réservation garde son arrondi, la facture ses taxes : chacun chez soi
+```
+
+## Abstraire au bon moment
+
+- **Attendre de voir varier.** Un cas, c'est un cas. Deux cas, c'est peut-être une coïncidence. Avec trois, on commence à voir ce qui change et ce qui reste ; c'est la « règle de trois » souvent citée.
+- **Se demander pourquoi ça se ressemble.** Deux codes identiques, servis par des acteurs différents (la comptabilité, le marketing), changeront pour des raisons différentes : les fusionner les couple (<Ref id="solid-srp" />).
+- **Distinguer code et connaissance.** DRY (<Ref id="dry-kiss-yagni" />) demande qu'une **connaissance** (le taux de TVA, la règle d'annulation) existe une fois. Il ne demande pas de fusionner deux boucles qui se ressemblent.
+- **Les variantes connues méritent un nom.** Quand on sait que le prix se calcule différemment selon le canal, une <Ref id="strategy" /> par canal vaut mieux qu'une fonction à drapeaux.
+
+## Pièges courants
+
+- **Le paramètre de trop.** `doThing(x, { legacyMode: true })` : chaque drapeau ajouté pour un seul appelant est le signe que l'abstraction ne lui convient pas.
+- **L'interface « pour plus tard ».** `IPriceFormatter` avec une seule implémentation, jamais doublée, rarement simulée. On peut l'extraire le jour où une seconde implémentation existe.
+- **Le framework maison.** Un moteur de règles générique, configurable par JSON, pour trois règles qui auraient tenu en trois fonctions.
+- **L'excès inverse.** Recopier une règle métier (un calcul de taxe) dans cinq fichiers « pour éviter l'abstraction » : quand la règle changera, on en oubliera une. La duplication est acceptable entre des choses qui divergent, pas entre des copies d'une même règle.

@@ -2430,3 +2430,9 @@ refactoring-guru-large-class:
   url: https://refactoring.guru/smells/large-class
   type: doc
   note: "Traitement principal : Extract Class"
+dodds-aha-programming:
+  title: AHA Programming
+  author: Kent C. Dodds
+  url: https://kentcdodds.com/blog/aha-programming
+  type: article
+  note: "« Avoid Hasty Abstractions », d'après Cher Scarlett et Sandi Metz"
