@@ -1,7 +1,7 @@
 ---
 /**
- * Accueil : chercher, partir d'un problème, parcourir. Même cadre que les fiches.
- * Une nouvelle fonctionnalité du site = une section de plus, avec la même liste.
+ * Accueil : se présenter, puis orienter vers la bonne porte d'entrée.
+ * Un nouveau service du site (serveur MCP, export en Skills…) = une entrée de plus dans DOORS.
  */
 import { getConcept, getConcepts, levelHref, levels, withBase } from '../lib/catalog';
 import FindBox from './FindBox.astro';
@@ -10,14 +10,37 @@ import RowList from './RowList.astro';
 const concepts = await getConcepts();
 const signalCount = concepts.reduce((n, c) => n + (c.entry?.data.signals.length ?? 0), 0);
 
+/** Les portes d'entrée, dans l'ordre où on les propose. */
+const DOORS = [
+	{
+		title: 'J’ai un problème',
+		text: 'Partez d’un symptôme que vous constatez dans votre code ou votre système, et trouvez le concept qui y répond.',
+		example: '« Impossible de tester sans démarrer une base de données »',
+		href: withBase('/probleme/'),
+		cta: `Parcourir les ${signalCount} symptômes`,
+	},
+	{
+		title: 'J’hésite entre deux approches',
+		text: 'Les compromis côte à côte, sur les mêmes critères, avec ce qui fait vraiment la différence.',
+		example: '« Monolithe modulaire ou microservices ? »',
+		href: withBase('/comparer/'),
+		cta: 'Voir les comparatifs',
+	},
+	{
+		title: 'Je veux une vue d’ensemble',
+		text: 'La carte de tous les concepts, du découpage d’un système jusqu’aux patterns de code, avec leurs liens.',
+		example: `${concepts.length} concepts, reliés entre eux`,
+		href: withBase('/explorer/'),
+		cta: 'Explorer la carte',
+	},
+];
+
 /** Des symptômes parlants, pris tels quels dans les fiches : [fiche, début du signal]. */
 const PROBLEMS = [
-	['state', 'Le même `if'],
-	['facade', 'Chaque appelant'],
-	['modular-monolith', 'Plusieurs équipes'],
-	['adapter', 'Changer de prestataire'],
-	['observer', 'Plusieurs vues'],
 	['hexagonal', 'Impossible de tester'],
+	['adapter', 'Changer de prestataire'],
+	['modular-monolith', 'Plusieurs équipes'],
+	['state', 'Le même `if'],
 ] as const;
 const problems = await Promise.all(
 	PROBLEMS.map(async ([id, start]) => {
@@ -28,22 +51,57 @@ const problems = await Promise.all(
 	}),
 );
 
-const catalogue = levels.map((l) => {
-	const all = concepts.filter((c) => c.level.id === l.id);
-	return { href: levelHref(l.id), title: l.label, text: l.zoom, meta: `${all.filter((c) => c.entry).length} / ${all.length}` };
-});
+const levelCards = levels.map((l) => ({
+	href: levelHref(l.id),
+	num: l.num,
+	title: l.label,
+	text: l.zoom,
+	soon: !concepts.some((c) => c.level.id === l.id && c.entry),
+}));
 ---
-
 <div class="home">
 	<FindBox />
 
-	<section>
-		<h2>Partir d’un problème</h2>
+	<section aria-labelledby="doors">
+		<h2 id="doors">Par où entrer</h2>
+		<ul class="doors">
+			{DOORS.map((d) => (
+				<li>
+					<a href={d.href}>
+						<strong>{d.title}</strong>
+						<span class="doors-text">{d.text}</span>
+						<span class="doors-example">{d.example}</span>
+						<span class="doors-cta">{d.cta} →</span>
+					</a>
+				</li>
+			))}
+		</ul>
+	</section>
+
+	<section aria-labelledby="symptoms">
+		<h2 id="symptoms">Des symptômes fréquents</h2>
 		<RowList rows={problems} more={{ href: withBase('/probleme/'), label: `Voir les ${signalCount} symptômes` }} />
 	</section>
 
-	<section>
-		<h2>Parcourir le catalogue</h2>
-		<RowList rows={catalogue} more={{ href: withBase('/explorer/'), label: `Explorer les ${concepts.length} concepts` }} />
+	<section aria-labelledby="levels">
+		<h2 id="levels">Sept niveaux de zoom, du système au code</h2>
+		<ul class="levels">
+			{levelCards.map((l) => (
+				<li>
+					<a href={l.href}>
+						<span class="levels-num">{l.num}</span>
+						<strong>{l.title}</strong>
+						<span>{l.text}</span>
+						{l.soon && <em>En préparation</em>}
+					</a>
+				</li>
+			))}
+		</ul>
 	</section>
+
+	<ul class="promises" aria-label="Nos engagements">
+		<li><strong>Sources d’origine</strong> lues et citées dans chaque fiche</li>
+		<li><strong>Code testé</strong> en TypeScript, Java, Python et Rust</li>
+		<li><strong>Quand l’éviter</strong>, pas seulement quand l’utiliser</li>
+	</ul>
 </div>

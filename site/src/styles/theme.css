@@ -330,8 +330,37 @@ a.tile:hover { transform: translateY(-1px); border-color: var(--lvl); }
 }
 
 /* ── Accueil ───────────────────────────────────────────────────── */
-.home { max-width: 46rem; }
-.home section { margin-top: 3rem; }
+.home { max-width: 64rem; margin-inline: auto; }
+.home section { margin-top: 3.5rem; }
+.home h2 { margin-bottom: 1rem; }
+.home .find { max-width: 40rem; margin: 0; }
+/* Accueil : l'en-tête (hero de Starlight) sur une seule colonne, aligné sur le contenu */
+.hero { max-width: 64rem; margin-inline: auto; }
+@media (min-width: 50rem) { .hero { grid-template-columns: 100%; padding-block: 4rem 2rem; } }
+
+/* Portes d'entrée et niveaux : des cartes sobres, bordure fine, survol discret */
+.doors, .levels, .promises { list-style: none; margin: 0 !important; padding: 0 !important; display: grid; gap: 1rem; }
+.doors { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.levels { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.75rem; }
+@media (min-width: 50rem) { .levels { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); } }
+.doors li, .levels li, .promises li { margin: 0 !important; }
+.doors a, .levels a {
+  display: flex; flex-direction: column; gap: 0.5rem; height: 100%;
+  padding: 1.25rem; border: 1px solid var(--sl-color-hairline-light); border-radius: 0.75rem;
+  text-decoration: none; color: var(--sl-color-gray-2); font-size: var(--sl-text-sm); line-height: 1.55;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.doors a:hover, .levels a:hover { border-color: var(--sl-color-gray-4); background: var(--sl-color-gray-7, var(--sl-color-gray-6)); }
+.doors a:focus-visible, .levels a:focus-visible { outline: 2px solid var(--sl-color-text-accent); outline-offset: 2px; }
+.doors strong, .levels strong { color: var(--sl-color-white); font-weight: 600; font-size: var(--sl-text-base); }
+.doors-example { color: var(--sl-color-gray-3); font-style: italic; }
+.doors-cta { margin-top: auto; padding-top: 0.5rem; color: var(--sl-color-text-accent); font-weight: 500; }
+.levels a { padding: 1rem; gap: 0.25rem; }
+.levels-num { color: var(--sl-color-gray-3); font-size: var(--sl-text-xs); font-variant-numeric: tabular-nums; }
+.levels em { margin-top: auto; padding-top: 0.25rem; font-style: normal; font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); }
+.promises { margin-top: 3.5rem !important; padding-top: 1.5rem !important; border-top: 1px solid var(--sl-color-hairline-light);
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+.promises strong { color: var(--sl-color-white); font-weight: 500; }
 .home h2 { font-size: var(--sl-text-base); font-weight: 600; }
 
 /* Recherche par problème ou par nom (FindBox.astro) */
