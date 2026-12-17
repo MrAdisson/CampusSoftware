@@ -254,6 +254,7 @@ impl Booking {
     }
 
     /// Renvoie l'événement au lieu de le stocker : l'appelant le publie.
+    #[must_use]
     pub fn cancel(&mut self, at: SystemTime) -> Option<BookingEvent> {
         if self.cancelled {
             return None;
@@ -264,7 +265,7 @@ impl Booking {
 }
 ```
 
-Une variante sans état caché : la méthode **renvoie** l'événement. Le compilateur oblige l'appelant à regarder l'`Option` (ou à l'ignorer explicitement), et un `enum` réunit tous les événements de l'agrégat, que le `match` des gestionnaires doit tous traiter.
+Une variante sans état caché : la méthode **renvoie** l'événement. Avec `#[must_use]`, le compilateur avertit si l'appelant ignore l'événement renvoyé, et un `enum` réunit tous les événements de l'agrégat, que le `match` des gestionnaires doit tous traiter.
 
 </TabItem>
 </Tabs>
