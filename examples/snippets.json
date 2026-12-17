@@ -371,6 +371,18 @@
       "lang": "python",
       "title": "optimistic_update.py",
       "to": "python/snippets/locking/optimistic_update.py"
+    },
+    {
+      "fiche": "system/communication/anti-corruption-layer",
+      "lang": "ts",
+      "title": "pms-reservations.ts",
+      "to": "ts/src/snippets/anti-corruption-layer/pms-reservations.ts"
+    },
+    {
+      "fiche": "system/communication/anti-corruption-layer",
+      "lang": "python",
+      "title": "pms_reservations.py",
+      "to": "python/snippets/anti_corruption_layer/pms_reservations.py"
     }
   ]
 }

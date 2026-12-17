@@ -1,0 +1,232 @@
+---
+title: Anti-Corruption Layer
+description: "Une couche qui isole un système de celui avec lequel il s'intègre : elle parle au système externe dans ses propres termes et ne fournit au reste du code que des objets de notre modèle, traduits."
+aka: [ACL, Couche anti-corruption]
+tldr: "Quand on dépend d'un système dont le modèle ne nous convient pas (un logiciel ancien, un prestataire, une autre équipe), on ne laisse pas ses codes, ses formats et ses bizarreries se répandre dans notre code. Une couche dédiée l'appelle et traduit, dans les deux sens. Tout le reste du système ne voit que notre modèle."
+signals:
+  - "Des codes d'un autre système (`STAT = 'CNF'`, `TYP_CH = 3`) apparaissent dans nos règles métier"
+  - "Nos objets prennent la forme du système externe : noms, champs, formats de date"
+  - "Changer de prestataire ou de version de son API obligerait à modifier tout le code"
+  - "Les mêmes conversions (dates, montants, statuts) sont refaites à plusieurs endroits"
+useWhen:
+  - "On s'intègre à un système ancien ou mal conçu qu'on ne peut pas modifier"
+  - "Le modèle de l'autre système est très différent du nôtre, ou parle une autre langue métier"
+  - "Pendant une migration : le nouveau système coexiste avec l'ancien, qu'on remplace peu à peu"
+avoidWhen:
+  - "Le système externe a un modèle propre, proche du nôtre et stable : un simple [[adapter|adaptateur]] suffit, ou l'on peut se conformer à son modèle"
+  - "Les deux équipes peuvent s'accorder sur un contrat commun : la traduction peut alors être bien plus légère"
+contexts: [backend]
+seenIn:
+  - where: Migrations de systèmes anciens
+    how: "Le nouveau système lit et écrit dans l'ancien à travers une couche anti-corruption, pendant qu'on le remplace morceau par morceau ([[strangler-fig]])."
+  - where: Intégration de prestataires
+    how: "Paiement, transport, ERP : le SDK du prestataire reste derrière une interface écrite avec nos mots."
+  - where: Azure Architecture Center
+    how: "Le pattern y est décrit comme une façade ou un adaptateur entre deux sous-systèmes, avec un coût à prévoir : une latence ajoutée aux appels."
+tradeoffs:
+  evolvability: 5
+  framework_independence: 5
+  testability: 4
+  simplicity: 2
+  performance: 3
+related:
+  - { id: bounded-context, rel: combined-with, note: "la couche protège la frontière d'un contexte face au modèle d'un autre" }
+  - { id: context-map, rel: part-of, note: "c'est l'une des relations de la carte : l'aval se protège de l'amont" }
+  - { id: adapter, rel: specializes, note: "l'adaptateur convertit une interface ; la couche anti-corruption convertit tout un modèle, souvent avec plusieurs adaptateurs" }
+  - { id: facade, rel: combined-with, note: "elle présente une interface simple devant un système externe complexe" }
+  - { id: hexagonal, rel: combined-with, note: "la couche est un adaptateur de sortie, derrière un port écrit par le domaine" }
+  - { id: strangler-fig, rel: combined-with, note: "pendant un remplacement progressif, la couche fait cohabiter l'ancien et le nouveau" }
+  - { id: dto, rel: combined-with, note: "les données du système externe arrivent en DTO et sont traduites en objets du domaine" }
+sources: [evans-2015-ddd-reference, evans-ddd-book, azure-anti-corruption-layer]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : le modèle d'un autre qui déborde
+
+Un hôtel modernise son site de réservation, mais les réservations restent gérées par un logiciel de gestion hôtelière (PMS) vieux de vingt ans. Son API renvoie :
+
+```json title="GET /api/res?no=004211"
+{ "RES_NO": "004211", "STAT": "CNF", "ARR": "20260714", "DEP": "20260717",
+  "GUEST": "DURAND/MARIE MME", "AMT": "389.50" }
+```
+
+Sans précaution, ces formats se répandent : `if (r.STAT === "CNF")` dans le calcul des remboursements, `r.ARR.slice(0, 4)` dans l'affichage, `parseFloat(r.AMT)` dans la facturation (avec ses erreurs d'arrondi). Le jour où le PMS est remplacé, il faut tout reprendre, et en attendant, le nouveau code pense dans les termes de l'ancien.
+
+## La solution : une couche qui traduit, à la frontière
+
+Evans (*DDD Reference*) part du même constat : une large interface avec un système amont finit par **écraser l'intention du modèle aval**, qui se met à ressembler à l'autre au fil des besoins. Les modèles des systèmes anciens sont souvent faibles, et même un modèle bien conçu peut ne pas convenir au projet.
+
+Sa réponse : côté client, créer **une couche isolante** qui fournit les fonctionnalités du système amont **dans les termes de notre propre modèle**. Elle parle à l'autre système par son interface existante, sans exiger de le modifier, et **traduit dans un sens ou dans les deux**.
+
+```mermaid
+flowchart LR
+  subgraph Nous["Notre système"]
+    D[Domaine : Reservation, StayPeriod] --> P{{"Port : Reservations"}}
+  end
+  P --> ACL["Couche anti-corruption<br/>appel + traduction"]
+  ACL -->|"RES_NO, STAT, ARR…"| PMS[(PMS existant)]
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+interface Réservations                  // écrite par le domaine
+    parRéférence(réf) → Réservation
+
+classe RéservationsPMS implémente Réservations   // la couche
+    parRéférence(réf)
+        brut ← pms.get("/api/res?no=" + réf)
+        retourner traduire(brut)
+
+traduire(brut)
+    statut ← { CNF: confirmée, CXL: annulée, NS: absent }[brut.STAT]
+    si statut inconnu : erreur          // on refuse l'imprévu
+    arrivée ← "20260714" → 2026-07-14
+    montant ← "389.50" → 38950 centimes
+```
+
+</div>
+
+## Code
+
+La traduction est une fonction pure : elle se teste avec des exemples réels du système externe, sans l'appeler.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="pms-reservations.ts"
+// Le modèle du PMS, tel qu'il est : il ne sort pas de ce fichier
+type PmsReservation = {
+  RES_NO: string;
+  STAT: string;
+  ARR: string;
+  DEP: string;
+  GUEST: string;
+  AMT: string;
+};
+
+// Notre modèle
+export type Reservation = {
+  reference: string;
+  status: "confirmed" | "cancelled" | "no-show";
+  checkIn: string;
+  checkOut: string;
+  guest: { lastName: string; firstName: string };
+  totalCents: number;
+};
+
+const STATUS: Record<string, Reservation["status"]> = {
+  CNF: "confirmed",
+  CXL: "cancelled",
+  NS: "no-show",
+};
+
+const isoDate = (d: string) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+
+export function translate(r: PmsReservation): Reservation {
+  const status = STATUS[r.STAT];
+  if (!status) throw new Error(`statut PMS inconnu : ${r.STAT}`);
+  const [lastName = "", firstName = ""] = r.GUEST.replace(/\s+(M|MME|MLLE)$/, "").split("/");
+  const [euros = "0", cents = ""] = r.AMT.split(".");
+  return {
+    reference: r.RES_NO,
+    status,
+    checkIn: isoDate(r.ARR),
+    checkOut: isoDate(r.DEP),
+    guest: { lastName, firstName },
+    totalCents: Number(euros) * 100 + Number(cents.padEnd(2, "0")),
+  };
+}
+
+export class PmsReservations {
+  constructor(private readonly get: (path: string) => Promise<unknown>) {}
+
+  async byReference(reference: string): Promise<Reservation> {
+    const raw = await this.get(`/api/res?no=${encodeURIComponent(reference)}`);
+    return translate(raw as PmsReservation);
+  }
+}
+```
+
+Le montant est converti en centimes sans passer par un nombre à virgule : `"389.50"` donne exactement `38950`.
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="pms_reservations.py"
+import re
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import date
+from typing import Any
+
+_STATUS = {"CNF": "confirmed", "CXL": "cancelled", "NS": "no-show"}
+
+
+@dataclass(frozen=True)
+class Reservation:
+    reference: str
+    status: str
+    check_in: date
+    check_out: date
+    last_name: str
+    first_name: str
+    total_cents: int
+
+
+def translate(raw: dict[str, str]) -> Reservation:
+    status = _STATUS.get(raw["STAT"])
+    if status is None:
+        raise ValueError(f"statut PMS inconnu : {raw['STAT']}")
+    last_name, _, first_name = re.sub(r"\s+(M|MME|MLLE)$", "", raw["GUEST"]).partition("/")
+    euros, _, cents = raw["AMT"].partition(".")
+    return Reservation(
+        reference=raw["RES_NO"],
+        status=status,
+        check_in=date(int(raw["ARR"][:4]), int(raw["ARR"][4:6]), int(raw["ARR"][6:])),
+        check_out=date(int(raw["DEP"][:4]), int(raw["DEP"][4:6]), int(raw["DEP"][6:])),
+        last_name=last_name,
+        first_name=first_name,
+        total_cents=int(euros) * 100 + int(cents.ljust(2, "0")),
+    )
+
+
+class PmsReservations:
+    def __init__(self, get: Callable[[str], Awaitable[Any]]) -> None:
+        self._get = get
+
+    async def by_reference(self, reference: str) -> Reservation:
+        return translate(await self._get(f"/api/res?no={reference}"))
+```
+
+</TabItem>
+</Tabs>
+
+## Ce qui va dans la couche
+
+- **L'appel** : protocole, authentification, pagination, nouvelles tentatives propres à ce système.
+- **La traduction** : noms, codes, formats, unités, dans les deux sens si l'on écrit aussi.
+- **La défense** : refuser un statut inconnu, une date invalide, un champ manquant, plutôt que de laisser passer une donnée douteuse dans le domaine.
+- **Rien de notre métier** : la couche traduit, elle ne décide pas. La règle de remboursement reste dans le domaine.
+
+Quand l'intégration est grosse, la couche se compose de plusieurs pièces : une <Ref id="facade" /> qui simplifie l'API externe, des <Ref id="adapter">adaptateurs</Ref> qui implémentent nos interfaces, des traducteurs qui convertissent les objets.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : notre modèle reste le nôtre ; remplacer le système externe ne touche que la couche ; les traductions sont testées une fois, avec des exemples réels.
+- **Payé** : une couche à écrire et à maintenir, qui suit les évolutions de l'API externe ; une latence ajoutée aux appels (le Centre d'architecture Azure le signale) ; parfois un service de plus à exploiter si la couche est déployée à part.
+- **Limite** : la couche cache le modèle externe, pas ses défauts de disponibilité ou de performance. Si le PMS est lent ou tombe, il faut aussi un cache, des nouvelles tentatives ou un fonctionnement dégradé.
+
+## Pièges courants
+
+- **La couche qui laisse fuir.** `byReference` renvoie l'objet brut du PMS « pour aller plus vite » : ses codes se répandent de nouveau. La couche ne renvoie que des objets de notre modèle.
+- **Des règles métier dans la traduction.** « Si statut CNF et arrivée dans plus de 48 h, alors remboursable » : c'est une règle du domaine, cachée dans un traducteur. La couche convertit, le domaine décide.
+- **Traduire en silence.** Un statut inconnu devient `confirmed` par défaut : une réservation annulée est honorée. La couche refuse explicitement ce qu'elle ne comprend pas.
+- **Une couche par appelant.** Chaque équipe écrit sa propre traduction du même système externe, avec ses écarts. Une seule couche par système externe et par contexte.
+- **Confondre avec un simple <Ref id="adapter" />.** Si le système externe a un modèle propre et proche du nôtre, un adaptateur suffit. La couche anti-corruption se justifie quand le modèle externe est étranger, ou mauvais.

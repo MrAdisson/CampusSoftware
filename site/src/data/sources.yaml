@@ -2323,3 +2323,9 @@ rfc-9110-conditional:
   url: https://www.rfc-editor.org/rfc/rfc9110.html#name-conditional-requests
   type: doc
   note: Les conditions (If-Match) préviennent la « lost update »
+azure-anti-corruption-layer:
+  title: Anti-corruption Layer pattern (Azure Architecture Center)
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer
+  type: doc
+  note: Façade ou adaptateur entre sous-systèmes ; ajoute de la latence ; lié au Strangler Fig
