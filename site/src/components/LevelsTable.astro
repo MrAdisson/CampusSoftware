@@ -1,0 +1,18 @@
+---
+// Le tableau des niveaux de zoom, lu dans le catalogue : il reste à jour tout seul.
+import { levelHref, levels } from '../lib/catalog';
+---
+<table>
+	<thead>
+		<tr><th>Niveau</th><th>Ce qu'on y trouve</th><th>Familles</th></tr>
+	</thead>
+	<tbody>
+		{levels.map((level) => (
+			<tr>
+				<td><a href={levelHref(level.id)}><strong>{level.num} · {level.label}</strong></a></td>
+				<td>{level.zoom}</td>
+				<td>{level.families.map((f) => f.label).join(' · ')}</td>
+			</tr>
+		))}
+	</tbody>
+</table>

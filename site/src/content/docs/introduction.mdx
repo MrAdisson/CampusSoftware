@@ -2,6 +2,7 @@
 title: Introduction
 description: Ce qu'est ce site, comment il est organisé, et par où commencer.
 ---
+import LevelsTable from '../../components/LevelsTable.astro';
 
 **Campus Software est une référence pour choisir une architecture et appliquer les bons patterns.** Ce n'est pas un cours à suivre dans l'ordre : chaque fiche se lit seule, en quelques minutes, au moment où la question se pose. On peut aussi s'y promener pour apprendre.
 
@@ -18,17 +19,9 @@ Le détail du gabarit est dans [Comment lire une fiche](../a-propos/).
 
 ## Comment c'est organisé
 
-Les fiches sont rangées par **niveau de zoom**, du plus large au plus fin. Chaque niveau répond à une question différente :
+Les fiches sont rangées par **niveau de zoom**, du plus large au plus fin :
 
-| Niveau | La question |
-|---|---|
-| **0 · Fondamentaux** | Quels principes guident toutes les décisions, à toutes les échelles ? |
-| **1 · Système** | Comment découper un système en services, et les faire communiquer ? |
-| **2 · Application** | Comment organiser le code à l'intérieur d'une application ? |
-| **3 · Code** | Quel pattern pour ce problème de conception, dans une classe ou un module ? |
-| **4 · Interface et UX** | Comment structurer une interface et son état ? |
-| **5 · Applications IA** | Comment construire des applications autour des modèles de langage ? |
-| **6 · Décider et documenter** | Comment choisir, documenter et faire évoluer une architecture ? |
+<LevelsTable />
 
 Les niveaux se répondent : un style d'architecture (niveau 2) s'appuie sur des principes (niveau 0) et se réalise avec des patterns (niveau 3). Les fiches se citent entre elles : un clic sur un concept mène à sa fiche.
 

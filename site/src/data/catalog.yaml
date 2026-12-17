@@ -50,7 +50,7 @@ levels:
   - id: system
     num: 1
     label: Système
-    zoom: Comment les déployables communiquent entre eux, sur le réseau
+    zoom: Comment un système se découpe en services déployés séparément, et comment ils communiquent
     families:
       - id: styles
         label: Styles d'architecture système
@@ -154,7 +154,7 @@ levels:
   - id: app
     num: 2
     label: Application
-    zoom: Comment on range le code à l'intérieur d'un déployable
+    zoom: Comment on organise le code à l'intérieur d'une application
     families:
       - id: styles
         label: Styles d'architecture applicative
