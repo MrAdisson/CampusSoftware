@@ -1,0 +1,165 @@
+---
+title: Plugin
+description: "Une architecture où l'application définit un point d'extension (une interface) et charge au démarrage, selon la configuration ou ce qui est installé, des modules qu'elle ne connaît pas à la compilation."
+aka: [Extension, Greffon, Module d'extension]
+tldr: "L'application publie un contrat : « un exporteur comptable sait faire ceci ». Des modules séparés le remplissent, et l'application les découvre au démarrage. Ajouter un format ne demande ni de modifier ni de recompiler le cœur. En échange, le contrat devient une API publique à faire évoluer avec soin, et le code chargé a les mêmes droits que l'application."
+signals:
+  - "Un `switch` sur le nom du client, du pays ou du format, qui grossit à chaque nouveau venu"
+  - "Des tiers, ou d'autres équipes, veulent ajouter des fonctions sans toucher au cœur"
+  - "Le même produit est livré avec des options différentes selon les installations"
+useWhen:
+  - "Les extensions sont écrites par d'autres, ou livrées à un autre rythme que le cœur"
+  - "Un outil dont la valeur vient de son écosystème : éditeur, bundler, CMS, serveur d'intégration"
+  - "Choisir une implémentation à l'installation, par configuration"
+avoidWhen:
+  - "Toutes les variantes sont connues et dans le même dépôt : une [[strategy]] et un dictionnaire suffisent"
+  - "Un seul cas existe : on ne connaît pas encore la bonne forme du contrat"
+contexts: [backend, library, frontend]
+seenIn:
+  - where: Java
+    how: "`ServiceLoader` charge les implémentations d'une interface trouvées sur le classpath. C'est ainsi que les pilotes JDBC sont découverts."
+  - where: Python
+    how: "Les « entry points » : un paquet déclare dans ses métadonnées ce qu'il fournit ; pytest découvre ainsi ses plugins installés."
+  - where: Outils de développement
+    how: "Vite, ESLint, Babel, VS Code : un petit cœur, et un contrat public sur lequel repose tout un écosystème d'extensions."
+tradeoffs:
+  flexibility: 5
+  evolvability: 4
+  team_autonomy: 4
+  simplicity: 2
+  testability: 3
+related:
+  - { id: strategy, rel: specializes, note: "une stratégie dont les variantes viennent de l'extérieur et sont découvertes au démarrage" }
+  - { id: solid-ocp, rel: combined-with, note: "ouvert à l'extension, fermé à la modification, à l'échelle d'une application" }
+  - { id: dependency-injection, rel: combined-with, note: "l'application fournit au plugin ce dont il a besoin, au lieu de le laisser fouiller" }
+  - { id: service-locator, rel: combined-with, note: "le registre de plugins en est un, légitime parce qu'il reste à la frontière" }
+  - { id: premature-abstraction, rel: confused-with, note: "un système de plugins pour une seule implémentation est une abstraction prématurée" }
+sources: [fowler-plugin, java-service-loader, python-packaging-plugins]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : un format par client
+
+Un logiciel hôtelier exporte les écritures vers la comptabilité. Chaque hôtel utilise un logiciel comptable différent. Au début, un `switch` :
+
+```java title="AccountingExport.java"
+String content = switch (config.format()) {
+    case "fec" -> exportFec(entries);
+    case "sage" -> exportSage(entries);
+    case "datev" -> exportDatev(entries); // puis un autre, et encore un autre
+    default -> throw new IllegalArgumentException(config.format());
+};
+```
+
+Chaque nouveau format oblige à modifier le cœur, à le recompiler et à le relivrer à tous les hôtels, y compris ceux que ça ne concerne pas. Un intégrateur ne peut rien ajouter lui-même.
+
+## La solution : un contrat, des modules découverts
+
+Fowler (*PoEAA*, chapitre de David Rice et Matt Foemmel) définit le Plugin en une phrase : **relier des classes pendant la configuration plutôt que pendant la compilation**. Le problème de départ est celui des conditions éparpillées dans plusieurs fabriques, qu'il faut modifier, recompiler et redéployer à chaque nouvelle configuration. Le Plugin les remplace par une configuration **centralisée, lue à l'exécution**.
+
+Trois pièces :
+
+1. **Le contrat** : une interface publiée par le cœur.
+2. **La découverte** : comment trouver les modules présents (configuration, métadonnées des paquets installés).
+3. **Les modules** : ils dépendent du contrat ; le cœur ne dépend pas d'eux.
+
+```mermaid
+flowchart LR
+  App[Cœur] --> C{{"Contrat : Exporter"}}
+  F["Module FEC"] -.->|implémente| C
+  S["Module Sage"] -.->|implémente| C
+  App -->|découvre au démarrage| F
+  App -->|découvre au démarrage| S
+```
+
+## Code
+
+<Tabs syncKey="lang">
+<TabItem label="Java">
+
+```java title="AccountingExporter.java"
+/** Le contrat publié par le cœur. Une implémentation a un constructeur public sans argument. */
+public interface AccountingExporter {
+    String format();
+
+    String export(List<Entry> entries);
+
+    record Entry(String account, long amountCents) {}
+}
+```
+
+```java title="Exporters.java"
+public final class Exporters {
+    private Exporters() {}
+
+    public static AccountingExporter byFormat(String format) {
+        List<AccountingExporter> found =
+                ServiceLoader.load(AccountingExporter.class).stream()
+                        .map(ServiceLoader.Provider::get)
+                        .toList();
+        return found.stream()
+                .filter(e -> e.format().equals(format))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "format inconnu : " + format + " (installés : "
+                                + found.stream().map(AccountingExporter::format).sorted().toList() + ")"));
+    }
+}
+```
+
+Le module se déclare dans un fichier `META-INF/services/` qui porte le nom complet de l'interface et contient celui de la classe. Déposer son `.jar` sur le classpath suffit.
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="exporters.py"
+from collections.abc import Iterable
+from importlib.metadata import EntryPoint, entry_points
+from typing import Protocol
+
+
+class Exporter(Protocol):
+    def export(self, entries: list[tuple[str, int]]) -> str: ...
+
+
+def installed() -> Iterable[EntryPoint]:
+    return entry_points(group="hotel.exporters")
+
+
+def load_exporter(name: str, available: Iterable[EntryPoint] | None = None) -> Exporter:
+    found = {ep.name: ep for ep in (installed() if available is None else available)}
+    if name not in found:
+        raise LookupError(f"format inconnu : {name} (installés : {sorted(found)})")
+    return found[name].load()()  # importe le module, puis crée l'exporteur
+```
+
+```toml title="pyproject.toml"
+# dans le paquet du plugin, installé avec pip
+[project.entry-points."hotel.exporters"]
+fec = "hotel_fec:FecExporter"
+```
+
+Seul le plugin demandé est importé : les autres ne coûtent rien au démarrage, et une erreur dans l'un d'eux ne gêne pas les autres.
+
+</TabItem>
+</Tabs>
+
+Dans les deux cas, le message d'erreur liste les formats **installés**. C'est la première chose qu'on cherche quand un plugin « n'est pas pris en compte ».
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : on étend sans modifier ni relivrer le cœur ; chaque installation n'embarque que ce dont elle a besoin ; des tiers peuvent contribuer.
+- **Payé** : un contrat à documenter et à faire évoluer sans casser les modules existants ; des pannes qui n'apparaissent qu'à l'exécution ; un débogage qui traverse du code qu'on n'a pas écrit.
+- **Limite** : un plugin chargé dans le processus a **tous les droits de l'application**. Pour du code auquel on ne fait pas confiance, il faut une vraie isolation : processus séparé, WebAssembly, service distant.
+
+## Pièges courants
+
+- **Le système de plugins à un seul plugin.** On fige un contrat à partir d'un seul cas, et le deuxième ne rentre pas dedans. Écrire deux ou trois variantes en interne d'abord, puis extraire le contrat.
+- **Le contrat trop bavard.** Passer au plugin tout l'objet `Application` : il dépendra de n'importe quel détail interne, et plus rien ne pourra changer. On lui passe peu de choses, choisies.
+- **Pas de version.** Le cœur ajoute une méthode à l'interface : tous les modules existants cassent. On ajoute des méthodes facultatives (`default` en Java), et l'on annonce la version du contrat.
+- **Le plugin absent en silence.** Mal déclaré, il n'est simplement pas trouvé, sans erreur. Journaliser au démarrage la liste des plugins chargés.
+- **L'ordre implicite.** Deux plugins agissent sur la même donnée, et le résultat dépend de l'ordre de découverte. S'il compte, il se configure.

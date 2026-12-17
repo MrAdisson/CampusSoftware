@@ -2624,3 +2624,23 @@ mypy-protocols:
   author: mypy
   url: https://mypy.readthedocs.io/en/stable/protocols.html
   type: doc
+fowler-plugin:
+  title: Plugin
+  author: David Rice, Matt Foemmel (dans PoEAA, Martin Fowler)
+  year: 2002
+  url: https://martinfowler.com/eaaCatalog/plugin.html
+  type: doc
+  origin: true
+  note: « Links classes during configuration rather than compilation »
+java-service-loader:
+  title: "ServiceLoader (Java SE 21)"
+  author: Oracle
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/ServiceLoader.html
+  type: doc
+  note: Fichiers META-INF/services, chargement à la demande
+python-packaging-plugins:
+  title: Creating and discovering plugins (Python Packaging User Guide)
+  author: Python Packaging Authority
+  url: https://packaging.python.org/en/latest/guides/creating-and-discovering-plugins/
+  type: doc
+  note: Trois approches, dont les points d'entrée déclarés dans les métadonnées du paquet

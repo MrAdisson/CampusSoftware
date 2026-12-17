@@ -51,6 +51,7 @@ Pour toute personne, ou tout agent, qui écrit une fiche. Le gabarit est décrit
 
 **La structure sert la pédagogie, elle ne s'impose pas.** Le gabarit est un point de départ commun pour qu'on s'y retrouve d'une fiche à l'autre. Une section qui n'apporte rien à **cette** fiche est retirée : pas de code pour un théorème, pas de schéma qui répète le texte, pas d'« Avant » artificiel. Une fiche peut aussi prendre une autre forme (tableau comparatif, cas successifs) si elle explique mieux ainsi. Seuls restent obligatoires : la carte mémo du haut, les sources, et des affirmations justes.
 
+- **Un mot rare s'explique là où on le rencontre**, en quelques mots, y compris dans l'encadré du haut : beaucoup de lecteurs ne liront que lui. Le définir plus bas ne suffit pas (exemple vécu : « connascence », pris pour une faute de frappe).
 - Français simple, phrases courtes, voix active. Pas de jargon inutile, pas de superlatif.
 - Ordre habituel : Problème, Solution (schéma, puis « L'essentiel, en pseudo-code »), Code, Compromis, Pièges courants.
 - Pseudo-code en français, **70 caractères au plus par ligne**, dans un bloc `<div class="pseudo">`, avec la coloration ```` ```pseudo ````.

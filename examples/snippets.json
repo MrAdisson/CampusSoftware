@@ -480,6 +480,26 @@
       "lang": "python",
       "title": "invoice.py",
       "to": "python/snippets/protocols/invoice.py"
+    },
+    {
+      "fiche": "patterns/modern/plugin",
+      "lang": "java",
+      "title": "AccountingExporter.java",
+      "to": "java/core/src/main/java/snippets/plugin/AccountingExporter.java",
+      "prepend": "package snippets.plugin;\n\nimport java.util.List;"
+    },
+    {
+      "fiche": "patterns/modern/plugin",
+      "lang": "java",
+      "title": "Exporters.java",
+      "to": "java/core/src/main/java/snippets/plugin/Exporters.java",
+      "prepend": "package snippets.plugin;\n\nimport java.util.List;\nimport java.util.ServiceLoader;"
+    },
+    {
+      "fiche": "patterns/modern/plugin",
+      "lang": "python",
+      "title": "exporters.py",
+      "to": "python/snippets/plugin/exporters.py"
     }
   ]
 }

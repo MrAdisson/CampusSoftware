@@ -11,7 +11,7 @@ signals:
   - "Deux services doivent être déployés ensemble : c'est un [[distributed-monolith]]"
 useWhen:
   - "Toujours comme grille de lecture : pour choisir où couper un module, juger une revue de code ou un découpage en services"
-  - "Pour expliquer pourquoi un changement coûte cher, avec un vocabulaire précis (connascence de position, de sens…)"
+  - "Pour expliquer précisément pourquoi un changement coûte cher : deux codes liés par l'ordre des arguments, ou par le sens d'une valeur comme « 2 », doivent changer ensemble. C'est la *connascence*, expliquée plus bas"
   - "Avant d'extraire un service : un module fortement couplé au reste le restera, réseau ou pas"
 avoidWhen:
   - "Découper un module cohésif pour « réduire les dépendances » : les morceaux restent liés, mais à distance"
@@ -20,7 +20,7 @@ avoidWhen:
 contexts: [backend, frontend, library, data, infra]
 seenIn:
   - where: Revues de code
-    how: "Un flag booléen en paramètre (couplage de contrôle), une valeur magique partagée (connascence de sens), un `utils` fourre-tout (cohésion coïncidente)"
+    how: "Un flag booléen en paramètre (couplage de contrôle), une valeur magique que deux programmes doivent interpréter pareil (connascence de sens), un `utils` fourre-tout (cohésion coïncidente)"
   - where: Outils d'analyse
     how: "ArchUnit calcule les métriques de dépendance de Robert C. Martin (Ca, Ce, instabilité) et de John Lakos ; Code Maat mesure les fichiers qui changent ensemble dans l'historique Git"
   - where: Architecture
