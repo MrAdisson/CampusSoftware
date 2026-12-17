@@ -1,0 +1,145 @@
+---
+title: Circuit Breaker
+description: "Un composant placé devant un appel distant qui, après trop d'échecs, coupe le circuit : les appels suivants échouent aussitôt sans solliciter le service défaillant, jusqu'à ce qu'un appel d'essai montre qu'il s'est rétabli."
+aka: [Disjoncteur, Coupe-circuit]
+tldr: "Quand un service ne répond plus, l'appeler quand même immobilise nos threads et nos connexions, jusqu'à nous faire tomber aussi. Le disjoncteur compte les échecs ; au-delà d'un seuil, il s'ouvre et répond « indisponible » immédiatement. Après un délai, il laisse passer un appel d'essai : s'il réussit, il se referme. Pendant ce temps, on sert une réponse dégradée."
+signals:
+  - "Un service dont on dépend devient lent, et notre propre service tombe avec lui"
+  - "Des pools de threads ou de connexions épuisés par des appels qui attendent leur délai"
+  - "Pendant une panne d'un fournisseur, on continue de lui envoyer des milliers de requêtes vouées à l'échec"
+useWhen:
+  - "Appels synchrones vers un service distant dont la panne ne doit pas entraîner la nôtre"
+  - "Quand une réponse dégradée existe : afficher sans les points de fidélité, mettre en file pour plus tard, servir un cache"
+  - "En complément d'un délai d'expiration et de nouvelles tentatives limitées"
+avoidWhen:
+  - "Accès à une ressource locale, en mémoire : il n'y a pas de panne partielle à isoler"
+  - "Communication asynchrone par file de messages : la file absorbe déjà l'indisponibilité du consommateur"
+contexts: [backend]
+seenIn:
+  - where: Release It! (Michael Nygard)
+    how: "Fowler indique que Nygard a popularisé le pattern dans ce livre, pour éviter les défaillances en cascade."
+  - where: Resilience4j
+    how: "Une machine à états : CLOSED, OPEN et HALF_OPEN, avec une fenêtre glissante (en nombre d'appels ou en durée) pour calculer le taux d'échec."
+  - where: Istio
+    how: "Le maillage de services configure la coupure de circuit hors du code applicatif : limites de connexions et de requêtes, détection des instances défaillantes (outlier detection)."
+tradeoffs:
+  fault_isolation: 5
+  operational_simplicity: 3
+  simplicity: 3
+  data_consistency: 3
+related:
+  - { id: retry, rel: combined-with, note: "la nouvelle tentative traite l'échec bref ; le disjoncteur arrête d'essayer quand la panne dure" }
+  - { id: timeout, rel: combined-with, note: "sans délai sur chaque appel, un service lent ne produit pas d'échec à compter" }
+  - { id: proxy, rel: specializes, note: "un proxy devant le service distant, qui décide de laisser passer ou non" }
+  - { id: state, rel: combined-with, note: "fermé, ouvert, semi-ouvert : une machine à états" }
+  - { id: fallacies-of-distributed-computing, rel: part-of, note: "le réseau et les services distants tombent : il faut le prévoir" }
+  - { id: bulkhead, rel: combined-with, note: "cloisonner les ressources par dépendance, pour qu'une panne n'épuise pas tout" }
+sources: [fowler-2014-circuit-breaker, nygard-release-it, resilience4j-circuitbreaker, istio-circuit-breaking]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : la panne qui se propage
+
+La page de réservation de l'hôtel affiche les points de fidélité du client, fournis par un service séparé. Un soir, ce service ne répond plus : chaque appel attend son délai de 5 secondes. Les requêtes de la page s'accumulent, les threads du serveur web sont tous occupés à attendre, et le site entier ne répond plus. Une fonctionnalité secondaire a fait tomber la principale.
+
+Fowler (2014) le décrit ainsi : contrairement aux appels en mémoire, un appel distant peut échouer ou **rester sans réponse** jusqu'au délai ; avec de nombreux appelants sur un service qui ne répond pas, on peut **épuiser des ressources critiques**, et provoquer des **défaillances en cascade**.
+
+## La solution : couper le circuit
+
+Le disjoncteur enveloppe l'appel et a trois états :
+
+```mermaid
+stateDiagram-v2
+  [*] --> Fermé
+  Fermé --> Ouvert : trop d'échecs
+  Ouvert --> SemiOuvert : délai écoulé
+  SemiOuvert --> Fermé : l'appel d'essai réussit
+  SemiOuvert --> Ouvert : l'appel d'essai échoue
+```
+
+- **Fermé** : les appels passent ; on compte les échecs.
+- **Ouvert** : au-delà du seuil, le disjoncteur se déclenche ; les appels échouent **immédiatement**, sans solliciter le service.
+- **Semi-ouvert** : après un délai, un appel d'essai passe. S'il réussit, le circuit se referme ; sinon, il se rouvre pour un nouveau délai.
+
+Quand le circuit est ouvert, on sert une **réponse dégradée** : la page s'affiche sans les points de fidélité, avec un message discret.
+
+## Code
+
+L'horloge est injectée, pour que le test fasse passer le temps sans attendre.
+
+```ts title="circuit-breaker.ts"
+export class CircuitOpenError extends Error {
+  constructor() {
+    super("circuit ouvert : appel non tenté");
+  }
+}
+
+type State = "closed" | "open" | "half-open";
+
+export class CircuitBreaker {
+  private state: State = "closed";
+  private failures = 0;
+  private openedAt = 0;
+
+  constructor(
+    private readonly failureThreshold: number,
+    private readonly resetTimeoutMs: number,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  get currentState(): State {
+    return this.state;
+  }
+
+  async call<T>(action: () => Promise<T>): Promise<T> {
+    if (this.state === "open") {
+      if (this.now() - this.openedAt < this.resetTimeoutMs) throw new CircuitOpenError();
+      this.state = "half-open"; // le délai est passé : un appel d'essai
+    }
+    try {
+      const result = await action();
+      this.state = "closed";
+      this.failures = 0;
+      return result;
+    } catch (error) {
+      this.failures++;
+      if (this.state === "half-open" || this.failures >= this.failureThreshold) {
+        this.state = "open";
+        this.openedAt = this.now();
+      }
+      throw error;
+    }
+  }
+}
+```
+
+```ts title="loyalty-points.ts"
+const loyaltyBreaker = new CircuitBreaker(5, 30_000);
+
+export async function pointsFor(guestId: string): Promise<number | null> {
+  try {
+    return await loyaltyBreaker.call(() => loyalty.points(guestId)); // avec un délai d'expiration
+  } catch {
+    return null; // réponse dégradée : la page s'affiche sans les points
+  }
+}
+```
+
+Ce disjoncteur compte les échecs consécutifs. Les bibliothèques de production (Resilience4j, Polly) calculent plutôt un **taux d'échec sur une fenêtre glissante**, distinguent les appels lents, et publient leurs changements d'état pour la supervision.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : une panne d'un service dépendant reste locale ; le service défaillant n'est pas bombardé pendant qu'il redémarre ; les utilisateurs obtiennent une réponse rapide, même dégradée.
+- **Payé** : des seuils et des délais à régler ; un comportement dégradé à concevoir pour chaque dépendance ; un état de plus à surveiller (Fowler conseille une alerte quand le disjoncteur se déclenche).
+- **Limite** : le disjoncteur protège l'appelant, il ne répare rien. Si la dépendance est indispensable et sans alternative, il transforme une lenteur en erreur rapide, ce qui reste une erreur.
+
+## Pièges courants
+
+- **Pas de délai d'expiration.** Sans <Ref id="timeout" />, un service lent ne produit jamais d'échec : le disjoncteur ne se déclenche pas, et les threads attendent quand même.
+- **Un disjoncteur pour toutes les dépendances.** La panne du service de fidélité ouvre le circuit des paiements. Un disjoncteur par dépendance (et souvent par opération).
+- **Compter les erreurs métier.** Un `404 client inconnu` n'est pas une panne. Seules les erreurs techniques (délai, 5xx, connexion) comptent.
+- **Ouvert sans plan B.** Le circuit s'ouvre et l'utilisateur voit une erreur 500. Le disjoncteur va avec une réponse dégradée pensée à l'avance.
+- **Des nouvelles tentatives qui contournent le disjoncteur.** La boucle de <Ref id="retry" /> doit passer par le disjoncteur (et cesser quand il est ouvert), pas l'inverse.

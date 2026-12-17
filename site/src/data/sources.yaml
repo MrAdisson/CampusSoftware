@@ -2456,3 +2456,29 @@ archunit-user-guide:
   url: https://www.archunit.org/userguide/html/000_Index.html
   type: doc
   note: « A free, simple and extensible library for checking the architecture of your Java code »
+fowler-2014-circuit-breaker:
+  title: CircuitBreaker
+  author: Martin Fowler
+  year: 2014
+  url: https://martinfowler.com/bliki/CircuitBreaker.html
+  type: article
+  note: Défaillances en cascade ; état semi-ouvert ; alerte quand le disjoncteur se déclenche
+nygard-release-it:
+  title: "Release It! Design and Deploy Production-Ready Software"
+  author: Michael T. Nygard
+  year: 2018
+  url: https://pragprog.com/titles/mnee2/release-it-second-edition/
+  type: book
+  origin: true
+  note: Le livre qui a popularisé le pattern, selon Fowler (ici la seconde édition)
+resilience4j-circuitbreaker:
+  title: CircuitBreaker (Resilience4j)
+  author: Resilience4j
+  url: https://resilience4j.readme.io/docs/circuitbreaker
+  type: doc
+  note: États CLOSED, OPEN, HALF_OPEN ; fenêtre glissante en nombre d'appels ou en durée
+istio-circuit-breaking:
+  title: Circuit Breaking (Istio)
+  author: Istio
+  url: https://istio.io/latest/docs/tasks/traffic-management/circuit-breaking/
+  type: doc
