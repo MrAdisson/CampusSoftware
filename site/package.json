@@ -11,7 +11,8 @@
     "refs": "node scripts/refs.mjs",
     "links": "node scripts/check-links.mjs",
     "i18n": "node scripts/i18n.mjs",
-    "progress": "node scripts/progress.mjs"
+    "progress": "node scripts/progress.mjs",
+    "types": "astro check --minimumFailingSeverity warning"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.4.0",
@@ -20,5 +21,9 @@
     "mermaid": "^12.4.1",
     "sharp": "^0.35.3",
     "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^6.0.3"
   }
 }
