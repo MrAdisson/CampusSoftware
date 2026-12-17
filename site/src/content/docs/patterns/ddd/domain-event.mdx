@@ -24,8 +24,8 @@ seenIn:
     how: "`@TransactionalEventListener` : le gestionnaire s'exécute par défaut après la validation de la transaction (`AFTER_COMMIT`)."
   - where: Udi Dahan (2009)
     how: "« Domain Events – Salvation » : une classe statique `DomainEvents.Raise(...)`, et des gestionnaires exécutés dans la même transaction."
-  - where: Event Sourcing
-    how: "Les événements du domaine deviennent la source de vérité : l'état est reconstruit en les rejouant."
+  - where: Stockage par événements
+    how: "Avec l'[[event-sourcing|Event Sourcing]], les événements du domaine deviennent la source de vérité : l'état est reconstruit en les rejouant."
 tradeoffs:
   evolvability: 5
   flexibility: 4
