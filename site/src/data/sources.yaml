@@ -2248,3 +2248,29 @@ fowler-2004-local-dto:
   url: https://martinfowler.com/bliki/LocalDTO.html
   type: article
   note: Dans un même processus, le mapping coûte plus qu'il ne rapporte ; exception pour une présentation très différente du domaine
+fowler-unit-of-work:
+  title: Unit of Work
+  author: Martin Fowler
+  year: 2002
+  url: https://martinfowler.com/eaaCatalog/unitOfWork.html
+  type: doc
+  origin: true
+  note: « Maintains a list of objects affected by a business transaction… »
+sqlalchemy-session-basics:
+  title: Session Basics (SQLAlchemy 2.0)
+  author: SQLAlchemy
+  url: https://docs.sqlalchemy.org/en/20/orm/session_basics.html
+  type: doc
+  note: « This is known as the unit of work pattern »
+cosmic-python-uow:
+  title: "Architecture Patterns with Python, chapitre 6 : Unit of Work Pattern"
+  author: Harry Percival, Bob Gregory
+  year: 2020
+  url: https://www.cosmicpython.com/book/chapter_06_uow.html
+  type: book
+node-postgres-transactions:
+  title: Transactions (node-postgres)
+  author: node-postgres
+  url: https://node-postgres.com/features/transactions
+  type: doc
+  note: « You must use the same client instance for all statements within a transaction »

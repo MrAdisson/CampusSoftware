@@ -352,6 +352,19 @@
       "title": "booking_response.rs",
       "to": "rust/src/snippets/dto.rs",
       "prepend": "use super::entity::{Booking, Status};"
+    },
+    {
+      "fiche": "patterns/enterprise/unit-of-work",
+      "lang": "ts",
+      "title": "unit-of-work.ts",
+      "to": "ts/src/snippets/unit-of-work/unit-of-work.ts"
+    },
+    {
+      "fiche": "patterns/enterprise/unit-of-work",
+      "lang": "python",
+      "title": "unit_of_work.py",
+      "to": "python/snippets/unit_of_work/unit_of_work.py",
+      "prepend": "from repository.booking_repository import SqliteBookingRepository"
     }
   ]
 }

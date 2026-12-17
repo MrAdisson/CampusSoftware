@@ -1,0 +1,199 @@
+---
+title: Unit of Work
+description: "Un objet qui suit tout ce qu'une opération métier modifie (objets créés, modifiés, supprimés) et qui écrit ces changements en base en une seule fois, dans une transaction, à la fin."
+aka: [Unité de travail, UoW]
+tldr: "Pendant l'opération, on modifie des objets ; l'unité de travail note ce qui a changé. À la fin, elle écrit tout d'un coup, dans une transaction : tout réussit, ou rien. Les ORM (JPA, EF Core, SQLAlchemy) en contiennent une ; on l'écrit à la main quand on accède à la base sans ORM."
+signals:
+  - "Une opération enregistre trois objets un par un ; si le troisième échoue, les deux premiers sont déjà en base"
+  - "Des `save()` éparpillés dans le code métier, et des oublis"
+  - "On ne sait pas qui ouvre et valide la transaction"
+  - "Une transaction démarrée avec `pool.query('BEGIN')` qui se comporte bizarrement"
+useWhen:
+  - "Une opération modifie plusieurs objets ou plusieurs tables, qui doivent être enregistrés ensemble"
+  - "Pour délimiter clairement la transaction d'un cas d'usage (voir [[service-layer]])"
+  - "Sans ORM, pour regrouper les écritures et les valider ensemble"
+avoidWhen:
+  - "Avec un ORM qui en fournit déjà une (session JPA, DbContext, Session SQLAlchemy) : en écrire une par-dessus ajoute une couche qui ne fait que déléguer"
+  - "Une opération qui n'écrit qu'une ligne : une seule requête est déjà atomique"
+contexts: [backend]
+seenIn:
+  - where: Jakarta Persistence (JPA), Hibernate
+    how: "Le contexte de persistance suit les entités chargées ; leurs modifications sont synchronisées avec la base à la validation de la transaction, sans appel explicite à `save`."
+  - where: SQLAlchemy
+    how: "La `Session` enregistre chaque modification des objets et les écrit avant la prochaine requête ou la validation ; la documentation l'appelle le pattern unit of work."
+  - where: EF Core (.NET)
+    how: "La documentation de `DbContext` le présente comme une combinaison des patterns Unit of Work et [[repository|Repository]] : `SaveChanges()` écrit tout ce qui a changé."
+  - where: Cosmic Python
+    how: "Percival et Gregory en font l'abstraction des opérations atomiques, sous forme de gestionnaire de contexte (`with uow:`)."
+tradeoffs:
+  data_consistency: 5
+  testability: 4
+  readability: 4
+  simplicity: 3
+related:
+  - { id: repository, rel: combined-with, note: "le dépôt ajoute et retrouve ; l'unité de travail regroupe et valide les écritures" }
+  - { id: service-layer, rel: combined-with, note: "chaque opération de la couche service est une unité de travail" }
+  - { id: identity-map, rel: combined-with, note: "garantit un seul objet par identifiant pendant l'unité de travail : c'est lui qu'on suit" }
+  - { id: aggregate, rel: combined-with, note: "idéalement, une unité de travail modifie un seul agrégat" }
+  - { id: optimistic-pessimistic-lock, rel: combined-with, note: "à la validation, l'unité de travail détecte les modifications concurrentes" }
+  - { id: transactional-outbox, rel: combined-with, note: "les événements à publier s'écrivent dans la même unité de travail que les données" }
+sources: [fowler-unit-of-work, fowler-2002-peaa, jakarta-persistence-3-2, sqlalchemy-session-basics, efcore-dbcontext, cosmic-python-uow, node-postgres-transactions]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : trois écritures, une panne au milieu
+
+Un client prolonge son séjour d'une nuit : l'hôtel modifie la réservation, ajoute la nuit à la facture et bloque la chambre une nuit de plus. Trois écritures :
+
+```ts title="extend-stay.ts"
+await bookings.save(booking);       // écrit
+await invoices.save(invoice);       // écrit
+await rooms.save(roomCalendar);     // échoue : contrainte violée
+// la réservation et la facture sont prolongées, la chambre ne l'est pas
+```
+
+Chaque `save` est sa propre transaction. Le troisième échoue, les deux premiers restent : la base est incohérente.
+
+## La solution : noter, puis tout écrire ensemble
+
+Fowler (*PoEAA*) : une unité de travail **maintient la liste des objets touchés par une transaction métier**, et **coordonne l'écriture des changements** ainsi que la résolution des problèmes de concurrence. Elle garde la trace de tout ce qu'on fait pendant l'opération qui peut affecter la base ; à la fin, elle sait ce qu'il faut écrire.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+uow ← nouvelle UnitéDeTravail
+résa.prolonger(1)          ; uow.noterModifié(résa)
+facture.ajouterNuit()      ; uow.noterModifié(facture)
+calendrier.bloquer(nuit)   ; uow.noterModifié(calendrier)
+
+uow.valider()
+    BEGIN
+    écrire chaque objet noté
+    COMMIT                // tout, ou ROLLBACK : rien
+```
+
+</div>
+
+Avec un ORM, la liste est tenue automatiquement : chaque objet chargé est suivi, et ses modifications sont détectées à la validation.
+
+## Code
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="unit-of-work.ts"
+// Un client SQL unique : avec `pg`, une transaction doit rester sur la même connexion
+type Db = { query(sql: string, params?: unknown[]): Promise<unknown> };
+type Writer<T> = (db: Db, item: T) => Promise<void>;
+
+export class UnitOfWork {
+  private readonly pending: Array<() => Promise<void>> = [];
+
+  constructor(private readonly db: Db) {}
+
+  registerDirty<T>(item: T, write: Writer<T>): void {
+    this.pending.push(() => write(this.db, item));
+  }
+
+  async commit(): Promise<void> {
+    await this.db.query("BEGIN");
+    try {
+      for (const write of this.pending) await write();
+      await this.db.query("COMMIT");
+    } catch (error) {
+      await this.db.query("ROLLBACK");
+      throw error;
+    } finally {
+      this.pending.length = 0;
+    }
+  }
+}
+```
+
+La forme de Fowler : on **note** les objets modifiés pendant l'opération, et `commit` écrit tout dans une transaction. Avec `pg`, on lui passe un client obtenu par `await pool.connect()`, jamais le pool lui-même.
+
+</TabItem>
+<TabItem label="Java (JPA)">
+
+```java title="ExtendStay.java"
+@Service
+public class ExtendStay {
+    private final BookingRepository bookings;
+    private final InvoiceRepository invoices;
+
+    public ExtendStay(BookingRepository bookings, InvoiceRepository invoices) {
+        this.bookings = bookings;
+        this.invoices = invoices;
+    }
+
+    @Transactional
+    public void run(UUID bookingId) {
+        Booking booking = bookings.findById(bookingId).orElseThrow();
+        Invoice invoice = invoices.findByBookingId(bookingId).orElseThrow();
+        booking.extendBy(1);
+        invoice.addNight(booking.nightlyRate());
+        // aucun save : à la validation, JPA écrit ce qui a changé
+    }
+}
+```
+
+Le contexte de persistance de JPA **est** une unité de travail : les entités chargées sont suivies, et leurs modifications sont synchronisées avec la base à la validation. `@Transactional` en fixe les bornes.
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="unit_of_work.py"
+import sqlite3
+from typing import Self
+
+
+class SqliteUnitOfWork:
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self._conn = conn
+        self.bookings = SqliteBookingRepository(conn)
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
+        if exc_type is None:
+            self._conn.commit()
+        else:
+            self._conn.rollback()
+```
+
+La forme de *Cosmic Python* : un gestionnaire de contexte qui donne accès aux dépôts et délimite la transaction. `with uow:` valide à la sortie du bloc, annule si une exception le traverse. C'est l'objet qu'utilise la fiche <Ref id="service-layer" />.
+
+</TabItem>
+</Tabs>
+
+## Deux formes, un même but
+
+| | Suivi des changements (Fowler, ORM) | Gestionnaire de transaction (Cosmic Python) |
+|---|---|---|
+| Ce qu'elle retient | la liste des objets créés, modifiés, supprimés | rien : les dépôts écrivent au fil de l'eau |
+| Ce qu'elle garantit | tout est écrit ensemble, à la fin | tout est validé ou annulé ensemble |
+| Quand on l'utilise | ORM, ou accès SQL qui veut regrouper les écritures | accès SQL direct, cas d'usage simples |
+| Coût | détecter ce qui a changé (instrumentation, copies) | presque rien |
+
+Les deux délimitent une opération atomique. La première optimise aussi les écritures (rien n'est écrit tant qu'on ne valide pas) ; la seconde est plus simple et suffit souvent.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : une opération métier est atomique ; le code métier ne parle plus de transactions ni de `save` ; les bornes de la transaction sont visibles en un endroit.
+- **Payé** : un objet de plus à faire circuler (ou une magie d'ORM à comprendre) ; des écritures retardées, donc des erreurs qui apparaissent à la validation plutôt qu'à la ligne fautive.
+- **Limite** : une unité de travail ne couvre qu'une base. Écrire en base **et** envoyer un message, ou appeler un service distant, sort de son périmètre : c'est le rôle de la <Ref id="transactional-outbox" /> ou d'une <Ref id="saga" />.
+
+## Pièges courants
+
+- **La transaction sur le pool.** Avec node-postgres, `pool.query('BEGIN')` puis `pool.query('UPDATE …')` peuvent partir sur deux connexions différentes. La documentation est explicite : toutes les requêtes d'une transaction doivent utiliser **le même client**.
+- **L'unité de travail par-dessus l'ORM.** Envelopper une `Session` SQLAlchemy ou un `EntityManager` dans une classe `UnitOfWork` maison qui ne fait que déléguer : deux couches, un seul comportement. On utilise celle de l'ORM, ou on l'adapte à l'interface du domaine si c'est utile pour les tests.
+- **Les modifications oubliées hors de la transaction.** Avec JPA, modifier une entité **après** la fin de la transaction n'écrit rien : elle n'est plus suivie. Toute modification passe par une opération transactionnelle.
+- **L'unité de travail géante.** Une transaction qui englobe tout un traitement par lots de dix mille lignes verrouille longtemps et échoue en bloc. On découpe en unités plus petites.
+- **Un appel réseau dans l'unité de travail.** Envoyer un e-mail avant la validation : l'e-mail part, la validation échoue. Les effets externes se font après, ou par une boîte d'envoi.
