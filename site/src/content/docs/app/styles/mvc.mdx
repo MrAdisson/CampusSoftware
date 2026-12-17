@@ -1,0 +1,239 @@
+---
+title: MVC · MVP · MVVM
+description: "Famille de patterns qui séparent une interface utilisateur en un modèle (les données et les règles), une vue (l'affichage) et un troisième rôle qui les relie : contrôleur, presenter ou view model."
+aka: [Model-View-Controller, Model-View-Presenter, Model-View-ViewModel, Presentation Model]
+tldr: "Le modèle ignore l'écran. La vue affiche. Le troisième rôle fait le lien, et c'est lui qui distingue les variantes : un contrôleur qui reçoit les actions (MVC), un presenter qui pilote une vue passive (MVP), ou un view model qui expose un état auquel la vue se lie (MVVM)."
+signals:
+  - Les règles (validation, calcul, appel au serveur) sont écrites dans les gestionnaires de clic ou dans le template
+  - Impossible de tester un écran sans lancer l'interface
+  - "« MVC » ne veut pas dire la même chose pour le développeur Rails et pour le développeur Android de l'équipe"
+useWhen:
+  - "Toute interface qui contient de la logique : l'une des trois variantes, selon ce que propose la plateforme"
+  - "MVC web : le framework serveur l'impose déjà (Rails, Spring MVC, Laravel, Django)"
+  - "MVVM : la plateforme a de la liaison de données ou un état observable (WPF, Android, SwiftUI)"
+avoidWhen:
+  - "Un écran sans logique, qui affiche une donnée : un view model qui recopie le modèle n'apporte rien"
+  - "Une interface déclarative à état centralisé : [[unidirectional-data-flow]] décrit mieux ce qu'on fait"
+contexts: [frontend, mobile, backend]
+seenIn:
+  - where: Rails, Spring MVC, Laravel, ASP.NET MVC
+    how: "MVC web : le contrôleur reçoit la requête HTTP, appelle le modèle, choisit le template à rendre."
+  - where: Django
+    how: "Le même découpage sous d'autres noms : la FAQ de Django explique que sa « view » joue le rôle du contrôleur et son « template » celui de la vue."
+  - where: Android (Jetpack)
+    how: "MVVM : un `ViewModel` détient l'état de l'écran, qui survit aux rotations, et l'interface (Compose) l'observe."
+  - where: WPF, .NET MAUI
+    how: "Le berceau de MVVM : la vue XAML se lie aux propriétés et aux commandes du view model."
+  - where: Tests d'interface
+    how: "MVP en mode « vue passive » : toute la logique est dans le presenter, testé avec une fausse vue."
+tradeoffs:
+  testability: 4
+  simplicity: 3
+  onboarding: 4
+  boilerplate: 3
+  framework_independence: 3
+related:
+  - { id: observer, rel: part-of, note: "dans le MVC d'origine, la vue observe le modèle et se redessine quand il change" }
+  - { id: strategy, rel: part-of, note: "pour le GoF, le contrôleur est une stratégie de réponse aux actions, interchangeable pour une même vue" }
+  - { id: unidirectional-data-flow, rel: evolves-to, note: "un seul état, modifié par des actions, et une vue qui en dérive : la suite des frameworks déclaratifs" }
+  - { id: layered, rel: confused-with, note: "MVC organise l'interface, pas toute l'application : le « modèle » cache souvent tout un métier en couches" }
+  - { id: separation-of-concerns, rel: specializes, note: "la séparation de l'affichage et du reste, appliquée à une interface" }
+  - { id: mediator, rel: confused-with, note: "un presenter coordonne des widgets comme un médiateur, mais il porte aussi la logique de l'écran" }
+sources: [potel-1996-mvp, gossman-2005-mvvm, fowler-2006-gui-architectures, fowler-2004-presentation-model, fowler-2006-passive-view, fowler-2006-supervising-controller, gof-1994, rails-getting-started, django-faq-mtv, android-viewmodel]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Un nom, quatre réalités
+
+Martin Fowler le constate en 2006 : MVC est « l'un des patterns d'architecture les plus mal compris ». La raison est simple : le même nom a désigné des choses différentes à chaque génération d'interfaces. Ce qui reste commun est l'idée que Fowler appelle **présentation séparée** : le modèle (les données, les règles) ne sait rien de l'écran.
+
+| | Le 3ᵉ rôle reçoit… | La vue est mise à jour par… | La vue connaît… | Où on le croise |
+|---|---|---|---|---|
+| **MVC d'origine** (Smalltalk, fin des années 1970) | les actions clavier et souris | le **modèle**, qu'elle observe | le modèle | les toolkits graphiques classiques |
+| **MVC web** | la requête HTTP | un **nouveau rendu** du template à chaque requête | les données passées par le contrôleur | Rails, Spring MVC, Laravel, Django |
+| **MVP** (Taligent, années 1990) | les événements, relayés par la vue | le **presenter**, via une interface de vue | le presenter | applications de bureau, écrans testés unitairement |
+| **MVVM** (WPF, 2005) | les commandes liées par la vue | la **liaison de données** (*binding*) sur l'état du view model | le view model | WPF, Android, SwiftUI |
+
+## L'exemple commun : un écran de connexion
+
+Un e-mail, un mot de passe, un bouton « Se connecter », un message d'erreur si les identifiants sont refusés. Le **modèle** est le même partout : un service `auth.login(email, password)` qui répond vrai ou faux. Seule change la façon de relier écran et modèle.
+
+<Tabs>
+<TabItem label="MVC web · Spring">
+
+Le contrôleur reçoit la requête, appelle le modèle, puis **choisit la vue** à rendre. Il n'y a pas d'observation : chaque requête produit une nouvelle page.
+
+```java title="LoginController.java"
+@Controller
+class LoginController {
+    private final AuthService auth;
+
+    LoginController(AuthService auth) { this.auth = auth; }
+
+    @GetMapping("/login")
+    String form() { return "login"; } // nom du template à rendre
+
+    @PostMapping("/login")
+    String submit(@RequestParam String email, @RequestParam String password, Model model) {
+        if (auth.login(email, password)) return "redirect:/";
+        model.addAttribute("error", "Identifiants incorrects");
+        return "login";
+    }
+}
+```
+
+`Model` est ici l'objet de Spring qui transporte les données vers le template. Ce n'est pas le modèle métier, qui est derrière `AuthService`.
+
+</TabItem>
+<TabItem label="MVP · TypeScript">
+
+La vue est **passive** : elle relaie les événements au presenter et expose quelques méthodes d'affichage. Toute la logique est dans le presenter, qui ne dépend que d'une interface.
+
+```ts title="login-presenter.ts"
+export interface LoginView {
+  showError(message: string): void;
+  goToHome(): void;
+}
+
+export class LoginPresenter {
+  constructor(private view: LoginView, private auth: AuthService) {}
+
+  async submit(email: string, password: string) {
+    if (!email.includes('@')) return this.view.showError('E-mail invalide');
+    if (await this.auth.login(email, password)) this.view.goToHome();
+    else this.view.showError('Identifiants incorrects');
+  }
+}
+```
+
+```ts title="login-presenter.test.ts"
+test('affiche une erreur si les identifiants sont refusés', async () => {
+  const view = { showError: vi.fn(), goToHome: vi.fn() };
+  const presenter = new LoginPresenter(view, { login: async () => false });
+
+  await presenter.submit('ada@example.com', 'secret');
+
+  expect(view.showError).toHaveBeenCalledWith('Identifiants incorrects');
+});
+```
+
+La vraie vue (DOM, composant, fenêtre) implémente `LoginView` et appelle `presenter.submit` au clic. Elle ne contient plus rien à tester.
+
+</TabItem>
+<TabItem label="MVVM · Android">
+
+Le view model expose un **état** et des **actions**. Il ne connaît pas la vue : c'est elle qui observe l'état et se redessine.
+
+```kotlin title="LoginViewModel.kt"
+data class LoginUiState(
+    val email: String = "",
+    val password: String = "",
+    val error: String? = null,
+) {
+    val canSubmit: Boolean get() = email.contains('@') && password.isNotEmpty()
+}
+
+class LoginViewModel(private val auth: AuthRepository) : ViewModel() {
+    private val _state = MutableStateFlow(LoginUiState())
+    val state: StateFlow<LoginUiState> = _state.asStateFlow()
+
+    fun onEmailChange(value: String) { _state.update { it.copy(email = value, error = null) } }
+    fun onPasswordChange(value: String) { _state.update { it.copy(password = value, error = null) } }
+
+    fun submit() {
+        viewModelScope.launch {
+            val ok = auth.login(_state.value.email, _state.value.password)
+            if (!ok) _state.update { it.copy(error = "Identifiants incorrects") }
+        }
+    }
+}
+```
+
+```kotlin title="LoginScreen.kt"
+@Composable
+fun LoginScreen(vm: LoginViewModel) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    Column {
+        TextField(state.email, vm::onEmailChange, label = { Text("E-mail") })
+        TextField(state.password, vm::onPasswordChange, label = { Text("Mot de passe") })
+        state.error?.let { Text(it) }
+        Button(onClick = { vm.submit() }, enabled = state.canSubmit) { Text("Se connecter") }
+    }
+}
+```
+
+La vue ne décide de rien : le bouton est actif si `canSubmit` le dit. Sous WPF, le même lien s'écrit en XAML (`Text="{Binding Email}"`, `Command="{Binding LoginCommand}"`).
+
+</TabItem>
+</Tabs>
+
+## Les variantes, une par une
+
+### MVC d'origine
+
+Né à Xerox PARC à la fin des années 1970 pour Smalltalk, il découpe **chaque widget** en trois : le modèle, la vue qui l'affiche, le contrôleur qui reçoit les actions de l'utilisateur. La vue **observe** le modèle (<Ref id="observer" />) : quand le contrôleur modifie le modèle, toutes les vues qui l'affichent se mettent à jour. Dans *Design Patterns* (1994), le GoF analyse ce MVC comme une combinaison d'Observer (modèle et vues), de <Ref id="composite" /> (vues imbriquées) et de <Ref id="strategy" /> (le contrôleur, interchangeable pour une même vue).
+
+### MVC web
+
+Rails, Spring MVC, Laravel ou ASP.NET MVC reprennent les trois noms pour une situation différente : pas de widget qui vit à l'écran, mais une requête HTTP et une page à produire. Le guide Rails le dit ainsi : le modèle gère les données, la vue gère le rendu (HTML, JSON, XML), le contrôleur gère l'interaction et la logique de chaque requête. Il n'y a pas d'observation entre vue et modèle.
+
+### MVP
+
+Mike Potel le décrit en 1996 chez Taligent (filiale d'IBM) comme une généralisation du MVC de Smalltalk. Le contrôleur devient un **presenter** qui reçoit les événements **de** la vue et met à jour la vue **lui-même**. Fowler en décrit deux dosages :
+
+- **Supervising Controller** : la vue gère seule les liaisons simples avec le modèle, et le presenter prend en charge les réponses aux actions et la logique d'affichage complexe.
+- **Passive View** : la vue ne contient plus aucune logique. Le presenter met à jour chaque widget. La motivation est le test : tout ce qui compte est dans un objet sans interface graphique.
+
+### MVVM
+
+John Gossman le présente en 2005 pour WPF, comme une variante de MVC adaptée aux plateformes d'interface modernes. Le **view model** contient l'état de la vue (sélection, mode, message d'erreur), convertit les données du modèle en données affichables, et expose des **commandes**. MVVM repose sur un mécanisme général de **liaison de données** : la vue se lie au view model, qui ne la connaît pas. Fowler avait décrit la même idée en 2004 sous le nom de *Presentation Model*, et note depuis qu'on l'appelle de plus en plus MVVM.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+// Toujours : le modèle ignore l'écran
+modèle Auth : connecter(email, mdp) → vrai ou faux
+
+// MVC web : une requête, un rendu
+contrôleur POST /login
+    si Auth.connecter(…) → rediriger vers /
+    sinon → rendre « login » avec erreur
+
+// MVP : le presenter pilote une vue passive
+presenter.soumettre(email, mdp)
+    si refus → vue.afficherErreur(« Identifiants incorrects »)
+
+// MVVM : la vue se lie à un état
+viewModel.état ← { email, mdp, erreur, peutSoumettre }
+vue : bouton actif si état.peutSoumettre   // liaison
+```
+
+</div>
+
+## Lequel choisir
+
+On choisit rarement : la plateforme a déjà tranché.
+
+- **Application web rendue côté serveur** : le MVC web du framework.
+- **Plateforme avec liaison de données ou état observable** (WPF, Android, SwiftUI) : MVVM, l'outillage est fait pour.
+- **Interface sans liaison, où l'on veut tester la logique d'écran** : MVP en vue passive.
+- **Front-end déclaratif à état centralisé** (React avec un store, Elm) : le vocabulaire MVC s'applique mal. Voir <Ref id="unidirectional-data-flow" />.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : une logique d'écran testable sans interface, un modèle réutilisable par plusieurs écrans, et un endroit attendu pour chaque chose.
+- **Payé** : une classe de plus par écran, et parfois du code de recopie entre modèle et view model. En MVP, une interface de vue à maintenir.
+- **Limite** : ces patterns organisent **l'interface**. Ils ne disent rien de l'organisation du métier derrière le « modèle », qui demande sa propre architecture (<Ref id="layered" />, <Ref id="hexagonal" />…).
+
+## Pièges courants
+
+- **Le contrôleur obèse.** En MVC web, toute la logique finit dans le contrôleur : validation, calculs, SQL. Le contrôleur ne devrait faire que traduire HTTP. Le reste va dans le modèle ou dans un <Ref id="service-layer" />.
+- **Le modèle de Spring ou de Django n'est pas le métier.** Le `Model` de Spring MVC est un sac de données pour le template ; dans Django, `models.py` décrit souvent les tables. Le métier peut vivre ailleurs.
+- **Un view model qui connaît la vue.** Dès qu'il manipule un widget ou un `Context` Android, il n'est plus testable seul et l'on retombe dans le problème de départ. Il expose un état, la vue s'y lie.
+- **Débattre des noms.** Django appelle « view » ce que Rails appelle contrôleur, et sa FAQ assume ce choix. Ce qui compte est la séparation, pas l'étiquette. Dans une équipe, on fixe un vocabulaire et l'on s'y tient.

@@ -1805,3 +1805,56 @@ palermo-2008-onion-3:
   year: 2008
   url: https://jeffreypalermo.com/2008/08/the-onion-architecture-part-3/
   type: article
+fowler-2006-gui-architectures:
+  title: GUI Architectures
+  author: Martin Fowler
+  year: 2006
+  url: https://martinfowler.com/eaaDev/uiArchs.html
+  type: article
+potel-1996-mvp:
+  title: "MVP: Model-View-Presenter. The Taligent Programming Model for C++ and Java"
+  author: Mike Potel
+  year: 1996
+  url: http://www.wildcrest.com/Potel/Portfolio/mvp.pdf
+  type: article
+  origin: true
+fowler-2004-presentation-model:
+  title: Presentation Model
+  author: Martin Fowler
+  year: 2004
+  url: https://martinfowler.com/eaaDev/PresentationModel.html
+  type: article
+fowler-2006-passive-view:
+  title: Passive View
+  author: Martin Fowler
+  year: 2006
+  url: https://martinfowler.com/eaaDev/PassiveScreen.html
+  type: article
+fowler-2006-supervising-controller:
+  title: Supervising Controller
+  author: Martin Fowler
+  year: 2006
+  url: https://martinfowler.com/eaaDev/SupervisingPresenter.html
+  type: article
+gossman-2005-mvvm:
+  title: Introduction to Model/View/ViewModel pattern for building WPF apps
+  author: John Gossman
+  year: 2005
+  url: https://learn.microsoft.com/en-us/archive/blogs/johngossman/introduction-to-modelviewviewmodel-pattern-for-building-wpf-apps
+  type: article
+  origin: true
+android-viewmodel:
+  title: ViewModel overview
+  author: Android Developers
+  url: https://developer.android.com/topic/libraries/architecture/viewmodel
+  type: doc
+rails-getting-started:
+  title: Getting Started with Rails
+  author: Rails Guides
+  url: https://guides.rubyonrails.org/getting_started.html
+  type: doc
+django-faq-mtv:
+  title: "FAQ: General (Django appears to be a MVC framework…)"
+  author: Django
+  url: https://docs.djangoproject.com/en/stable/faq/general/
+  type: doc

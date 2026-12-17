@@ -148,6 +148,8 @@ Deux règles suffisent :
 1. **Chaque couche a une responsabilité.** La présentation ne fait pas de SQL, l'accès aux données ne décide pas d'une remise. Chaque couche change pour une raison différente (<Ref id="solid-srp" />).
 2. **On n'appelle que vers le bas.** Une couche ne connaît jamais celle du dessus.
 
+La couche présentation a souvent sa propre organisation, comme <Ref id="mvc" /> dans une application web.
+
 Les couches peuvent être **fermées** ou **ouvertes**. Une couche fermée ne peut être que traversée : la présentation passe obligatoirement par le service, même pour une simple lecture. Une couche ouverte peut être sautée. Mark Richards et Neal Ford appellent l'effet recherché par les couches fermées les **couches d'isolation** : changer la persistance ne touche pas la présentation, puisqu'elle ne la voit jamais.
 
 <div class="pseudo">
