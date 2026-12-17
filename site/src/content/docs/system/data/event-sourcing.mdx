@@ -1,0 +1,153 @@
+---
+title: Event Sourcing
+description: "Enregistrer chaque changement d'état comme un événement, dans un journal où l'on ne fait qu'ajouter, et reconstruire l'état courant en rejouant ces événements, au lieu de stocker seulement l'état final."
+aka: [Stockage par événements, Event Store]
+tldr: "La base ne contient plus « la réservation est annulée », mais « confirmée le 2, décalée le 5, acompte payé le 6, annulée le 9 ». L'état courant se calcule en rejouant cette suite. On gagne l'historique complet et la possibilité de reconstruire n'importe quelle vue ; on paie en complexité : versions des événements, projections pour lire, instantanés pour les longs historiques."
+signals:
+  - "Le métier demande « qui a changé quoi, quand, et pourquoi », et l'historique doit être exact, pas reconstitué"
+  - "Une table d'audit à côté de chaque table, qui diverge de l'état réel"
+  - "On voudrait recalculer une vue ou corriger un bug en rejouant le passé"
+useWhen:
+  - "L'historique est une exigence métier (finance, comptes, logistique, dossiers réglementés)"
+  - "Plusieurs vues différentes doivent être construites à partir des mêmes faits (avec CQRS)"
+  - "Le domaine pense déjà en événements : les experts parlent de ce qui s'est passé, pas de l'état"
+avoidWhen:
+  - "Une application CRUD où seul l'état courant compte : un état en base et une table d'audit suffisent"
+  - "Une équipe qui découvre DDD et CQRS en même temps : le coût d'apprentissage et d'exploitation est élevé"
+  - "Des données qu'il faudra effacer à la demande (droit à l'oubli) sans avoir prévu comment, dans un journal où l'on ne fait qu'ajouter"
+contexts: [backend, data]
+seenIn:
+  - where: Comptabilité
+    how: "Un grand livre ne corrige jamais une écriture : il en ajoute une autre qui l'annule. Le solde se calcule à partir des écritures."
+  - where: Systèmes de gestion de versions
+    how: "Fowler cite Subversion : un dépôt se reconstruit entièrement en rejouant son historique."
+  - where: Bases dédiées
+    how: "Les stockages conçus pour l'Event Sourcing gèrent la lecture d'un flux par entité, la concurrence optimiste et les instantanés (Azure Architecture Center)."
+tradeoffs:
+  evolvability: 4
+  data_consistency: 4
+  simplicity: 1
+  operational_simplicity: 2
+  performance: 3
+related:
+  - { id: cqrs, rel: combined-with, note: "l'état n'est pas interrogeable directement : on lit dans des projections" }
+  - { id: domain-event, rel: part-of, note: "les événements du domaine deviennent la source de vérité" }
+  - { id: aggregate, rel: combined-with, note: "un flux d'événements par instance d'agrégat, avec sa version" }
+  - { id: optimistic-pessimistic-lock, rel: combined-with, note: "on ajoute au flux seulement si sa version est celle qu'on a lue" }
+  - { id: memento, rel: alternative, note: "garder des états successifs, plutôt que les changements qui y mènent" }
+  - { id: transactional-outbox, rel: alternative, note: "avec le journal comme source, il n'y a plus deux écritures à synchroniser" }
+  - { id: unidirectional-data-flow, rel: combined-with, note: "même idée qu'un reducer : un état calculé en appliquant des événements dans l'ordre" }
+sources: [fowler-2005-event-sourcing, azure-event-sourcing]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : l'état ne dit pas comment on y est arrivé
+
+La table `bookings` dit qu'une réservation est annulée. Elle ne dit pas qu'elle a été décalée deux fois, que l'acompte a été payé puis remboursé, ni qui a annulé. Un client conteste un remboursement : on fouille les journaux applicatifs, une table d'audit incomplète, des e-mails.
+
+## La solution : stocker les faits, calculer l'état
+
+Fowler (2005) : **capturer tous les changements de l'état d'une application comme une suite d'événements**. Il en tire des facilités : la **reconstruction complète** (jeter l'état et le recalculer en rejouant le journal sur une application vide), le **rejeu** pour corriger les conséquences d'un événement erroné, les requêtes sur le passé.
+
+Le Centre d'architecture Azure le formule ainsi : au lieu de ne stocker que l'état courant, on stocke **toute la suite des actions** dans un stockage où l'on ne fait **qu'ajouter**, et les événements sont **immuables**.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+flux "réservation-42" :
+    1. Confirmée(14→17 juil.)
+    2. Décalée(15→18 juil.)
+    3. AcomptePayé(120 €)
+    4. Annulée(motif: client)
+
+état(flux) = replier(événements, état vide, appliquer)
+
+ajouter(flux, événement, versionLue)
+    si version(flux) ≠ versionLue : conflit
+    sinon : écrire à la fin, version + 1
+```
+
+</div>
+
+## Code
+
+L'état est une fonction des événements ; ajouter un événement vérifie la version du flux, comme un <Ref id="optimistic-pessimistic-lock">verrou optimiste</Ref>.
+
+```python title="booking_events.py"
+from dataclasses import dataclass, replace
+
+
+@dataclass(frozen=True)
+class BookingState:
+    check_in: str = ""
+    check_out: str = ""
+    deposit_cents: int = 0
+    cancelled: bool = False
+
+
+def apply(state: BookingState, event: dict) -> BookingState:
+    match event["type"]:
+        case "BookingConfirmed" | "BookingRescheduled":
+            return replace(state, check_in=event["check_in"], check_out=event["check_out"])
+        case "DepositPaid":
+            return replace(state, deposit_cents=state.deposit_cents + event["amount_cents"])
+        case "BookingCancelled":
+            return replace(state, cancelled=True)
+        case _:
+            return state  # un événement inconnu de cette version : ignoré, pas une erreur
+
+
+def current_state(events: list[dict]) -> BookingState:
+    state = BookingState()
+    for event in events:
+        state = apply(state, event)
+    return state
+
+
+class ConcurrencyConflict(Exception):
+    pass
+
+
+class InMemoryEventStore:
+    def __init__(self) -> None:
+        self._streams: dict[str, list[dict]] = {}
+
+    def read(self, stream: str) -> list[dict]:
+        return list(self._streams.get(stream, []))
+
+    def append(self, stream: str, event: dict, expected_version: int) -> None:
+        events = self._streams.setdefault(stream, [])
+        if len(events) != expected_version:
+            raise ConcurrencyConflict(
+                f"{stream} : version {len(events)}, attendue {expected_version}"
+            )
+        events.append(event)
+```
+
+Utilisation : `events = store.read("booking-42")`, on décide avec `current_state(events)`, puis `store.append("booking-42", nouvel_événement, expected_version=len(events))`.
+
+## Ce que ça demande en plus
+
+- **Des projections pour lire.** On ne fait pas de requête « toutes les arrivées de demain » sur un journal d'événements. On maintient des vues de lecture, mises à jour à chaque événement : c'est <Ref id="cqrs" />.
+- **Des instantanés pour les longs historiques.** Rejouer des milliers d'événements à chaque chargement coûte cher. Azure conseille de créer des instantanés à intervalles réguliers (tous les N événements) : on part du dernier instantané et on rejoue la suite.
+- **Une stratégie de versions.** Un événement écrit il y a trois ans doit encore être lisible. On ajoute des champs facultatifs, on convertit les anciens formats à la lecture, on ne réécrit pas le journal.
+- **Une réponse pour les systèmes externes.** Fowler en fait l'un des points délicats : la plupart des systèmes externes ne suivent pas cette approche. Rejouer un événement ne doit pas renvoyer l'e-mail ni refaire le paiement : les effets externes se font une fois, pas à chaque reconstruction.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : l'historique complet, exact par construction ; n'importe quelle vue se reconstruit à partir des faits ; on peut répondre à « quel était l'état le 5 ? ».
+- **Payé** : lire demande des projections ; les événements sont un contrat durable, difficile à faire évoluer ; l'outillage (stockage, instantanés, rejeu) et l'exploitation sont plus lourds.
+- **Limite** : c'est un choix de stockage, pas un style d'architecture à appliquer partout. On le réserve aux parties du système où l'historique a une vraie valeur métier.
+
+## Pièges courants
+
+- **Des événements techniques.** `BookingUpdated { champs modifiés }` ne dit pas ce qui s'est passé. Les événements portent un sens métier : `BookingRescheduled`, `DepositRefunded`.
+- **Modifier le journal.** Corriger un événement erroné en le réécrivant détruit ce qui fait la valeur du pattern. On ajoute un événement de correction.
+- **Rejouer les effets.** Une projection qui envoie un e-mail à chaque événement le renverra à chaque reconstruction. Les effets externes sont séparés des projections.
+- **Les données personnelles.** Un journal où l'on ne fait qu'ajouter se prête mal à l'effacement. On prévoit dès le départ, par exemple, de stocker les données personnelles à part, ou chiffrées avec une clé qu'on peut détruire.
+- **Confondre avec CQRS ou avec les événements du domaine.** On peut publier des <Ref id="domain-event">événements du domaine</Ref> et séparer les lectures sans faire d'Event Sourcing. L'Event Sourcing, c'est quand le journal est **la** source de vérité.

@@ -2389,3 +2389,17 @@ fowler-2011-cqrs:
   type: article
   origin: true
   note: Un modèle pour modifier, un autre pour lire ; « for most systems CQRS adds risky complexity » ; à limiter à certaines parties
+fowler-2005-event-sourcing:
+  title: Event Sourcing
+  author: Martin Fowler
+  year: 2005
+  url: https://martinfowler.com/eaaDev/EventSourcing.html
+  type: article
+  origin: true
+  note: « Capture all changes to an application state as a sequence of events » ; reconstruction, rejeu, systèmes externes
+azure-event-sourcing:
+  title: Event Sourcing pattern (Azure Architecture Center)
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/architecture/patterns/event-sourcing
+  type: doc
+  note: Stockage en ajout seul, événements immuables, instantanés tous les N événements

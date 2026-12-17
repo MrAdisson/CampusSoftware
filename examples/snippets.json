@@ -407,6 +407,12 @@
       "lang": "python",
       "title": "arrivals_projection.py",
       "to": "python/snippets/cqrs/arrivals_projection.py"
+    },
+    {
+      "fiche": "system/data/event-sourcing",
+      "lang": "python",
+      "title": "booking_events.py",
+      "to": "python/snippets/event_sourcing/booking_events.py"
     }
   ]
 }
