@@ -1,0 +1,149 @@
+---
+title: Vertical Slice Architecture
+description: "Organiser une application par requête ou par cas d'usage : chaque tranche contient tout ce qu'il faut pour traiter une requête, de l'entrée HTTP à l'accès aux données, et choisit elle-même comment le faire."
+aka: [Architecture en tranches verticales, Feature slices, VSA]
+tldr: "Au lieu de couches horizontales que chaque requête traverse, une tranche par requête (« passer une commande », « afficher le résumé d'une commande »). On couple fort à l'intérieur d'une tranche, faiblement entre tranches. Une lecture simple fait une requête SQL ; une écriture riche en règles utilise un modèle du domaine."
+signals:
+  - "Ajouter un endpoint touche cinq fichiers dans cinq dossiers (contrôleur, service, dépôt, DTO, mapper)"
+  - "Beaucoup de services ne font que relayer un appel au dépôt"
+  - "Les lectures passent par des agrégats et des dépôts conçus pour l'écriture, et deviennent lentes ou alambiquées"
+  - "On a peur de modifier un service partagé par vingt endpoints"
+useWhen:
+  - Une API où les requêtes sont nombreuses et de complexité très inégale
+  - "Une équipe à l'aise avec le refactoring, capable de voir quand une logique doit descendre dans le domaine"
+  - "On sépare déjà lectures et écritures ([[cqrs]], [[command-handler]])"
+avoidWhen:
+  - "L'équipe a besoin de règles fixes pour tenir la structure : la liberté de chaque tranche devient un patchwork"
+  - "Un domaine très riche où presque chaque requête manipule les mêmes règles : un modèle central ([[hexagonal]], [[clean]]) sert mieux"
+contexts: [backend]
+seenIn:
+  - where: .NET (MediatR)
+    how: "Le terrain d'origine : un dossier `Features/`, un fichier par requête avec sa commande, son handler et son validateur."
+  - where: Node.js, Python
+    how: "Un module par endpoint ou par procédure (routes Fastify, routers FastAPI, procédures tRPC), qui contient son schéma, sa logique et sa requête."
+  - where: Front-end
+    how: "La même idée côté interface : « feature-sliced design » découpe aussi par fonctionnalité plutôt que par type de fichier."
+tradeoffs:
+  simplicity: 4
+  evolvability: 4
+  boilerplate: 4
+  testability: 3
+  onboarding: 3
+  framework_independence: 3
+related:
+  - { id: layered, rel: alternative, note: "née en réaction aux couches que toute requête doit traverser, même quand elle n'a rien à y faire" }
+  - { id: clean, rel: alternative, note: "Bogard juge ses règles rigides adaptées à une minorité de requêtes seulement" }
+  - { id: package-by-feature, rel: confused-with, note: "par fonctionnalité, les requêtes d'un même sujet partagent un service ; en tranches, chaque requête est autonome" }
+  - { id: command-handler, rel: combined-with, note: "chaque tranche est souvent un handler de commande ou de requête" }
+  - { id: cqrs, rel: combined-with, note: "lectures et écritures n'ont pas les mêmes besoins, et chaque tranche peut les servir à sa façon" }
+  - { id: transaction-script, rel: combined-with, note: "le point de départ de Bogard : un script par requête, puis refactoring quand des odeurs apparaissent" }
+  - { id: domain-model, rel: combined-with, note: "là où la logique se répète, elle descend dans un modèle partagé par les tranches" }
+sources: [bogard-2018-vsa, fowler-2002-peaa]
+---
+import { FileTree } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le problème
+
+Dans une application en couches (<Ref id="layered" />, ou <Ref id="clean" /> appliquée à la lettre), toute requête suit le même chemin : contrôleur, service, dépôt, avec un DTO et un mapper à chaque étage. Pour « afficher le résumé d'une commande », il faut écrire un `OrderSummaryService` qui appelle `OrderRepository.findById`, charge l'agrégat complet, puis le transforme en DTO. Cinq fichiers pour une requête SQL.
+
+Jimmy Bogard (2018) part de ce constat : ces architectures imposent des règles rigides (« le contrôleur DOIT appeler un service qui DOIT utiliser un dépôt ») qui ne conviennent qu'à **une minorité** des requêtes d'un système typique.
+
+## La solution : une tranche par requête
+
+On découpe selon l'axe du changement : une requête du système, de l'entrée à la base. La règle de Bogard : **minimiser le couplage entre tranches, et maximiser le couplage dans une tranche**. Chaque tranche décide elle-même de la meilleure façon de traiter sa requête.
+
+```mermaid
+flowchart TB
+  subgraph slices[En tranches verticales]
+    direction LR
+    S1[Passer une commande<br/>validation, domaine, dépôt]
+    S2[Résumé d'une commande<br/>une requête SQL]
+    S3[Annuler une commande<br/>domaine, événement]
+  end
+  subgraph layers[En couches]
+    direction TB
+    C[Contrôleurs] --> SV[Services] --> R[Dépôts]
+  end
+```
+
+<FileTree>
+- src/features/
+  - orders/
+    - place-order.ts une écriture avec des règles
+    - get-order-summary.ts une lecture, directe
+    - cancel-order.ts
+    - domain.ts le modèle partagé par les tranches qui en ont besoin
+  - customers/
+    - …
+</FileTree>
+
+Deux tranches voisines, deux façons de faire :
+
+```ts title="features/orders/get-order-summary.ts"
+// Une lecture : pas de domaine, une requête taillée pour l'écran
+export async function getOrderSummary(db: Pool, orderId: string) {
+  const { rows } = await db.query(
+    `SELECT o.id, o.status, count(l.*) AS items, sum(l.price_cents) AS total_cents
+       FROM orders o JOIN order_lines l ON l.order_id = o.id
+      WHERE o.id = $1
+      GROUP BY o.id`,
+    [orderId],
+  );
+  return rows[0] ?? null;
+}
+
+export const register = (app: Express, db: Pool) =>
+  app.get('/orders/:id/summary', async (req, res) => {
+    const summary = await getOrderSummary(db, req.params.id);
+    if (summary) res.json(summary);
+    else res.status(404).end();
+  });
+```
+
+```ts title="features/orders/place-order.ts"
+// Une écriture avec des règles : cette tranche utilise le modèle du domaine
+import { z } from 'zod';
+import { Order, type OrderRepository } from './domain';
+
+const PlaceOrder = z.object({
+  customerId: z.string(),
+  lines: z.array(z.object({ sku: z.string(), quantity: z.number().int().positive() })).min(1),
+});
+
+export async function placeOrder(repo: OrderRepository, input: z.infer<typeof PlaceOrder>) {
+  const order = Order.create(input.customerId, input.lines); // les règles restent dans Order
+  await repo.save(order);
+  return { id: order.id };
+}
+
+export const register = (app: Express, repo: OrderRepository) =>
+  app.post('/orders', async (req, res) => {
+    res.status(201).json(await placeOrder(repo, PlaceOrder.parse(req.body)));
+  });
+```
+
+Le résumé n'a pas besoin d'un agrégat : il lit ce qu'il affiche. La création de commande a des règles : elle passe par `Order`. Les deux cohabitent sans qu'une règle d'architecture force l'une à ressembler à l'autre.
+
+## Partir simple, refactorer quand le code le demande
+
+Bogard propose de **commencer simple**, par un <Ref id="transaction-script" /> dans la tranche, puis de refactorer vers les patterns qui émergent des odeurs de code. Quand trois tranches répètent la même règle de calcul, elle descend dans le <Ref id="domain-model" />. Quand une tranche devient trop grosse, on en extrait des fonctions ou des objets.
+
+Il prévient aussi : si l'équipe ne sait pas reconnaître le moment où un service en fait trop et où la logique doit descendre dans le domaine, ce style n'est probablement pas pour elle.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : ajouter ou modifier une requête touche un seul endroit. Les lectures sont directes et rapides à écrire. Chaque tranche se teste et se supprime seule.
+- **Payé** : moins de règles communes, donc plus de jugement à exercer. Un risque de duplication entre tranches, et de styles hétérogènes si personne ne refactore.
+- **Limite** : la liberté de chaque tranche ne vaut que si l'équipe refactore régulièrement. Sinon, on obtient une collection de scripts qui se répètent.
+
+## Pièges courants
+
+- **La duplication jamais remboursée.** Copier une règle entre deux tranches est acceptable un temps ; la voir apparaître une troisième fois est le signal de la faire descendre dans le domaine. Sans ce réflexe, les règles divergent.
+- **Des tranches qui s'appellent entre elles.** `cancelOrder` qui appelle le handler de `refundPayment` recrée un couplage caché. Ce qui est partagé va dans le domaine ou dans un service commun explicite ; les effets entre tranches passent par des événements.
+- **Un dossier `Common/` qui grossit.** On sort tout ce qui se ressemble « au cas où », et l'on reconstruit des couches horizontales. On ne partage qu'après avoir constaté la répétition.
+- **Croire qu'il faut MediatR.** La bibliothèque est populaire dans .NET, mais c'est un outil d'acheminement des requêtes, pas une condition : une tranche peut être une simple fonction et sa route.
+- **Confondre avec <Ref id="package-by-feature" />.** Ranger par fonctionnalité regroupe les fichiers d'un sujet, qui peuvent partager un service. Les tranches vont plus loin : chaque requête est une unité autonome.
