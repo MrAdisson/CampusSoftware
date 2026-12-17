@@ -1,0 +1,97 @@
+---
+title: Read Replicas
+description: "Des copies en lecture seule d'une base de données, alimentées par réplication depuis la base principale, vers lesquelles on envoie les lectures pour soulager le serveur qui reçoit les écritures."
+aka: [Réplicas en lecture, Répliques de lecture, Hot standby]
+tldr: "Les écritures vont à la base principale ; les lectures peuvent aller à une ou plusieurs copies. La réplication est en général asynchrone : une copie a un léger retard. Tant qu'une lecture peut tolérer ce retard (recherche, rapports), tout va bien. Juste après une écriture (« ma réservation »), il faut lire la base principale."
+signals:
+  - "La base principale sature à cause des lectures, alors que les écritures restent modestes"
+  - "Les rapports et exports ralentissent les transactions des utilisateurs"
+  - "Un utilisateur ne voit pas ce qu'il vient d'enregistrer, une fois sur cent"
+useWhen:
+  - "Une charge très majoritairement en lecture : recherche, catalogue, tableaux de bord"
+  - "Isoler les requêtes lourdes (rapports, analyses, exports) des transactions"
+  - "Des lectures qui tolèrent un retard de l'ordre de la seconde"
+avoidWhen:
+  - "Les lectures qui suivent immédiatement une écriture de la même personne, et qui doivent la voir"
+  - "Les lectures qui servent à décider une écriture (vérifier un stock, un solde) : elles vont à la base principale"
+  - "Avant d'avoir optimisé les requêtes : un index manquant se corrige mieux qu'avec un serveur de plus"
+contexts: [backend, data, infra]
+seenIn:
+  - where: PostgreSQL
+    how: "Le « hot standby » accepte des requêtes en lecture seule ; la documentation prévient d'un délai mesurable avec la base principale : les données y sont cohérentes à terme."
+  - where: Amazon RDS
+    how: "Les réplicas en lecture sont mis à jour par réplication asynchrone, pour dépasser la capacité d'une seule instance sur des charges majoritairement en lecture."
+tradeoffs:
+  scalability: 5
+  performance: 4
+  data_consistency: 2
+  operational_simplicity: 3
+related:
+  - { id: consistency-models, rel: part-of, note: "un réplica donne une lecture cohérente à terme ; « lire ses propres écritures » demande un routage" }
+  - { id: cqrs, rel: combined-with, note: "les requêtes de lecture peuvent viser un réplica, les commandes la base principale" }
+  - { id: cache-aside, rel: alternative, note: "autre façon de soulager la base en lecture, sous le contrôle de l'application" }
+  - { id: cap-pacelc, rel: part-of, note: "même sans panne, il faut choisir entre latence et cohérence (le « ELC » de PACELC)" }
+sources: [postgres-hot-standby, aws-rds-read-replicas]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : les lectures étouffent les écritures
+
+Le site de l'hôtel reçoit cent recherches de disponibilité pour une réservation. Le soir, l'équipe lance les rapports d'occupation. La base principale passe son temps à lire, et les confirmations de réservation ralentissent.
+
+## La solution : copier pour lire
+
+On ajoute une ou plusieurs copies de la base, alimentées par réplication. L'application envoie :
+
+- **les écritures**, et les lectures qui doivent être exactes, à la **base principale** ;
+- **les lectures qui tolèrent un léger retard** (recherche, catalogue, rapports) aux **réplicas**.
+
+```mermaid
+flowchart LR
+  W[Réserver, annuler] --> P[(Base principale)]
+  P -->|réplication asynchrone| R1[(Réplica 1)]
+  P -->|réplication asynchrone| R2[(Réplica 2)]
+  S[Recherche de chambres] --> R1
+  Rep[Rapports d'occupation] --> R2
+```
+
+La réplication est généralement **asynchrone** : c'est le cas des réplicas en lecture d'Amazon RDS. PostgreSQL le dit explicitement pour ses serveurs de secours en lecture : il y a **un délai mesurable** entre la base principale et le réplica, dont les données sont **cohérentes à terme**.
+
+## Le piège : ne pas voir ce qu'on vient d'écrire
+
+Un client confirme sa réservation, et la page suivante (lue sur un réplica) affiche « aucune réservation » : la réplication n'est pas encore passée. Pour lui, le site a perdu sa réservation.
+
+Solutions courantes, de la plus simple à la plus fine :
+
+| Approche | Principe |
+|---|---|
+| **Lire ses écritures sur la base principale** | après une écriture, les lectures de cet utilisateur vont à la base principale pendant quelques secondes (marqueur en session, ou cookie) |
+| **Afficher le résultat de l'écriture** | la page de confirmation utilise ce que l'écriture a renvoyé, sans relire |
+| **Attendre la position de réplication** | lire sur un réplica seulement quand il a rattrapé la position (LSN) de l'écriture |
+| **Router par type de lecture** | « mes réservations » toujours sur la base principale ; la recherche et les rapports sur les réplicas |
+
+```ts title="db-routing.ts"
+// Après une écriture, cet utilisateur lit sur la base principale pendant 5 s
+const READ_YOUR_WRITES_MS = 5_000;
+
+export function pickConnection(session: { lastWriteAt?: number }, now = Date.now()) {
+  const recentWrite = session.lastWriteAt && now - session.lastWriteAt < READ_YOUR_WRITES_MS;
+  return recentWrite ? primary : replicas.next();
+}
+```
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : la capacité de lecture se multiplie ; les requêtes lourdes n'affectent plus les transactions ; un réplica peut aussi servir de secours.
+- **Payé** : des lectures parfois en retard, à gérer dans l'application ; des serveurs de plus à exploiter et surveiller (retard de réplication) ; un routage des requêtes à maintenir.
+- **Limite** : les réplicas n'aident pas les écritures, qui restent toutes sur la base principale. Si ce sont les écritures qui saturent, il faut autre chose (partitionnement, découpage des données).
+
+## Pièges courants
+
+- **Lire sur un réplica pour décider.** Vérifier la disponibilité d'une chambre sur un réplica, puis réserver : la chambre a peut-être été prise entre-temps. Les lectures qui précèdent une décision vont à la base principale, dans la transaction.
+- **Ignorer le retard.** Un réplica surchargé peut accumuler des minutes de retard. On surveille le retard de réplication, et l'on retire du routage un réplica trop en retard.
+- **Tout envoyer aux réplicas par défaut.** Le routage « toutes les lectures sur les réplicas » casse les parcours qui relisent juste après avoir écrit. On choisit les lectures qui y vont.
+- **Oublier les transactions.** Une lecture et une écriture dans la même transaction doivent viser la même base.

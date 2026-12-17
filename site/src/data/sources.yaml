@@ -2538,3 +2538,15 @@ aws-elasticache-strategies:
   url: https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html
   type: doc
   note: Lazy loading, write-through, TTL ; pénalité d'échec de cache
+postgres-hot-standby:
+  title: Hot Standby (PostgreSQL)
+  author: PostgreSQL Global Development Group
+  url: https://www.postgresql.org/docs/current/hot-standby.html
+  type: doc
+  note: Délai mesurable entre principal et secours ; données « eventually consistent »
+aws-rds-read-replicas:
+  title: Working with DB instance read replicas (Amazon RDS)
+  author: Amazon Web Services
+  url: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html
+  type: doc
+  note: Réplication asynchrone ; charges majoritairement en lecture
