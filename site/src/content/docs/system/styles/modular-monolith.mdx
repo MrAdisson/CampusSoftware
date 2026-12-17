@@ -1,8 +1,8 @@
 ---
 title: Modular Monolith
-description: Un seul déployable, découpé en modules métier aux frontières strictes et vérifiées.
+description: Une application déployée d'un seul bloc, mais découpée en modules métier aux frontières strictes et vérifiées.
 aka: [Monolithe modulaire, Modulith]
-tldr: Un seul déployable et une seule base, mais découpés en modules métier qui ne communiquent que par leurs API publiques. On a la simplicité d'exploitation du monolithe et l'essentiel de la modularité des microservices.
+tldr: Une seule application et une seule base, mais découpées en modules métier qui ne communiquent que par leurs API publiques. On a la simplicité d'exploitation du monolithe et l'essentiel de la modularité des microservices.
 signals:
   - Le monolithe devient une « big ball of mud » où tout appelle tout
   - On envisage les microservices surtout pour « mettre de l'ordre », pas pour des besoins d'échelle ou d'équipes indépendantes
@@ -37,7 +37,7 @@ tradeoffs:
   team_autonomy: 3
 related:
   - { id: microservices, rel: evolves-to, note: "un module aux frontières propres s'extrait en service quand un vrai besoin apparaît" }
-  - { id: monolith, rel: alternative, note: "le même déployable, sans frontières internes" }
+  - { id: monolith, rel: alternative, note: "la même application d'un seul bloc, sans frontières internes" }
   - { id: service-based, rel: alternative, note: "étape intermédiaire : quelques gros services, souvent une base partagée" }
   - { id: big-ball-of-mud, rel: confused-with, note: "ce que devient un monolithe sans frontières" }
   - { id: module-boundaries, rel: part-of }
@@ -55,11 +55,11 @@ import Ref from '../../../../components/Ref.astro';
 
 ## Problème
 
-La billetterie démarre en monolithe : c'est le bon choix. Deux ans plus tard, le code de **paiement** lit directement les tables du **catalogue**, les **notifications** appellent des méthodes internes des **commandes**, et un changement de tarification casse l'envoi d'emails. On parle alors de « passer aux microservices ». Mais le vrai problème n'est pas le nombre de déployables : **ce sont les frontières absentes**.
+La billetterie démarre en monolithe : c'est le bon choix. Deux ans plus tard, le code de **paiement** lit directement les tables du **catalogue**, les **notifications** appellent des méthodes internes des **commandes**, et un changement de tarification casse l'envoi d'emails. On parle alors de « passer aux microservices ». Mais le vrai problème n'est pas le nombre d'applications à déployer : **ce sont les frontières absentes**.
 
 ## Solution
 
-On garde **un seul déployable** (et en général une seule base), mais on le découpe en **modules métier** :
+On garde **une seule application à déployer** (et en général une seule base), mais on la découpe en **modules métier** :
 
 - chaque module expose une **API publique** (interfaces, événements) et cache le reste ;
 - un module ne lit **jamais** les tables d'un autre module ;
@@ -71,7 +71,7 @@ On garde **un seul déployable** (et en général une seule base), mais on le d�
 L'essentiel, en règles
 
 ```pseudo
-1 déployable, 1 base, N modules métier
+1 application, 1 base, N modules métier
 module = API publique + interne caché
 
 module A → API publique de B           autorisé
@@ -85,7 +85,7 @@ besoin réel de séparer un module       on l'extrait en service :
 
 ```mermaid
 flowchart TB
-  subgraph deploy["Un seul déployable · une seule base"]
+  subgraph deploy["Une seule application · une seule base"]
     direction LR
     subgraph catalog[Catalogue]
       CAPI[API publique]

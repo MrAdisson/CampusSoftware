@@ -6,22 +6,24 @@
  */
 import { getConcepts } from '../lib/catalog';
 import { inline } from '../lib/inline';
+import { contentLocaleOf, localeOf, ui } from '../lib/ui';
 
 interface Props {
 	text: string;
 	links?: boolean;
 }
 const { text, links = true } = Astro.props;
-const byId = new Map((await getConcepts()).map((c) => [c.id, c]));
+const locale = localeOf(Astro.url);
+const byId = new Map((await getConcepts(locale)).map((c) => [c.id, c]));
 
-const html = inline(text, (id, label) => {
+const html = inline(text, contentLocaleOf(Astro), (id, label) => {
 	const concept = byId.get(id);
 	if (!concept) throw new Error(`[[${id}]] : concept absent du catalogue (dans « ${text} »)`);
 	const content = label ?? concept.title;
 	if (!links) return content;
 	return concept.entry
 		? `<a href="${concept.href}" class="ref">${content}</a>`
-		: `<span class="planned" title="Fiche prévue, pas encore écrite">${content}</span>`;
+		: `<span class="planned" title="${ui[locale].planned}">${content}</span>`;
 });
 ---
 

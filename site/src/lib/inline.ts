@@ -5,29 +5,31 @@
  * texte et ne devienne pas une balise. À afficher avec le composant <Inline>.
  */
 import { parse } from 'yaml';
-import acronymsRaw from '../data/acronyms.yaml?raw';
+import acronymsFr from '../data/acronyms.yaml?raw';
+import acronymsEn from '../data/acronyms.en.yaml?raw';
 import { acronymPattern } from './acronyms.mjs';
+import type { Locale } from './ui';
 
-export const acronyms: Record<string, string> = parse(acronymsRaw);
-const pattern = acronymPattern(acronyms);
+export const acronyms: Record<Locale, Record<string, string>> = { fr: parse(acronymsFr), en: parse(acronymsEn) };
+const patterns = { fr: acronymPattern(acronyms.fr), en: acronymPattern(acronyms.en) };
 
 const escapeHtml = (s: string) =>
 	s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** `ref` reçoit l'id cité et le texte voulu (absent : le titre du catalogue) et rend du HTML. */
 /** Explique au survol les sigles du texte, hors du code et des balises. */
-const explain = (html: string) =>
+const explain = (html: string, locale: Locale) =>
 	html
 		.split(/(<code>.*?<\/code>|<[^>]+>)/)
-		.map((part, i) => (i % 2 ? part : part.replace(pattern, (term) => `<abbr title="${escapeHtml(acronyms[term])}">${term}</abbr>`)))
+		.map((part, i) => (i % 2 ? part : part.replace(patterns[locale], (term) => `<abbr title="${escapeHtml(acronyms[locale][term])}">${term}</abbr>`)))
 		.join('');
 
-export function inline(text: string, ref: (id: string, label?: string) => string): string {
+export function inline(text: string, locale: Locale, ref: (id: string, label?: string) => string): string {
 	const html = escapeHtml(text)
 		.replace(/\[\[([\w-]+)(?:\|([^\]]+))?\]\]/g, (_, id, label) => ref(id, label))
 		.replace(/`([^`]+)`/g, '<code>$1</code>')
 		.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-	return explain(html);
+	return explain(html, locale);
 }
 
 /** Le même texte sans mise en forme, pour les données et la recherche. */

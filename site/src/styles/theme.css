@@ -400,3 +400,9 @@ a.tile:hover { transform: translateY(-1px); border-color: var(--lvl); }
 	.expressive-code.is-folded pre { max-height: none; mask-image: none; }
 	.code-fold { display: none; }
 }
+
+/* Page anglaise pas encore traduite : l'avertissement, au-dessus du titre */
+.untranslated {
+  margin: 0 0 1.25rem; padding: 0.625rem 0.875rem; border: 1px solid var(--sl-color-hairline-light); border-radius: 0.5rem;
+  background: var(--sl-color-gray-7, var(--sl-color-gray-6)); color: var(--sl-color-gray-2); font-size: var(--sl-text-sm);
+}

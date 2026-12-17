@@ -66,6 +66,7 @@ jobs:
         with: { node-version: 26, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: node scripts/snippets.mjs --check  # code des fiches = code testé dans examples/
+      - run: pnpm --filter site i18n --strict   # traductions à jour, même plan et même code que le français
       - run: pnpm --filter site refs --strict   # concept cité en texte brut au lieu de <Ref>
       - run: pnpm --filter site build
       - run: pnpm --filter site links           # chaque lien interne et chaque ancre du site généré

@@ -1,10 +1,11 @@
 ---
 /** La liste complète des sigles expliqués au survol : utile au clavier et sur mobile. */
 import { acronyms } from '../lib/inline';
+import { contentLocaleOf } from '../lib/ui';
 ---
 
 <dl class="acronyms">
-	{Object.entries(acronyms).map(([term, meaning]) => (
+	{Object.entries(acronyms[contentLocaleOf(Astro)]).map(([term, meaning]) => (
 		<div><dt>{term}</dt><dd>{meaning}</dd></div>
 	))}
 </dl>

@@ -3,6 +3,7 @@ title: Comment lire une fiche
 description: Le gabarit commun à toutes les fiches, et la façon dont le site est organisé.
 ---
 import Acronyms from '../../components/Acronyms.astro';
+import LevelsTable from '../../components/LevelsTable.astro';
 
 Chaque fiche suit **le même gabarit**. Quand on en a lu une, on sait où trouver l'information dans toutes les autres.
 
@@ -15,8 +16,8 @@ Chaque fiche suit **le même gabarit**. Quand on en a lu une, on sait où trouve
 ## Ensuite : comprendre
 
 - **Où on le rencontre** : la forme du concept dans les grands frameworks (React, Spring, Django…). C'est un indice de *où* il est utile.
-- **Problème**, **Solution** et **Compromis** : sur le domaine fil rouge, une billetterie d'événements, commun à tous les exemples.
-- **Code** : TypeScript, Java, Python, Rust. Le langage choisi est mémorisé pour tout le site. Chaque extrait vient d'un projet testé du dépôt (`examples/`).
+- **Un cas réel** d'abord, puis la **solution**, les **compromis** et les **pièges** qu'on rencontre vraiment.
+- **Code** : TypeScript, Java, Python, Rust. Le langage choisi est mémorisé pour tout le site. Les exemples principaux sont compilés et testés à chaque modification du dépôt (`examples/`) ; les fragments qui illustrent un framework ne le sont pas toujours.
 
 ## En bas : aller plus loin
 
@@ -25,15 +26,7 @@ Chaque fiche suit **le même gabarit**. Quand on en a lu une, on sait où trouve
 
 ## L'organisation
 
-| Niveau | Question |
-|---|---|
-| **0 · Fondamentaux** | Les principes valables à tous les niveaux |
-| **1 · Système** | Comment les déployables communiquent, sur le réseau |
-| **2 · Application** | Comment on range le code dans un déployable |
-| **3 · Code** | Comment collaborent les classes, fonctions et modules |
-| **4 · Interface et UX** | Ce que l'utilisateur voit, comprend et manipule |
-| **5 · Applications IA** | Construire avec des LLM, du système au code |
-| **6 · Décider et documenter** | La méthode : compromis, ADR, C4 |
+<LevelsTable />
 
 ## Les sigles
 

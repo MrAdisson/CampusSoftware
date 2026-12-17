@@ -1,0 +1,119 @@
+---
+/**
+ * Porte « Explorer » : tout le paysage d'un coup d'œil, filtrable.
+ * Chaque tuile est un concept du catalogue ; les fiches prévues restent visibles.
+ */
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import LevelMap from '../LevelMap.astro';
+import { getConcepts, getLevels, levelHref, USAGE_ORDER } from '../../lib/catalog';
+import { localeOf, ui } from '../../lib/ui';
+
+const locale = localeOf(Astro.url);
+const t = ui[locale];
+const levels = getLevels(locale);
+const concepts = await getConcepts(locale);
+const published = concepts.filter((c) => c.entry).length;
+const translated = concepts.filter((c) => c.entry && c.translated).length;
+const text = {
+	fr: {
+		title: 'Explorer la carte',
+		lead: `Les <strong>${concepts.length} concepts</strong> du catalogue, rangés par niveau de zoom puis par famille. Fiches écrites : <strong>${published}</strong>. Les autres concepts sont prévus et montrent l'étendue du terrain.`,
+		level: 'Niveau', usage: 'Usage', context: 'Contexte', contextNote: 'Connu pour les fiches écrites seulement.',
+		form: 'Filtrer la carte', placeholder: 'Filtrer : cache, factory, événement…', keyword: 'Filtrer par mot-clé', written: 'Fiches écrites', reset: 'Effacer',
+	},
+	en: {
+		title: 'Explore the map',
+		lead: `The <strong>${concepts.length} concepts</strong> of the catalog, sorted by zoom level, then by family. Pages written: <strong>${published}</strong>, of which <strong>${translated}</strong> in English; the others are still in French. The remaining concepts are planned and show the extent of the territory.`,
+		level: 'Level', usage: 'Usage', context: 'Context', contextNote: 'Known for written pages only.',
+		form: 'Filter the map', placeholder: 'Filter: cache, factory, event…', keyword: 'Filter by keyword', written: 'Written pages', reset: 'Clear',
+	},
+}[locale];
+const facets = [
+	{ label: text.level, name: 'level', options: levels.map((l) => ({ value: l.id, label: `${l.num} · ${l.label}` })) },
+	{ label: text.usage, name: 'usage', options: USAGE_ORDER.map((u) => ({ value: u, label: t.usage[u], dot: true })) },
+	{
+		label: text.context, name: 'context', note: text.contextNote,
+		options: Object.entries(t.context).map(([value, label]) => ({ value, label })),
+	},
+] as { label: string; name: string; note?: string; options: { value: string; label: string; dot?: boolean }[] }[];
+---
+
+<StarlightPage frontmatter={{ title: text.title, tableOfContents: false }}>
+	<p class="lead" set:html={text.lead} />
+
+	<form class="filters" id="filters" role="search" aria-label={text.form}>
+		<input type="search" name="q" placeholder={text.placeholder} aria-label={text.keyword} />
+		{facets.map((f) => (
+			<details class="facet" name="facet">
+				<summary>{f.label} <span class="n"></span></summary>
+				<div class="facet-menu">
+					{f.options.map((o) => (
+						<label><input type="checkbox" name={f.name} value={o.value} />{o.dot && <span class={`dot usage-${o.value}`} />}{o.label}</label>
+					))}
+					{f.note && <p>{f.note}</p>}
+				</div>
+			</details>
+		))}
+		<label class="toggle"><input type="checkbox" name="published" value="1" />{text.written}</label>
+		<button type="reset" hidden>{text.reset}</button>
+		<output id="result-count" aria-live="polite"></output>
+	</form>
+
+	{levels.map((l) => (
+		<section class="explorer-level" data-level={l.id}>
+			<h2 id={l.id}><a href={levelHref(locale, l.id)}>{l.num} · {l.label}</a> <small>{l.zoom}</small></h2>
+			<LevelMap level={l.id} compact headingLevel={3} />
+		</section>
+	))}
+</StarlightPage>
+
+<script>
+	const form = document.getElementById('filters') as HTMLFormElement;
+	const tiles = [...document.querySelectorAll<HTMLElement>('.explorer-level .tile')];
+	const out = document.getElementById('result-count')!;
+	const facets = [...form.querySelectorAll<HTMLDetailsElement>('.facet')];
+	const reset = form.querySelector<HTMLButtonElement>('button[type=reset]')!;
+
+	function apply() {
+		const data = new FormData(form);
+		const q = String(data.get('q') ?? '').trim().toLowerCase();
+		const lv = data.getAll('level'), us = data.getAll('usage'), cx = data.getAll('context');
+		const onlyPublished = data.has('published');
+		let shown = 0;
+		for (const t of tiles) {
+			const ok =
+				(!q || t.dataset.search!.includes(q)) &&
+				(!lv.length || lv.includes(t.dataset.level!)) &&
+				(!us.length || us.includes(t.dataset.usage!)) &&
+				(!cx.length || cx.some((c) => t.dataset.contexts!.split(' ').includes(String(c)))) &&
+				(!onlyPublished || t.dataset.status === 'published');
+			t.hidden = !ok;
+			if (ok) shown++;
+		}
+		document.querySelectorAll<HTMLElement>('.explorer-level .family').forEach((f) => {
+			f.hidden = !f.querySelector('.tile:not([hidden])');
+		});
+		document.querySelectorAll<HTMLElement>('.explorer-level').forEach((s) => {
+			s.hidden = !s.querySelector('.tile:not([hidden])');
+		});
+		out.textContent = `${shown} concept${shown > 1 ? 's' : ''}`;
+		for (const f of facets) f.querySelector('.n')!.textContent = String(f.querySelectorAll(':checked').length || '');
+		reset.hidden = !q && !form.querySelector(':checked');
+	}
+	form.addEventListener('input', apply);
+	form.addEventListener('submit', (e) => e.preventDefault());
+	form.addEventListener('reset', () => setTimeout(apply)); // après la remise à zéro des champs
+	// Un menu se ferme au clic ailleurs et avec Échap (le navigateur ferme déjà les autres menus).
+	const opened = () => facets.find((f) => f.open);
+	document.addEventListener('click', (e) => {
+		const f = opened();
+		if (f && !f.contains(e.target as Node)) f.open = false;
+	});
+	form.addEventListener('keydown', (e) => {
+		const f = opened();
+		if (e.key !== 'Escape' || !f) return;
+		f.open = false;
+		f.querySelector('summary')!.focus();
+	});
+	apply();
+</script>

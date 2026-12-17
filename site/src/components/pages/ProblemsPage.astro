@@ -1,0 +1,66 @@
+---
+import Inline from '../Inline.astro';
+/**
+ * Porte « Par problème » : générée depuis les `signals` des fiches.
+ * On part d'un symptôme qu'on reconnaît, pas d'un nom de pattern qu'on connaît déjà.
+ */
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { getConcepts, getLevels } from '../../lib/catalog';
+import { localeOf } from '../../lib/ui';
+
+const locale = localeOf(Astro.url);
+const text = {
+	fr: {
+		title: 'Par problème',
+		lead: "Pars de ce que tu observes dans ton projet. Chaque symptôme renvoie vers les fiches qui y répondent. Les symptômes viennent des fiches elles-mêmes : la liste s'allonge à chaque fiche écrite.",
+		placeholder: 'Décris ton problème : switch, couplage, équipe, pic de charge…', label: 'Filtrer les symptômes',
+	},
+	en: {
+		title: 'By problem',
+		lead: 'Start from what you see in your project. Each symptom points to the pages that address it. The symptoms come from the pages themselves: the list grows with every page translated.',
+		placeholder: 'Describe your problem: switch, coupling, team, traffic spike…', label: 'Filter the symptoms',
+	},
+}[locale];
+// Seulement les fiches écrites dans la langue de la page : un symptôme se lit, il ne se devine pas.
+const concepts = (await getConcepts(locale)).filter((c) => c.translated && c.entry && c.entry.data.signals.length > 0);
+const byLevel = getLevels(locale)
+	.map((l) => ({
+		level: l,
+		rows: concepts
+			.filter((c) => c.level.id === l.id)
+			.flatMap((c) => c.entry!.data.signals.map((signal) => ({ signal, concept: c }))),
+	}))
+	.filter((g) => g.rows.length > 0);
+---
+
+<StarlightPage frontmatter={{ title: text.title, tableOfContents: false }}>
+	<p class="lead">{text.lead}</p>
+	<input type="search" id="signal-filter" class="wide-search" placeholder={text.placeholder} aria-label={text.label} />
+
+	{byLevel.map(({ level, rows }) => (
+		<section class="signal-level" data-level={level.id}>
+			<h2 id={level.id}>{level.num} · {level.label}</h2>
+			<ul class="signals-list">
+				{rows.map(({ signal, concept }) => (
+					<li data-search={`${signal} ${concept.title}`.toLowerCase()}>
+						<span class="signal"><Inline text={signal} /></span>
+						<a href={concept.href} class="signal-target" data-level={concept.level.id}>{concept.title}</a>
+					</li>
+				))}
+			</ul>
+		</section>
+	))}
+</StarlightPage>
+
+<script>
+	const input = document.getElementById('signal-filter') as HTMLInputElement;
+	input.addEventListener('input', () => {
+		const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+		document.querySelectorAll<HTMLElement>('.signals-list li').forEach((li) => {
+			li.hidden = !words.every((w) => li.dataset.search!.includes(w));
+		});
+		document.querySelectorAll<HTMLElement>('.signal-level').forEach((s) => {
+			s.hidden = !s.querySelector('li:not([hidden])');
+		});
+	});
+</script>

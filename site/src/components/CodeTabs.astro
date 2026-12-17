@@ -13,6 +13,8 @@
  * Chaque bloc renvoie au code complet et testé, sur GitHub.
  */
 import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
+import { conceptForEntry } from '../lib/catalog';
+import { contentLocaleOf, localeOf, ui } from '../lib/ui';
 import { LANGS, partFileName, regionInfo, type Lang } from '../lib/snippets';
 
 interface Props {
@@ -24,7 +26,7 @@ interface Props {
 	parts?: string[];
 }
 const { region, regions = {}, files = {}, langs, parts } = Astro.props;
-const fromFrontmatter = (Astro.locals.starlightRoute.entry.data.code ?? {}) as Partial<Record<Lang, string>>;
+const fromFrontmatter = ((await conceptForEntry(localeOf(Astro.url), Astro.locals.starlightRoute.entry.id))?.entry?.data.code ?? {}) as Partial<Record<Lang, string>>;
 const baseName = (file: string) => file.split('/').pop()!;
 
 const tabs = (Object.keys(LANGS) as Lang[])
@@ -51,7 +53,7 @@ const notes = Object.fromEntries(
 			<TabItem label={LANGS[t.lang].label}>
 				{notes[t.lang] && <div class="lang-note" set:html={notes[t.lang]} />}
 				{t.blocks.map((b) => <Code code={b.code} lang={LANGS[t.lang].ec} title={b.title} />)}
-				<a class="code-source" href={t.blocks[0]!.url} target="_blank" rel="noopener">Code complet et tests</a>
+				<a class="code-source" href={t.blocks[0]!.url} target="_blank" rel="noopener">{ui[contentLocaleOf(Astro)].fullCode}</a>
 			</TabItem>
 		))}
 	</Tabs>

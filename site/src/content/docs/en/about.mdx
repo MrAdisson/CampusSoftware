@@ -1,0 +1,36 @@
+---
+title: How to read a page
+description: The layout shared by every page, and how the site is organized.
+translationOf: "82d6708e9772"
+---
+import Acronyms from '../../../components/Acronyms.astro';
+import LevelsTable from '../../../components/LevelsTable.astro';
+
+Every concept page follows **the same layout**. Once you have read one, you know where to find things in all the others.
+
+## At the top: decide in two minutes
+
+1. **Where it belongs**: zoom level › family.
+2. **The badges**: how widely it is used (*essential*, *common*, *specialized*, *historical*) and the contexts where you meet it (frontend, backend, data…).
+3. **At a glance**: the summary, the *signals* that should make you think of it, when to use it and when to avoid it.
+
+## Next: understand
+
+- **Where you meet it**: the form the concept takes in the major frameworks (React, Spring, Django…). It is a good hint of *where* it is useful.
+- **A real case** first, then the **solution**, the **trade-offs** and the **pitfalls** people actually run into.
+- **Code**: TypeScript, Java, Python, Rust. The language you pick is remembered across the whole site. The main examples are compiled and tested on every change to the repository (`examples/`); fragments that illustrate a framework are not always.
+
+## At the bottom: go further
+
+- **Going further**: alternatives, concepts often confused with this one or combined with it, and what it can evolve into.
+- **Sources**: the original article or book first, then reference material and case studies.
+
+## The organization
+
+<LevelsTable />
+
+## Acronyms
+
+An acronym with a dotted underline is explained on hover, the first time it appears on a page. The full list:
+
+<Acronyms />

@@ -4,14 +4,20 @@
  */
 const SKIP = new Set(['Ref', 'a', 'abbr', 'code', 'pre', 'script', 'style', 'svg', 'h1', 'h2', 'h3', 'h4']);
 
+/** La langue d'un fichier de contenu : src/content/docs/en/… est en anglais. */
+export const localeOfFile = (file) => (/[\\/]content[\\/]docs[\\/]en[\\/]/.test(file?.path ?? file?.history?.[0] ?? '') ? 'en' : 'fr');
+
 /** Reconnaît un sigle en mot entier : « API » mais pas « FastAPI » ni « API-first ». */
 export const acronymPattern = (acronyms) =>
 	new RegExp(`(?<![\\p{L}\\p{N}_-])(${Object.keys(acronyms).join('|')})(?![\\p{L}\\p{N}_-])`, 'gu');
 
-/** Plugin rehype, pour le corps des pages. */
-export default function rehypeAcronyms({ acronyms }) {
-	const pattern = acronymPattern(acronyms);
-	return (tree) => {
+/** Plugin rehype, pour le corps des pages. `byLocale` : { fr: {...}, en: {...} }. */
+export default function rehypeAcronyms({ byLocale }) {
+	const patterns = Object.fromEntries(Object.entries(byLocale).map(([l, a]) => [l, acronymPattern(a)]));
+	return (tree, file) => {
+		const locale = localeOfFile(file);
+		const acronyms = byLocale[locale];
+		const pattern = patterns[locale];
 		const seen = new Set();
 		const visit = (node) => {
 			if (!node.children || SKIP.has(node.tagName ?? node.name)) return;

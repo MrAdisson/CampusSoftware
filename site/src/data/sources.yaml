@@ -1,5 +1,6 @@
 # Bibliographie centrale. Une fiche cite des ids, jamais des URL en dur.
 # Recherche et statut de vérification : docs/research/references.md
+# Site anglais : titleEn et authorEn quand le français contient des mots français, noteEn pour la note.
 # type : article | book | doc | case-study | talk
 # origin: true → source d'origine du concept, citée en premier
 
@@ -13,6 +14,7 @@ gof-1994:
   origin: true
 refactoring-guru-catalog:
   title: Catalogue des design patterns
+  titleEn: "The Catalog of Design Patterns"
   author: Refactoring.Guru (Alexander Shvets)
   url: https://refactoring.guru/design-patterns/catalog
   type: doc
@@ -756,6 +758,7 @@ mdn-structured-clone:
 # ── Principes : composition plutôt qu'héritage ────────────────────
 gamma-2005-composition:
   title: "Design Principles from Design Patterns (entretien avec Erich Gamma)"
+  titleEn: "Design Principles from Design Patterns (interview with Erich Gamma)"
   author: Bill Venners, Artima
   year: 2005
   url: https://www.artima.com/articles/design-principles-from-design-patterns
@@ -803,6 +806,7 @@ hunt-thomas-pragmatic-dry:
   note: "1re édition en 1999. L'extrait de la 2e édition corrige le malentendu « DRY = ne pas copier-coller »"
 hunt-thomas-2003-dry:
   title: "Orthogonality and the DRY Principle (entretien avec Andy Hunt et Dave Thomas)"
+  titleEn: "Orthogonality and the DRY Principle (interview with Andy Hunt and Dave Thomas)"
   author: Bill Venners, Artima
   year: 2003
   url: https://www.artima.com/articles/orthogonality-and-the-dry-principle
@@ -890,6 +894,7 @@ thoughtworks-2014-inverse-conway:
 infoq-2019-team-topologies:
   title: "Q&A on the Book Team Topologies"
   author: InfoQ, avec Matthew Skelton & Manuel Pais
+  authorEn: "InfoQ, with Matthew Skelton & Manuel Pais"
   year: 2019
   url: https://www.infoq.com/articles/book-review-team-topologies/
   type: article
@@ -902,6 +907,7 @@ team-topologies-key-concepts:
 # ── Qualités et organisation : caractéristiques d'architecture ────
 richards-ford-2020-chapter1:
   title: "Fundamentals of Software Architecture, chapitre 1 (extrait gratuit, 1re éd.)"
+  titleEn: "Fundamentals of Software Architecture, chapter 1 (free excerpt, 1st ed.)"
   author: Mark Richards & Neal Ford
   year: 2020
   url: https://www.thoughtworks.com/content/dam/thoughtworks/documents/books/bk_Fundamentals_of_Software_Architecture_Free_Chapter_en.pdf
@@ -915,6 +921,7 @@ richards-characteristics-worksheet:
   note: "« Identify no more than 7 driving characteristics. Pick the top 3 »"
 iso-25010-2023:
   title: "ISO/IEC 25010:2023, Product quality model (aperçu officiel : avant-propos et domaine d'application)"
+  titleEn: "ISO/IEC 25010:2023, Product quality model (official preview: foreword and scope)"
   author: ISO/IEC, via VDE Verlag
   year: 2023
   url: https://www.vde-verlag.de/iec-normen/preview-pdf/info_isoiec25010%7Bed2.0%7Den.pdf
@@ -922,6 +929,7 @@ iso-25010-2023:
   note: Liste des changements par rapport à l'édition 2011
 iso25000-25010:
   title: ISO/IEC 25010 (caractéristiques et sous-caractéristiques)
+  titleEn: "ISO/IEC 25010 (characteristics and sub-characteristics)"
   author: iso25000.com
   url: https://iso25000.com/index.php/en/iso-25000-standards/iso-25010
   type: doc
@@ -944,11 +952,13 @@ thoughtworks-fitness-function:
   type: article
 google-sre-slo:
   title: "Site Reliability Engineering, chapitre 4 : Service Level Objectives"
+  titleEn: "Site Reliability Engineering, chapter 4: Service Level Objectives"
   author: Google
   url: https://sre.google/sre-book/service-level-objectives/
   type: book
 head-first-software-architecture-excerpt:
   title: "Head First Software Architecture, chapitre 1 (extrait)"
+  titleEn: "Head First Software Architecture, chapter 1 (excerpt)"
   author: Raju Gandhi, Mark Richards & Neal Ford
   url: https://www.thoughtworks.com/content/dam/thoughtworks/documents/books/head-first-software-architecture_excerpt.pdf
   type: book
@@ -977,7 +987,9 @@ fowler-2001-reducing-coupling:
 
 connascence-io:
   title: "connascence.io : une référence des formes de connascence"
+  titleEn: "connascence.io: a reference on the forms of connascence"
   author: connascence.io (d'après Meilir Page-Jones, Communications of the ACM, 1992)
+  authorEn: "connascence.io (after Meilir Page-Jones, Communications of the ACM, 1992)"
   url: https://connascence.io/
   type: doc
 
@@ -990,6 +1002,7 @@ hohpe-2024-coupling-facets:
 
 code-maat:
   title: Code Maat (analyse du couplage logique dans l'historique Git)
+  titleEn: "Code Maat (logical coupling analysis from Git history)"
   author: Adam Tornhill
   url: https://github.com/adamtornhill/code-maat
   type: doc
@@ -1036,6 +1049,7 @@ hyrums-law:
 
 typescript-classes-private:
   title: "TypeScript Handbook, Classes : Caveats (private et #)"
+  titleEn: "TypeScript Handbook, Classes: Caveats (private and #)"
   author: Microsoft
   url: https://www.typescriptlang.org/docs/handbook/2/classes.html#caveats
   type: doc
@@ -1149,6 +1163,7 @@ refactoring-guru-middle-man:
 
 sharp-1997-smalltalk-by-example:
   title: Smalltalk by Example (chapitres 9 et 28, réédition numérique gratuite)
+  titleEn: "Smalltalk by Example (chapters 9 and 28, free digital edition)"
   author: Alec Sharp
   year: 1997
   url: https://stephaneducasse.github.io/freebooks/ByExample/SmalltalkByExampleNewRelease.pdf
@@ -1200,6 +1215,7 @@ infoq-2018-martin-solid:
 
 martin-ppp-srp:
   title: "SRP: The Single Responsibility Principle (chapitre d'Agile Software Development, Principles, Patterns, and Practices)"
+  titleEn: "SRP: The Single Responsibility Principle (chapter of Agile Software Development, Principles, Patterns, and Practices)"
   author: Robert C. Martin
   url: https://web.archive.org/web/20150202200348/http://www.objectmentor.com/resources/articles/srp.pdf
   type: book
@@ -1239,6 +1255,7 @@ wikipedia-srp:
 
 martin-ppp-csharp-srp:
   title: "SRP: The Single Responsibility Principle (chapitre 8 d'Agile Principles, Patterns, and Practices in C#)"
+  titleEn: "SRP: The Single Responsibility Principle (chapter 8 of Agile Principles, Patterns, and Practices in C#)"
   author: Robert C. Martin
   url: https://www.cs.utexas.edu/~downing/papers/SRP-1996.pdf
   type: book
@@ -1451,6 +1468,7 @@ ietf-idempotency-key-draft:
 stripe-idempotent-requests:
   title: Idempotent requests
   author: Stripe (référence de l'API)
+  authorEn: "Stripe (API reference)"
   url: https://docs.stripe.com/api/idempotent_requests
   type: doc
 
@@ -1514,6 +1532,7 @@ saltzer-1984-end-to-end:
 
 kafka-design-delivery-semantics:
   title: "Kafka Design, Message Delivery Semantics et Using Transactions"
+  titleEn: "Kafka Design, Message Delivery Semantics and Using Transactions"
   author: Apache Kafka (documentation 4.4)
   url: https://kafka.apache.org/44/design/design/
   type: doc
@@ -1662,6 +1681,7 @@ spanner-external-consistency:
 
 brewer-2000-podc-keynote:
   title: Towards Robust Distributed Systems (conférence invitée, PODC 2000)
+  titleEn: "Towards Robust Distributed Systems (invited talk, PODC 2000)"
   author: Eric A. Brewer
   year: 2000
   url: https://people.eecs.berkeley.edu/~brewer/cs262b-2004/PODC-keynote.pdf
@@ -1708,6 +1728,7 @@ cassandra-guarantees:
 deutsch-fallacies-nighthacks:
   title: The Eight Fallacies of Distributed Computing
   author: Peter Deutsch (page publiée sur le site de James Gosling)
+  authorEn: "Peter Deutsch (page published on James Gosling's site)"
   url: https://nighthacks.com/jag/res/Fallacies.html
   type: doc
   origin: true
@@ -2094,6 +2115,7 @@ fowler-2013-ddd-aggregate:
   note: « A cluster of domain objects that can be treated as a single unit » ; les transactions ne franchissent pas les frontières
 vernon-2011-effective-aggregate-design:
   title: Effective Aggregate Design (parties I à III)
+  titleEn: "Effective Aggregate Design (parts I to III)"
   author: Vaughn Vernon
   year: 2011
   url: https://www.dddcommunity.org/library/vernon_2011/
@@ -2216,6 +2238,7 @@ oracle-core-j2ee-dao:
 fowler-service-layer:
   title: Service Layer
   author: Randy Stafford (dans PoEAA, Martin Fowler)
+  authorEn: "Randy Stafford (in PoEAA, Martin Fowler)"
   year: 2002
   url: https://martinfowler.com/eaaCatalog/serviceLayer.html
   type: doc
@@ -2264,6 +2287,7 @@ sqlalchemy-session-basics:
   note: « This is known as the unit of work pattern »
 cosmic-python-uow:
   title: "Architecture Patterns with Python, chapitre 6 : Unit of Work Pattern"
+  titleEn: "Architecture Patterns with Python, chapter 6: Unit of Work Pattern"
   author: Harry Percival, Bob Gregory
   year: 2020
   url: https://www.cosmicpython.com/book/chapter_06_uow.html
@@ -2293,6 +2317,7 @@ fowler-domain-model:
 fowler-optimistic-offline-lock:
   title: Optimistic Offline Lock
   author: David Rice (dans PoEAA, Martin Fowler)
+  authorEn: "David Rice (in PoEAA, Martin Fowler)"
   year: 2002
   url: https://martinfowler.com/eaaCatalog/optimisticOfflineLock.html
   type: doc
@@ -2301,6 +2326,7 @@ fowler-optimistic-offline-lock:
 fowler-pessimistic-offline-lock:
   title: Pessimistic Offline Lock
   author: David Rice (dans PoEAA, Martin Fowler)
+  authorEn: "David Rice (in PoEAA, Martin Fowler)"
   year: 2002
   url: https://martinfowler.com/eaaCatalog/pessimisticOfflineLock.html
   type: doc
@@ -2512,6 +2538,7 @@ axon-command-handlers:
   type: doc
 cosmic-python-commands:
   title: "Architecture Patterns with Python, chapitre 10 : Commands and Command Handler"
+  titleEn: "Architecture Patterns with Python, chapter 10: Commands and Command Handler"
   author: Harry Percival, Bob Gregory
   year: 2020
   url: https://www.cosmicpython.com/book/chapter_10_commands.html
@@ -2615,6 +2642,7 @@ django-middleware:
   note: « You can think of it like an onion »
 python-typing-protocol:
   title: "typing.Protocol et runtime_checkable (Python)"
+  titleEn: "typing.Protocol and runtime_checkable (Python)"
   author: Python Software Foundation
   url: https://docs.python.org/3/library/typing.html#typing.Protocol
   type: doc
@@ -2627,20 +2655,24 @@ mypy-protocols:
 fowler-plugin:
   title: Plugin
   author: David Rice, Matt Foemmel (dans PoEAA, Martin Fowler)
+  authorEn: "David Rice, Matt Foemmel (in PoEAA, Martin Fowler)"
   year: 2002
   url: https://martinfowler.com/eaaCatalog/plugin.html
   type: doc
   origin: true
   note: « Links classes during configuration rather than compilation »
+  noteEn: "“Links classes during configuration rather than compilation”"
 java-service-loader:
   title: "ServiceLoader (Java SE 21)"
   author: Oracle
   url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/ServiceLoader.html
   type: doc
   note: Fichiers META-INF/services, chargement à la demande
+  noteEn: "META-INF/services files, providers loaded on demand"
 python-packaging-plugins:
   title: Creating and discovering plugins (Python Packaging User Guide)
   author: Python Packaging Authority
   url: https://packaging.python.org/en/latest/guides/creating-and-discovering-plugins/
   type: doc
   note: Trois approches, dont les points d'entrée déclarés dans les métadonnées du paquet
+  noteEn: "Three approaches, including entry points declared in package metadata"

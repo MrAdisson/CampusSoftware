@@ -1,15 +1,19 @@
 ---
 // Le tableau des niveaux de zoom, lu dans le catalogue : il reste à jour tout seul.
-import { levelHref, levels } from '../lib/catalog';
+import { getLevels, levelHref } from '../lib/catalog';
+import { localeOf } from '../lib/ui';
+
+const locale = localeOf(Astro.url);
+const head = { fr: ['Niveau', "Ce qu'on y trouve", 'Familles'], en: ['Level', 'What you find there', 'Families'] }[locale];
 ---
 <table>
 	<thead>
-		<tr><th>Niveau</th><th>Ce qu'on y trouve</th><th>Familles</th></tr>
+		<tr>{head.map((h) => <th>{h}</th>)}</tr>
 	</thead>
 	<tbody>
-		{levels.map((level) => (
+		{getLevels(locale).map((level) => (
 			<tr>
-				<td><a href={levelHref(level.id)}><strong>{level.num} · {level.label}</strong></a></td>
+				<td><a href={levelHref(locale, level.id)}><strong>{level.num} · {level.label}</strong></a></td>
 				<td>{level.zoom}</td>
 				<td>{level.families.map((f) => f.label).join(' · ')}</td>
 			</tr>

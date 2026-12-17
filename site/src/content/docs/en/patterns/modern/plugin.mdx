@@ -1,0 +1,158 @@
+---
+title: Plugin
+description: "An architecture in which the application defines an extension point (an interface) and loads, at startup, modules it did not know at compile time, chosen by configuration or by what is installed."
+aka: [Extension, Add-on, Extension module]
+tldr: "The application publishes a contract: “an accounting exporter can do this”. Separate modules fulfill it, and the application discovers them at startup. Adding a format means neither editing nor recompiling the core. In return, the contract becomes a public API that has to evolve with care, and the loaded code has the same rights as the application."
+signals:
+  - "A `switch` on the customer, country or format name that grows with every newcomer"
+  - "Third parties, or other teams, want to add features without touching the core"
+  - "The same product ships with different options depending on the installation"
+useWhen:
+  - "Extensions are written by others, or released at a different pace than the core"
+  - "A tool whose value comes from its ecosystem: editor, bundler, CMS, build server"
+  - "Choosing an implementation at install time, through configuration"
+avoidWhen:
+  - "Every variant is known and lives in the same repository: a [[strategy]] and a dictionary are enough"
+  - "Only one case exists: you do not know the right shape of the contract yet"
+seenIn:
+  - where: Java
+    how: "`ServiceLoader` loads the implementations of an interface found on the classpath. This is how JDBC drivers are discovered."
+  - where: Python
+    how: "Entry points: a package declares in its metadata what it provides; this is how pytest finds its installed plugins."
+  - where: Developer tools
+    how: "Vite, ESLint, Babel, VS Code: a small core, and a public contract that a whole ecosystem of extensions rests on."
+notes:
+  strategy: "a strategy whose variants come from outside and are discovered at startup"
+  solid-ocp: "open for extension, closed for modification, at the scale of an application"
+  dependency-injection: "the application gives the plugin what it needs, instead of letting it rummage around"
+  service-locator: "the plugin registry is one, and a legitimate one because it stays at the boundary"
+  premature-abstraction: "a plugin system for a single implementation is a premature abstraction"
+translationOf: "fe5e454b8b99"
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../../components/Tradeoffs.astro';
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: one format per customer
+
+A hotel management product exports journal entries to accounting. Every hotel uses different accounting software. At first, a `switch`:
+
+```java title="AccountingExport.java"
+String content = switch (config.format()) {
+    case "fec" -> exportFec(entries);
+    case "sage" -> exportSage(entries);
+    case "datev" -> exportDatev(entries); // then another one, and yet another one
+    default -> throw new IllegalArgumentException(config.format());
+};
+```
+
+Every new format means editing the core, recompiling it and shipping it to every hotel, including those that do not need it. An integrator cannot add anything on their own.
+
+## The solution: a contract, and discovered modules
+
+Fowler (*PoEAA*, in a chapter by David Rice and Matt Foemmel) defines Plugin in one sentence: it **links classes during configuration rather than compilation**. The starting problem is a set of conditions scattered across several factories, which must be edited, rebuilt and redeployed for every new configuration. Plugin replaces them with **centralized, runtime configuration**.
+
+Three parts:
+
+1. **The contract**: an interface published by the core.
+2. **Discovery**: how the available modules are found (configuration, metadata of installed packages).
+3. **The modules**: they depend on the contract; the core does not depend on them.
+
+```mermaid
+flowchart LR
+  App[Core] --> C{{"Contract: Exporter"}}
+  F["FEC module"] -.->|implements| C
+  S["Sage module"] -.->|implements| C
+  App -->|discovers at startup| F
+  App -->|discovers at startup| S
+```
+
+## Code
+
+<Tabs syncKey="lang">
+<TabItem label="Java">
+
+```java title="AccountingExporter.java"
+/** The contract published by the core. An implementation has a public no-argument constructor. */
+public interface AccountingExporter {
+    String format();
+
+    String export(List<Entry> entries);
+
+    record Entry(String account, long amountCents) {}
+}
+```
+
+```java title="Exporters.java"
+public final class Exporters {
+    private Exporters() {}
+
+    public static AccountingExporter byFormat(String format) {
+        List<AccountingExporter> found =
+                ServiceLoader.load(AccountingExporter.class).stream()
+                        .map(ServiceLoader.Provider::get)
+                        .toList();
+        return found.stream()
+                .filter(e -> e.format().equals(format))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "unknown format: " + format + " (installed: "
+                                + found.stream().map(AccountingExporter::format).sorted().toList() + ")"));
+    }
+}
+```
+
+The module declares itself in a file under `META-INF/services/`, named after the interface (full name) and containing the name of the class. Dropping its `.jar` on the classpath is enough.
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="exporters.py"
+from collections.abc import Iterable
+from importlib.metadata import EntryPoint, entry_points
+from typing import Protocol
+
+
+class Exporter(Protocol):
+    def export(self, entries: list[tuple[str, int]]) -> str: ...
+
+
+def installed() -> Iterable[EntryPoint]:
+    return entry_points(group="hotel.exporters")
+
+
+def load_exporter(name: str, available: Iterable[EntryPoint] | None = None) -> Exporter:
+    found = {ep.name: ep for ep in (installed() if available is None else available)}
+    if name not in found:
+        raise LookupError(f"unknown format: {name} (installed: {sorted(found)})")
+    return found[name].load()()  # import the module, then create the exporter
+```
+
+```toml title="pyproject.toml"
+# in the plugin's package, installed with pip
+[project.entry-points."hotel.exporters"]
+fec = "hotel_fec:FecExporter"
+```
+
+Only the requested plugin is imported: the others cost nothing at startup, and an error in one of them does not affect the rest.
+
+</TabItem>
+</Tabs>
+
+In both cases, the error message lists the **installed** formats. That is the first thing people look for when a plugin “is not picked up”.
+
+## Trade-offs
+
+<Tradeoffs />
+
+- **Gained**: you extend without editing or re-releasing the core; each installation carries only what it needs; third parties can contribute.
+- **Paid**: a contract to document and evolve without breaking existing modules; failures that only show up at runtime; debugging that runs through code you did not write.
+- **Limit**: a plugin loaded into the process has **all the rights of the application**. Code you do not trust needs real isolation: a separate process, WebAssembly, a remote service.
+
+## Common pitfalls
+
+- **The plugin system with a single plugin.** The contract is frozen from one case, and the second one does not fit. Write two or three variants in-house first, then extract the contract.
+- **The contract that says too much.** Pass the whole `Application` object to the plugin, and it will depend on any internal detail; nothing can change anymore. Pass a few things, chosen on purpose.
+- **No version.** The core adds a method to the interface and every existing module breaks. Add optional methods (`default` in Java), and publish the version of the contract.
+- **The plugin that is silently missing.** Declared incorrectly, it is simply not found, with no error. Log the list of loaded plugins at startup.
+- **Implicit order.** Two plugins act on the same data, and the result depends on the order of discovery. If order matters, make it configurable.

@@ -17,7 +17,10 @@ const base = '/CampusSoftware';
  * partout (product.md §6). Une famille n'apparaît que si elle a au moins une fiche ;
  * la carte complète (fiches prévues incluses) est sur la page de chaque niveau.
  */
-const acronyms = parse(readFileSync(new URL('./src/data/acronyms.yaml', import.meta.url), 'utf8'));
+const acronyms = {
+	fr: parse(readFileSync(new URL('./src/data/acronyms.yaml', import.meta.url), 'utf8')),
+	en: parse(readFileSync(new URL('./src/data/acronyms.en.yaml', import.meta.url), 'utf8')),
+};
 const catalog = parse(readFileSync(new URL('./src/data/catalog.yaml', import.meta.url), 'utf8'));
 /** Adresses d'avant le 17/12/2026, quand une partie des dossiers avait un nom français. */
 const redirects = Object.fromEntries(
@@ -33,16 +36,19 @@ const levelGroups = catalog.levels.map((/** @type {any} */ level) => {
 	);
 	return {
 		label: `${level.num} · ${level.label}`,
+		translations: { en: `${level.num} · ${level.labelEn}` },
 		collapsed: published.length === 0,
 		items: [
 			{
 				label: 'Carte du niveau',
+				translations: { en: 'Map of this level' },
 				link: `/${level.id}/`,
 				badge: { text: `${published.length}/${all.length}`, variant: 'default' },
 			},
 			...level.families
 				.map((/** @type {any} */ family) => ({
 					label: family.label,
+					translations: { en: family.labelEn },
 					items: family.items
 						.filter((/** @type {any} */ i) => hasFiche(`${level.id}/${family.id}/${i.id}`))
 						.map((/** @type {any} */ i) => ({ label: i.title, slug: `${level.id}/${family.id}/${i.id}` })),
@@ -56,17 +62,20 @@ export default defineConfig({
 	site: 'https://mradisson.github.io',
 	base,
 	redirects,
-	markdown: { processor: unified({ remarkPlugins: [remarkMermaid], rehypePlugins: [[rehypeBase, { base }], [rehypeAcronyms, { acronyms }]] }) },
+	markdown: { processor: unified({ remarkPlugins: [remarkMermaid], rehypePlugins: [[rehypeBase, { base }], [rehypeAcronyms, { byLocale: acronyms }]] }) },
 	integrations: [
 		starlight({
 			title: 'Campus Software',
 			description:
 				'Référence de décision : architectures logicielles et design patterns, avec compromis, sources et code en TS, Java, Python et Rust.',
 			defaultLocale: 'root',
-			locales: { root: { label: 'Français', lang: 'fr' } },
+			// Le français à la racine, l'anglais sous /en/. Une page pas encore traduite s'y affiche en
+			// français, avec un avertissement (docs/adr/0006-bilingual-site.md).
+			locales: { root: { label: 'Français', lang: 'fr' }, en: { label: 'English', lang: 'en' } },
 			customCss: ['./src/styles/theme.css'],
 			components: {
 				PageTitle: './src/components/overrides/PageTitle.astro',
+				FallbackContentNotice: './src/components/overrides/FallbackContentNotice.astro',
 				MarkdownContent: './src/components/overrides/MarkdownContent.astro',
 			},
 			tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 2 },
@@ -77,19 +86,21 @@ export default defineConfig({
 				{ label: 'Introduction', link: '/introduction/' },
 				{
 					label: 'Trouver',
+					translations: { en: 'Find' },
 					items: [
-						{ label: 'Par problème', link: '/problems/' },
-						{ label: 'Comparer', link: '/compare/' },
-						{ label: 'Explorer la carte', link: '/explore/' },
+						{ label: 'Par problème', translations: { en: 'By problem' }, link: '/problems/' },
+						{ label: 'Comparer', translations: { en: 'Compare' }, link: '/compare/' },
+						{ label: 'Explorer la carte', translations: { en: 'Explore the map' }, link: '/explore/' },
 					],
 				},
 				...levelGroups,
 				{
 					label: 'Annexes',
+					translations: { en: 'Appendix' },
 					collapsed: true,
 					items: [
-						{ label: 'Bibliographie', link: '/bibliography/' },
-						{ label: 'Comment lire une fiche', link: '/about/' },
+						{ label: 'Bibliographie', translations: { en: 'Bibliography' }, link: '/bibliography/' },
+						{ label: 'Comment lire une fiche', translations: { en: 'How to read a page' }, link: '/about/' },
 					],
 				},
 			],

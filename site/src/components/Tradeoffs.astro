@@ -3,14 +3,16 @@
  * Grille de compromis (1 à 5). Les libellés sont communs à tout le site pour que
  * deux fiches de même nature restent comparables.
  */
-import { withBase } from '../lib/catalog';
-import { TRADEOFF_LABEL } from '../lib/tradeoffs';
+import { conceptForEntry, pageHref } from '../lib/catalog';
+import { contentLocaleOf, localeOf, ui } from '../lib/ui';
 
 interface Props {
 	/** Plusieurs colonnes = comparateur. Sinon, la grille de la fiche courante. */
 	columns?: { label: string; href?: string; values: Record<string, number> }[];
 }
-const own = Astro.locals.starlightRoute.entry.data.tradeoffs as Record<string, number> | undefined;
+const locale = localeOf(Astro.url);
+const t = ui[contentLocaleOf(Astro)];
+const own = (await conceptForEntry(locale, Astro.locals.starlightRoute.entry.id))?.entry?.data.tradeoffs as Record<string, number> | undefined;
 const columns = Astro.props.columns ?? (own ? [{ label: '', values: own }] : []);
 const keys = [...new Set(columns.flatMap((c) => Object.keys(c.values)))];
 ---
@@ -20,20 +22,20 @@ const keys = [...new Set(columns.flatMap((c) => Object.keys(c.values)))];
 		<thead>
 			<tr>
 				<th />
-				{columns.map((c) => <th>{c.href ? <a href={withBase(c.href)}>{c.label}</a> : c.label}</th>)}
+				{columns.map((c) => <th>{c.href ? <a href={pageHref(locale, c.href)}>{c.label}</a> : c.label}</th>)}
 			</tr>
 		</thead>
 	)}
 	<tbody>
 		{keys.map((k) => (
 			<tr>
-				<th scope="row">{TRADEOFF_LABEL[k] ?? k}</th>
+				<th scope="row">{t.tradeoff[k] ?? k}</th>
 				{columns.map((c) => {
 					const v = c.values[k];
 					return (
 						<td>
 							{v ? (
-								<span class="meter" aria-label={`${v} sur 5`} title={`${v}/5`}>
+								<span class="meter" aria-label={t.outOfFive(v)} title={`${v}/5`}>
 									{[1, 2, 3, 4, 5].map((i) => <i class={i <= v ? 'on' : ''} />)}
 								</span>
 							) : '—'}

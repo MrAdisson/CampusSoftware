@@ -1,58 +1,112 @@
 ---
 /**
  * Accueil : se présenter, puis orienter vers la bonne porte d'entrée.
- * Un nouveau service du site (serveur MCP, export en Skills…) = une entrée de plus dans DOORS.
+ * Un nouveau service du site (serveur MCP, export en Skills…) = une entrée de plus dans `doors`,
+ * dans les deux langues.
  */
-import { getConcept, getConcepts, levelHref, levels, withBase } from '../lib/catalog';
+import { getConcepts, getLevels, levelHref, pageHref } from '../lib/catalog';
+import { localeOf } from '../lib/ui';
 import FindBox from './FindBox.astro';
 import RowList from './RowList.astro';
 
-const concepts = await getConcepts();
-const signalCount = concepts.reduce((n, c) => n + (c.entry?.data.signals.length ?? 0), 0);
+const locale = localeOf(Astro.url);
+const concepts = await getConcepts(locale);
+const readable = concepts.filter((c) => c.entry && c.translated);
+const signalCount = readable.reduce((n, c) => n + c.entry!.data.signals.length, 0);
 
-/** Les portes d'entrée, dans l'ordre où on les propose. */
-const DOORS = [
-	{
-		title: 'J’ai un problème',
-		text: 'Partez d’un symptôme que vous constatez dans votre code ou votre système, et trouvez le concept qui y répond.',
-		example: '« Impossible de tester sans démarrer une base de données »',
-		href: withBase('/problems/'),
-		cta: `Parcourir les ${signalCount} symptômes`,
+const text = {
+	fr: {
+		enter: 'Par où entrer',
+		/** Les portes d'entrée, dans l'ordre où on les propose. */
+		doors: [
+			{
+				title: 'J’ai un problème',
+				text: 'Partez d’un symptôme que vous constatez dans votre code ou votre système, et trouvez le concept qui y répond.',
+				example: '« Impossible de tester sans démarrer une base de données »',
+				path: '/problems/',
+				cta: `Parcourir les ${signalCount} symptômes`,
+			},
+			{
+				title: 'J’hésite entre deux approches',
+				text: 'Les compromis côte à côte, sur les mêmes critères, avec ce qui fait vraiment la différence.',
+				example: '« Monolithe modulaire ou microservices ? »',
+				path: '/compare/',
+				cta: 'Voir les comparatifs',
+			},
+			{
+				title: 'Je veux une vue d’ensemble',
+				text: 'La carte de tous les concepts, du découpage d’un système jusqu’aux patterns de code, avec leurs liens.',
+				example: `${concepts.length} concepts, reliés entre eux`,
+				path: '/explore/',
+				cta: 'Explorer la carte',
+			},
+		],
+		symptoms: 'Des symptômes fréquents',
+		allSymptoms: `Voir les ${signalCount} symptômes`,
+		levels: 'Sept niveaux de zoom, du système au code',
+		soon: 'En préparation',
+		promisesLabel: 'Nos engagements',
+		promises: [
+			['Sources d’origine', 'lues et citées dans chaque fiche'],
+			['Code testé', 'en TypeScript, Java, Python et Rust'],
+			['Quand l’éviter,', 'pas seulement quand l’utiliser'],
+		],
 	},
-	{
-		title: 'J’hésite entre deux approches',
-		text: 'Les compromis côte à côte, sur les mêmes critères, avec ce qui fait vraiment la différence.',
-		example: '« Monolithe modulaire ou microservices ? »',
-		href: withBase('/compare/'),
-		cta: 'Voir les comparatifs',
+	en: {
+		enter: 'Where to start',
+		doors: [
+			{
+				title: 'I have a problem',
+				text: 'Start from a symptom you see in your code or your system, and find the concept that addresses it.',
+				example: '“Every new customer means editing the core”',
+				path: '/problems/',
+				cta: 'Browse the symptoms',
+			},
+			{
+				title: 'I’m torn between two approaches',
+				text: 'Trade-offs side by side, on the same criteria, with what really makes the difference.',
+				example: '“Modular monolith or microservices?”',
+				path: '/compare/',
+				cta: 'See the comparisons',
+			},
+			{
+				title: 'I want the big picture',
+				text: 'The map of every concept, from splitting a system to code patterns, and how they connect.',
+				example: `${concepts.length} connected concepts`,
+				path: '/explore/',
+				cta: 'Explore the map',
+			},
+		],
+		symptoms: 'Common symptoms',
+		allSymptoms: 'See all symptoms',
+		levels: 'Seven zoom levels, from system to code',
+		soon: 'In preparation',
+		promisesLabel: 'What we commit to',
+		promises: [
+			['Original sources', 'read and cited on every page'],
+			['Tested code', 'in TypeScript, Java, Python and Rust'],
+			['When to avoid it,', 'not only when to use it'],
+		],
 	},
-	{
-		title: 'Je veux une vue d’ensemble',
-		text: 'La carte de tous les concepts, du découpage d’un système jusqu’aux patterns de code, avec leurs liens.',
-		example: `${concepts.length} concepts, reliés entre eux`,
-		href: withBase('/explore/'),
-		cta: 'Explorer la carte',
-	},
+}[locale];
+
+/** Des symptômes parlants, pris dans ces fiches : le signal de ce rang. Les fiches pas encore traduites sont sautées. */
+const FEATURED: [id: string, signal: number][] = [
+	['hexagonal', 1],
+	['adapter', 2],
+	['modular-monolith', 2],
+	['state', 0],
+	['plugin', 0],
+	['plugin', 1],
 ];
+const problems = FEATURED.flatMap(([id, n]) => {
+	const c = readable.find((r) => r.id === id);
+	const signal = c?.entry!.data.signals[n];
+	return c && signal ? [{ href: c.href, text: signal, meta: c.title.replace(/ \(.*\)$/, '') }] : [];
+}).slice(0, 4);
 
-/** Des symptômes parlants, pris tels quels dans les fiches : [fiche, début du signal]. */
-const PROBLEMS = [
-	['hexagonal', 'Impossible de tester'],
-	['adapter', 'Changer de prestataire'],
-	['modular-monolith', 'Plusieurs équipes'],
-	['state', 'Le même `if'],
-] as const;
-const problems = await Promise.all(
-	PROBLEMS.map(async ([id, start]) => {
-		const c = await getConcept(id);
-		const signal = c?.entry?.data.signals.find((s) => s.startsWith(start));
-		if (!c || !signal) throw new Error(`Accueil : aucun signal de « ${id} » ne commence par « ${start} »`);
-		return { href: c.href, text: signal, meta: c.title.replace(/ \(.*\)$/, '') };
-	}),
-);
-
-const levelCards = levels.map((l) => ({
-	href: levelHref(l.id),
+const levelCards = getLevels(locale).map((l) => ({
+	href: levelHref(locale, l.id),
 	num: l.num,
 	title: l.label,
 	text: l.zoom,
@@ -63,11 +117,11 @@ const levelCards = levels.map((l) => ({
 	<FindBox />
 
 	<section aria-labelledby="doors">
-		<h2 id="doors">Par où entrer</h2>
+		<h2 id="doors">{text.enter}</h2>
 		<ul class="doors">
-			{DOORS.map((d) => (
+			{text.doors.map((d) => (
 				<li>
-					<a href={d.href}>
+					<a href={pageHref(locale, d.path)}>
 						<strong>{d.title}</strong>
 						<span class="doors-text">{d.text}</span>
 						<span class="doors-example">{d.example}</span>
@@ -78,13 +132,15 @@ const levelCards = levels.map((l) => ({
 		</ul>
 	</section>
 
-	<section aria-labelledby="symptoms">
-		<h2 id="symptoms">Des symptômes fréquents</h2>
-		<RowList rows={problems} more={{ href: withBase('/problems/'), label: `Voir les ${signalCount} symptômes` }} />
-	</section>
+	{problems.length > 0 && (
+		<section aria-labelledby="symptoms">
+			<h2 id="symptoms">{text.symptoms}</h2>
+			<RowList rows={problems} more={{ href: pageHref(locale, '/problems/'), label: text.allSymptoms }} />
+		</section>
+	)}
 
 	<section aria-labelledby="levels">
-		<h2 id="levels">Sept niveaux de zoom, du système au code</h2>
+		<h2 id="levels">{text.levels}</h2>
 		<ul class="levels">
 			{levelCards.map((l) => (
 				<li>
@@ -92,16 +148,14 @@ const levelCards = levels.map((l) => ({
 						<span class="levels-num">{l.num}</span>
 						<strong>{l.title}</strong>
 						<span>{l.text}</span>
-						{l.soon && <em>En préparation</em>}
+						{l.soon && <em>{text.soon}</em>}
 					</a>
 				</li>
 			))}
 		</ul>
 	</section>
 
-	<ul class="promises" aria-label="Nos engagements">
-		<li><strong>Sources d’origine</strong> lues et citées dans chaque fiche</li>
-		<li><strong>Code testé</strong> en TypeScript, Java, Python et Rust</li>
-		<li><strong>Quand l’éviter</strong>, pas seulement quand l’utiliser</li>
+	<ul class="promises" aria-label={text.promisesLabel}>
+		{text.promises.map(([strong, rest]) => <li><strong>{strong}</strong> {rest}</li>)}
 	</ul>
 </div>

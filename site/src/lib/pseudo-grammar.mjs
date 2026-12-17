@@ -8,6 +8,9 @@ const KEYWORDS = [
 	'si', 'sinon', 'alors', 'répéter', 'renvoyer', 'retourner', 'essayer', 'sur erreur',
 	'fonction', 'classe', 'interface', 'contrat', 'abstrait', 'module', 'privé', 'public',
 	'vrai', 'faux', 'rien', 'nouveau',
+	// Les mêmes, pour les fiches en anglais.
+	'for each', 'while', 'until', 'repeat', 'if', 'else', 'then', 'return', 'try', 'on error', 'implements', 'extends',
+	'function', 'class', 'contract', 'abstract', 'private', 'true', 'false', 'nothing', 'new',
 ];
 // Pas de « de », « et », « ou », « non », « dans » : ce sont aussi les mots de liaison de toute
 // phrase française, et les colorer au milieu d'une explication ajoute du bruit, pas de la structure.
@@ -21,7 +24,7 @@ export default {
 		{ name: 'string.quoted.pseudo', match: '"[^"\\n]*"|«[^»\\n]*»' },
 		{
 			// « classe Panier », « interface Canal » : le nom qui suit est un type.
-			match: '(?<![\\p{L}\\p{N}_])(classe|interface|contrat|module)\\s+([\\p{L}\\p{N}_]+)',
+			match: '(?<![\\p{L}\\p{N}_])(classe|class|interface|contrat|contract|module)\\s+([\\p{L}\\p{N}_]+)',
 			captures: { 1: { name: 'keyword.control.pseudo' }, 2: { name: 'entity.name.type.pseudo' } },
 		},
 		{ name: 'keyword.control.pseudo', match: `(?<![\\p{L}\\p{N}_])(${words(KEYWORDS)})(?![\\p{L}\\p{N}_])` },

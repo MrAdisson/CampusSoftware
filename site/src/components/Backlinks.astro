@@ -6,6 +6,7 @@
  */
 import { getConcepts } from '../lib/catalog';
 import { citedIds } from '../lib/refs.mjs';
+import { contentLocaleOf, localeOf, ui } from '../lib/ui';
 
 interface Props {
 	id: string;
@@ -13,14 +14,14 @@ interface Props {
 	exclude?: string[];
 }
 const { id, exclude = [] } = Astro.props;
-const citing = (await getConcepts()).filter(
+const citing = (await getConcepts(localeOf(Astro.url))).filter(
 	(c) => c.entry && c.id !== id && !exclude.includes(c.id) && citedIds({ data: c.entry.data, body: c.entry.body }).includes(id),
 );
 ---
 
 {citing.length > 0 && (
 	<p class="backlinks">
-		Cité aussi dans :{' '}
+		{ui[contentLocaleOf(Astro)].citedIn}{' '}
 		{citing.map((c, i) => (
 			<>
 				<a href={c.href}>{c.title}</a>

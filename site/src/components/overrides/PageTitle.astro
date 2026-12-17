@@ -5,16 +5,19 @@
  * tout ce qu'il faut pour décider, visible sans défiler (product.md §4.1).
  */
 import { conceptForEntry } from '../../lib/catalog';
+import { localeOf, ui } from '../../lib/ui';
 import FicheHeader from '../FicheHeader.astro';
 
-const { entry } = Astro.locals.starlightRoute;
-const concept = entry.data.tldr ? await conceptForEntry(entry.id) : undefined;
+const { entry, isFallback } = Astro.locals.starlightRoute;
+const concept = entry.data.tldr ? await conceptForEntry(localeOf(Astro.url), entry.id) : undefined;
 if (entry.data.tldr && !concept)
 	throw new Error(`La fiche « ${entry.id} » n'est pas rangée dans le catalogue : chemin attendu <niveau>/<famille>/<id>, déclaré dans src/data/catalog.yaml`);
 ---
 
+{isFallback && <p class="untranslated" lang={localeOf(Astro.url)}>{ui[localeOf(Astro.url)].untranslated}</p>}
+
 {concept ? (
-	<FicheHeader concept={concept} data={entry.data} />
+	<FicheHeader concept={concept} data={concept.entry!.data} />
 ) : (
 	<h1 id="_top">{entry.data.title}</h1>
 )}

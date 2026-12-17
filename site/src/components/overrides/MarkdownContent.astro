@@ -11,22 +11,23 @@ import Sources from '../Sources.astro';
 import Backlinks from '../Backlinks.astro';
 import Tooltip from '../Tooltip.astro';
 import { conceptForEntry } from '../../lib/catalog';
+import { contentLocaleOf, localeOf, ui } from '../../lib/ui';
 
 const { entry } = Astro.locals.starlightRoute;
-const d = entry.data;
-const isFiche = Boolean(d.tldr);
-const concept = isFiche ? await conceptForEntry(entry.id) : undefined;
+const isFiche = Boolean(entry.data.tldr);
+const concept = isFiche ? await conceptForEntry(localeOf(Astro.url), entry.id) : undefined;
+// Pour une traduction, les données communes (sources, relations…) viennent de la fiche française.
+const d = concept?.entry?.data ?? entry.data;
+const t = ui[contentLocaleOf(Astro)];
 ---
 
-<div class="sl-markdown-content">
+<div class="sl-markdown-content" data-show-lines={ui[localeOf(Astro.url)].showLines} data-fold={ui[localeOf(Astro.url)].fold}>
 	{isFiche && d.seenIn.length > 0 && <SeenIn items={d.seenIn} />}
 	<slot />
 	{isFiche && d.runnable && (
 		<>
-			<h2 id="projet-executable">Projet exécutable</h2>
-			<p>
-				Dossier <code>{d.runnable.path}</code>, à lancer avec <code>{d.runnable.command}</code>
-			</p>
+			<h2 id={t.runnableId}>{t.runnable}</h2>
+			<p set:html={t.runnableText(d.runnable.path, d.runnable.command)} />
 		</>
 	)}
 	{isFiche && d.related.length > 0 && <Relations related={d.related} />}
@@ -39,6 +40,7 @@ const concept = isFiche ? await conceptForEntry(entry.id) : undefined;
 	// Code long : on replie l'affichage au-delà de FOLD_AFTER lignes, sans rien couper.
 	// On compte les lignes plutôt que la hauteur : les onglets cachés n'ont pas de hauteur.
 	const FOLD_AFTER = 26;
+	const text = document.querySelector<HTMLElement>('.sl-markdown-content')!.dataset;
 	for (const block of document.querySelectorAll<HTMLElement>('.sl-markdown-content .expressive-code')) {
 		const lines = block.querySelectorAll('.ec-line').length;
 		if (lines <= FOLD_AFTER) continue;
@@ -46,7 +48,7 @@ const concept = isFiche ? await conceptForEntry(entry.id) : undefined;
 		const button = document.createElement('button');
 		button.type = 'button';
 		button.className = 'code-fold';
-		const label = () => (block.classList.contains('is-folded') ? `Afficher les ${lines} lignes` : 'Replier');
+		const label = () => (block.classList.contains('is-folded') ? text.showLines!.replace('{n}', String(lines)) : text.fold!);
 		button.textContent = label();
 		button.setAttribute('aria-expanded', 'false');
 		button.addEventListener('click', () => {

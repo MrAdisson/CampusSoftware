@@ -1,11 +1,14 @@
 ---
 /** Sources d'une fiche : l'origine du concept d'abord, puis les références. */
-import { sourceById, SOURCE_TYPE_LABEL } from '../lib/catalog';
+import { localizeSource, sourceById } from '../lib/catalog';
+import { contentLocaleOf, ui } from '../lib/ui';
 
 interface Props {
 	ids: string[];
 }
 const { ids } = Astro.props;
+const locale = contentLocaleOf(Astro);
+const t = ui[locale];
 if (ids.length < 2) throw new Error(`Une fiche doit citer au moins 2 sources (trouvé : ${ids.length}).`);
 const list = ids.map((id) => {
 	const s = sourceById.get(id);
@@ -15,16 +18,16 @@ const list = ids.map((id) => {
 list.sort((a, b) => Number(Boolean(b.origin)) - Number(Boolean(a.origin)));
 ---
 
-<h2 id="sources">Sources</h2>
+<h2 id="sources">{t.sources}</h2>
 <ol class="sources">
-	{list.map((s) => (
+	{list.map((s) => localizeSource(s, locale)).map((s) => (
 		<li>
 			<a href={s.url} rel="noopener" target="_blank">{s.title}</a>
 			<span class="src-meta">
 				{s.author}
 				{s.year && <> · {s.year}</>}
 			</span>
-			<span class="src-type">{s.origin ? 'Source d’origine' : SOURCE_TYPE_LABEL[s.type]}</span>
+			<span class="src-type">{s.origin ? t.origin : t.sourceType[s.type]}</span>
 			{s.note && <span class="src-note">{s.note}</span>}
 		</li>
 	))}

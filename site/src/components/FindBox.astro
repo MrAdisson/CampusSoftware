@@ -3,15 +3,19 @@
  * Recherche de l'accueil : par nom, ou par problème (les « signaux » des fiches).
  * Champ combobox : flèches, Entrée, Échap. Les données ne sont chargées qu'au premier usage.
  */
-import { withBase } from '../lib/catalog';
+import { pageHref } from '../lib/catalog';
+import { localeOf, ui } from '../lib/ui';
+
+const locale = localeOf(Astro.url);
+const t = ui[locale];
 ---
 
-<search class="find" data-src={withBase('/concepts.json')}>
+<search class="find" data-src={pageHref(locale, '/concepts.json')} data-none={t.findNone}>
 	<input
-		type="text" placeholder="Décris un problème ou cherche un pattern…" autocomplete="off" spellcheck="false"
-		role="combobox" aria-label="Chercher une fiche par problème ou par nom" aria-autocomplete="list" aria-expanded="false" aria-controls="find-results"
+		type="text" placeholder={t.findPlaceholder} autocomplete="off" spellcheck="false"
+		role="combobox" aria-label={t.findLabel} aria-autocomplete="list" aria-expanded="false" aria-controls="find-results"
 	/>
-	<div class="find-results" id="find-results" role="listbox" aria-label="Fiches trouvées" hidden></div>
+	<div class="find-results" id="find-results" role="listbox" aria-label={t.findResults} hidden></div>
 </search>
 
 <script>
@@ -22,8 +26,8 @@ import { withBase } from '../lib/catalog';
 	const MAX = 7;
 
 	const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
-	// Mots trop courants pour aider à chercher : « le code qui a un switch » → code, switch.
-	const STOP = new Set('a au aux avec ce ces d dans de des du elle en est et il j je l la le les mais mon ma mes n ne on ou par pas pour qu que qui s sa se ses son sur un une y'.split(' '));
+	// Mots trop courants (dans les deux langues) pour aider à chercher : « le code qui a un switch » → code, switch.
+	const STOP = new Set('a au aux avec ce ces d dans de des du elle en est et il j je l la le les mais mon ma mes n ne on ou par pas pour qu que qui s sa se ses son sur un une y an and are at be by can do for from has have how i in is it my not of or our that the their this to we when which with you your'.split(' '));
 
 	let data: Promise<Fiche[]> | undefined;
 	const load = () => (data ??= fetch(box.dataset.src!).then((r) => r.json()));
@@ -86,7 +90,7 @@ import { withBase } from '../lib/catalog';
 		);
 		if (!results.length) {
 			const p = document.createElement('p');
-			p.textContent = 'Aucune fiche écrite ne correspond.';
+			p.textContent = box.dataset.none!;
 			list.append(p);
 		}
 		open(true);

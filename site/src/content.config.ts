@@ -29,6 +29,13 @@ const fiche = z.object({
 	related: z
 		.array(z.object({ id: z.string(), rel: z.enum(RELATIONS), note: z.string().optional() }))
 		.default([]),
+	/**
+	 * Fiches traduites seulement. Le reste (sources, relations, compromis…) est repris de la
+	 * fiche française : on ne traduit que les notes de relation, par id.
+	 */
+	notes: z.record(z.string(), z.string()).default({}),
+	/** Empreinte de la version française traduite, posée par `pnpm i18n --stamp`. */
+	translationOf: z.string().optional(),
 	/** Fichier par langage, relatif à examples/. Les régions sont choisies dans le MDX. */
 	code: z.partialRecord(lang, z.string()).optional(),
 	runnable: z.object({ path: z.string(), command: z.string() }).optional(),

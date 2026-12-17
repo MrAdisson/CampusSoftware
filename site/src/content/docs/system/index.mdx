@@ -1,12 +1,13 @@
 ---
 title: "1 · Système"
-description: "Comment les déployables communiquent entre eux, sur le réseau."
+description: "Comment un système se découpe en services déployés séparément, et comment ils communiquent."
 tableOfContents: false
 ---
 import LevelMap from '../../../components/LevelMap.astro';
+import LevelZoom from '../../../components/LevelZoom.astro';
 
-<p class="level-zoom">Comment les déployables communiquent entre eux, sur le réseau</p>
+<LevelZoom level="system" />
 
-**Zoom 1 : entre les déployables.** Comment les blocs (serveurs, services, fonctions, bases, brokers) se répartissent et communiquent sur le réseau. On y décide combien de choses on déploie, comment elles se parlent et comment elles survivent aux pannes.
+**Zoom 1 : entre les services.** Comment les blocs (serveurs, services, fonctions, bases, brokers) se répartissent et communiquent sur le réseau. On y décide combien de choses on déploie, comment elles se parlent et comment elles survivent aux pannes.
 
 <LevelMap level="system" />

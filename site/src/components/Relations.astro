@@ -1,18 +1,21 @@
 ---
 /** Navigation de proche en proche : alternatives, combinaisons, évolutions, confusions. */
 import Inline from './Inline.astro';
-import { getConcept, RELATION_LABEL, RELATIONS_ORDER } from '../lib/catalog';
+import { getConcept, RELATIONS_ORDER } from '../lib/catalog';
+import { contentLocaleOf, localeOf, ui } from '../lib/ui';
 
 interface Props {
 	related: { id: string; rel: string; note?: string }[];
 }
 const { related } = Astro.props;
+const locale = localeOf(Astro.url);
+const c = ui[contentLocaleOf(Astro)];
 
 const resolved = await Promise.all(
 	related.map(async (r) => {
-		const c = await getConcept(r.id);
-		if (!c) throw new Error(`Relation vers un concept absent du catalogue : « ${r.id} »`);
-		return { ...r, concept: c };
+		const concept = await getConcept(locale, r.id);
+		if (!concept) throw new Error(`Relation vers un concept absent du catalogue : « ${r.id} »`);
+		return { ...r, concept };
 	}),
 );
 const groups = RELATIONS_ORDER.map((rel) => ({ rel, items: resolved.filter((r) => r.rel === rel) })).filter(
@@ -20,18 +23,18 @@ const groups = RELATIONS_ORDER.map((rel) => ({ rel, items: resolved.filter((r) =
 );
 ---
 
-<h2 id="relations">Pour aller plus loin</h2>
+<h2 id="relations">{c.related}</h2>
 <div class="relations">
 	{groups.map((g) => (
 		<div class="rel-group">
-			<h3 class="rel-title">{RELATION_LABEL[g.rel]}</h3>
+			<h3 class="rel-title">{c.relation[g.rel]}</h3>
 			<ul>
 				{g.items.map(({ concept, note }) => (
 					<li data-level={concept.level.id}>
 						{concept.entry ? (
 							<a href={concept.href}>{concept.title}</a>
 						) : (
-							<span class="planned" title="Fiche prévue, pas encore écrite">{concept.title}</span>
+							<span class="planned" title={ui[locale].planned}>{concept.title}</span>
 						)}
 						<span class="rel-level">{concept.level.label}</span>
 						{note && <span class="rel-note"> : <Inline text={note} /></span>}

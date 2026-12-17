@@ -31,17 +31,20 @@ const walk = (dir) =>
 		e.isDirectory() ? walk(join(dir, e.name)) : /\.mdx?$/.test(e.name) ? [join(dir, e.name)] : [],
 	);
 
-// Une fiche = un fichier docs/<level>/<family>/<id>.mdx présent dans le catalogue.
-const fiches = walk(docsDir)
+// Une fiche = un fichier docs/[en/]<level>/<family>/<id>.mdx présent dans le catalogue.
+const all = walk(docsDir)
 	.map((file) => {
-		const key = relative(docsDir, file).replace(/\.mdx?$/, '');
+		const path = relative(docsDir, file).replace(/\.mdx?$/, '');
+		const key = path.replace(/^en\//, '');
 		const concept = concepts.find((c) => c.key === key);
 		if (!concept) return null;
 		const [, fm = '', body = ''] = readFileSync(file, 'utf8').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? [];
 		const data = parse(fm) ?? {};
-		return { concept, file: relative(root, file), data, body };
+		return { concept, english: key !== path, file: relative(root, file), data, body };
 	})
 	.filter(Boolean);
+// Les liens se comptent sur le français ; les mentions en texte brut se cherchent partout.
+const fiches = all.filter((f) => !f.english);
 const published = new Set(fiches.map((f) => f.concept.id));
 
 const bold = (s) => `\x1b[1m${s}\x1b[0m`;
@@ -50,10 +53,10 @@ const dim = (s) => `\x1b[2m${s}\x1b[0m`;
 // 1. Mentions en texte brut
 console.log(bold('\n1. Concepts cités en texte brut (à remplacer par <Ref id="…" />)'));
 let plain = 0;
-for (const f of fiches) {
+for (const f of all) {
 	// Chaque zone se lit seule : un lien dans « Pour aller plus loin » ne dispense pas les autres.
 	const memo = memoText(f.data);
-	const unlinked = (text, linked) => plainMentions(text, concepts, f.concept.id).filter((m) => !linked.includes(m.id));
+	const unlinked = (text, linked) => plainMentions(text, f.english ? concepts.map((c) => ({ ...c, fr: undefined })) : concepts, f.concept.id).filter((m) => !linked.includes(m.id));
 	const inMemo = unlinked(memo, refsInMemo(memo));
 	const inBody = unlinked(f.body, refsInBody(f.body));
 	if (inMemo.length + inBody.length === 0) continue;

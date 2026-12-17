@@ -7,12 +7,13 @@
  * tout seul à la publication. Id inconnu : le build échoue.
  */
 import { getConcept } from '../lib/catalog';
+import { localeOf, ui } from '../lib/ui';
 
 interface Props {
 	id: string;
 }
 const { id } = Astro.props;
-const concept = await getConcept(id);
+const concept = await getConcept(localeOf(Astro.url), id);
 if (!concept) throw new Error(`<Ref id="${id}"> : concept absent du catalogue`);
 const text = Astro.slots.has('default') ? await Astro.slots.render('default') : concept.title;
 ---
@@ -20,5 +21,5 @@ const text = Astro.slots.has('default') ? await Astro.slots.render('default') : 
 {concept.entry ? (
 	<a href={concept.href} class="ref" set:html={text} />
 ) : (
-	<span class="planned" title="Fiche prévue, pas encore écrite" set:html={text} />
+	<span class="planned" title={ui[localeOf(Astro.url)].planned} set:html={text} />
 )}

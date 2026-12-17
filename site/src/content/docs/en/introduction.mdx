@@ -1,0 +1,44 @@
+---
+title: Introduction
+description: What this site is, how it is organized, and where to start.
+translationOf: "ae1537cb2f9a"
+---
+import LevelsTable from '../../../components/LevelsTable.astro';
+
+**Campus Software is a reference for choosing an architecture and applying the right patterns.** It is not a course to follow in order: each page stands on its own and takes a few minutes, right when the question comes up. You can also wander around to learn.
+
+## What you will find here
+
+Short pages, one per concept: a principle, an architecture style, a pattern. Each one answers the same questions:
+
+- **What is it?** A one-sentence definition.
+- **When should I use it, and when should I avoid it?** Concrete signals.
+- **What does it look like?** A real case, in pseudocode, then in TypeScript, Java, Python and Rust, with React or Spring when that is where you meet it.
+- **What does it cost?** The trade-offs, the pitfalls, and the concepts it gets confused with.
+
+The layout is explained in [How to read a page](../about/).
+
+## How it is organized
+
+Pages are sorted by **zoom level**, from the widest to the closest:
+
+<LevelsTable />
+
+The levels build on each other: an architecture style (level 2) rests on principles (level 0) and is carried out with patterns (level 3). Pages link to each other: click a concept to open its page.
+
+## Where to start
+
+- **You have a specific problem** (“my tests need a database”, “this service keeps growing”): [By problem](../problems/).
+- **You are torn between two approaches**: [Compare](../compare/).
+- **You want the big picture**: [Explore the map](../explore/), or use the levels in the menu.
+- **You are new to the subject**: start with the Fundamentals, then hexagonal or layered architecture at the Application level.
+
+## What we commit to
+
+- **Accuracy first.** Every claim comes from a source we have read (book, original article, official documentation), listed at the bottom of the page and in the [Bibliography](../bibliography/). What cannot be verified is not written.
+- **Code that works.** The main examples are compiled and tested, in a style natural to each language.
+- **No dogma.** Every page also says when **not** to use the concept.
+
+## A work in progress
+
+Not every page on the map has been written yet. The site started in French, and the English version is catching up: a page that has not been translated yet is shown in French, with a notice at the top.

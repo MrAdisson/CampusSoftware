@@ -77,6 +77,19 @@ Même gabarit, avec ces différences :
 - **Code** : dans les 4 langages quand un « avant / après » court éclaire le principe ou quand le langage change quelque chose. Pas de code pour un concept d'organisation ou un théorème ; un schéma ou un tableau vaut mieux. Une petite simulation testée est bienvenue pour un comportement (doublon, message perdu, lecture périmée).
 - Dossiers : `examples/patterns/<langage>/…/principles/` et `…/distributed/`, selon les chemins du §3.
 
+### Les deux langues
+
+Une nouvelle fiche s'écrit **en français et en anglais**, dans le même commit (décision : [ADR 0006](adr/0006-bilingual-site.md)). Modèle : `patterns/modern/plugin.mdx` et `en/patterns/modern/plugin.mdx`.
+
+1. Écrire et vérifier la fiche française d'abord : c'est elle qui fait référence.
+2. La traduire dans `site/src/content/docs/en/`, au même chemin. Le frontmatter ne garde que le texte (`title`, `description`, `aka`, `tldr`, `signals`, `useWhen`, `avoidWhen`, `seenIn`) et `notes`, la note de chaque relation par id. Le reste est repris du français.
+3. Même plan, même nombre de puces et de lignes de tableau, même code. Dans le code, seuls les commentaires et les textes entre guillemets se traduisent.
+4. Traduire le **sens** : un anglais simple et direct, pas un calque. Une citation reprend le **texte original** de la source, pas la traduction de sa traduction.
+5. Pour les sources de la fiche, ajouter `noteEn` (et `titleEn`, `authorEn` s'ils contiennent du français) dans `sources.yaml`. Un nouveau sigle va dans `acronyms.yaml` **et** `acronyms.en.yaml`.
+6. Relire l'anglais face au français, puis `pnpm --filter site i18n --stamp patterns/modern/plugin`.
+
+**Noms en anglais partout** : dossiers, fichiers, adresses, identifiants, noms de fonctions de test. Le français reste pour les textes et les commentaires.
+
 ## 5. Vérifications
 
 ```sh
@@ -84,7 +97,7 @@ Même gabarit, avec ces différences :
 (cd examples/patterns/java && ./gradlew test)
 (cd examples/patterns/python && uv run pytest && uv run ruff check . && uv run ruff format --check .)
 (cd examples/patterns/rust && cargo test && cargo clippy --all-targets -- -D warnings && cargo fmt --check)
-pnpm refs --strict && pnpm build
+pnpm snippets --check && pnpm --filter site i18n --strict && pnpm refs --strict && pnpm build && pnpm --filter site links
 ```
 
 Vérifier les codes de sortie, pas seulement la fin de l'affichage. Ne jamais lancer `npx <paquet>` pour un outil qui n'est pas dans le dépôt.

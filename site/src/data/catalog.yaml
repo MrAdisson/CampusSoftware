@@ -16,10 +16,13 @@ levels:
   - id: fundamentals
     num: 0
     label: Fondamentaux
+    labelEn: "Fundamentals"
     zoom: Les principes valables à tous les niveaux
+    zoomEn: "Principles that hold at every level"
     families:
       - id: principles
         label: Principes de conception
+        labelEn: "Design principles"
         items:
           - { id: separation-of-concerns, title: Separation of Concerns, fr: Séparation des responsabilités, usage: essential }
           - { id: coupling-cohesion, title: Coupling & Cohesion, fr: Couplage et cohésion, usage: essential }
@@ -35,11 +38,13 @@ levels:
           - { id: tell-dont-ask, title: "Tell, Don't Ask", usage: common }
       - id: qualities
         label: Qualités et organisation
+        labelEn: "Qualities and organization"
         items:
           - { id: architecture-characteristics, title: Architecture Characteristics, fr: Caractéristiques d'architecture (« -ilities »), usage: essential }
           - { id: conways-law, title: Conway's Law, fr: Loi de Conway, usage: essential }
       - id: distributed
         label: Réalités du distribué
+        labelEn: "Realities of distributed systems"
         items:
           - { id: fallacies-of-distributed-computing, title: Fallacies of Distributed Computing, fr: Les 8 illusions du distribué, usage: essential }
           - { id: cap-pacelc, title: CAP & PACELC, usage: common }
@@ -50,10 +55,13 @@ levels:
   - id: system
     num: 1
     label: Système
+    labelEn: "System"
     zoom: Comment un système se découpe en services déployés séparément, et comment ils communiquent
+    zoomEn: "How a system is split into separately deployed services, and how they communicate"
     families:
       - id: styles
         label: Styles d'architecture système
+        labelEn: "System architecture styles"
         items:
           - { id: monolith, title: Monolith, fr: Monolithe, usage: essential }
           - { id: modular-monolith, title: Modular Monolith, fr: Monolithe modulaire, usage: essential, alsoIn: [app] }
@@ -71,6 +79,7 @@ levels:
           - { id: soa, title: Service-Oriented Architecture (SOA), usage: historical }
       - id: communication
         label: Communication et intégration
+        labelEn: "Communication and integration"
         items:
           - { id: api-gateway, title: API Gateway, usage: essential }
           - { id: publish-subscribe, title: Publish-Subscribe, usage: essential }
@@ -88,6 +97,7 @@ levels:
           - { id: claim-check, title: Claim Check, usage: specialized }
       - id: api
         label: Styles d'API
+        labelEn: "API styles"
         items:
           - { id: rest, title: REST, usage: essential }
           - { id: api-versioning, title: API Versioning & Compatibility, fr: Versioning et compatibilité, usage: essential }
@@ -98,6 +108,7 @@ levels:
           - { id: async-api, title: Message-Based APIs (AsyncAPI), usage: specialized }
       - id: data
         label: Données
+        labelEn: "Data"
         items:
           - { id: database-per-service, title: Database per Service, usage: essential }
           - { id: cqrs, title: CQRS, usage: essential, alsoIn: [app] }
@@ -116,6 +127,7 @@ levels:
           - { id: event-sourcing, title: Event Sourcing, usage: specialized }
       - id: resilience
         label: Résilience
+        labelEn: "Resilience"
         items:
           - { id: timeout, title: Timeout, usage: essential }
           - { id: retry, title: Retry (backoff & jitter), usage: essential }
@@ -128,12 +140,14 @@ levels:
           - { id: leader-election, title: Leader Election, usage: specialized }
       - id: migration
         label: Migration et modernisation
+        labelEn: "Migration and modernization"
         items:
           - { id: strangler-fig, title: Strangler Fig, usage: essential }
           - { id: branch-by-abstraction, title: Branch by Abstraction, usage: common }
           - { id: parallel-run, title: Parallel Run, usage: specialized }
       - id: ops
         label: Déploiement et exploitation
+        labelEn: "Deployment and operations"
         items:
           - { id: twelve-factor, title: The Twelve-Factor App, usage: essential }
           - { id: feature-flags, title: Feature Flags, usage: essential }
@@ -144,6 +158,7 @@ levels:
           - { id: slo-error-budget, title: SLO & Error Budget, usage: common }
       - id: security
         label: Sécurité
+        labelEn: "Security"
         items:
           - { id: federated-identity, title: Federated Identity (OAuth 2 / OIDC), usage: essential }
           - { id: secrets-management, title: Secrets Management, usage: essential }
@@ -154,10 +169,13 @@ levels:
   - id: app
     num: 2
     label: Application
+    labelEn: "Application"
     zoom: Comment on organise le code à l'intérieur d'une application
+    zoomEn: "How code is organized inside one application"
     families:
       - id: styles
         label: Styles d'architecture applicative
+        labelEn: "Application architecture styles"
         items:
           - { id: layered, title: Layered Architecture, fr: Architecture en couches, usage: essential }
           - { id: mvc, title: MVC · MVP · MVVM, usage: essential }
@@ -169,6 +187,7 @@ levels:
           - { id: unidirectional-data-flow, title: Unidirectional Data Flow (Flux · Redux · MVU), usage: common }
       - id: organization
         label: Organisation du code
+        labelEn: "Code organization"
         items:
           - { id: package-by-feature, title: Package by Feature vs by Layer, usage: essential }
           - { id: module-boundaries, title: Module Boundaries (public API vs internal), fr: Frontières de modules, usage: essential }
@@ -179,10 +198,13 @@ levels:
   - id: patterns
     num: 3
     label: Code
+    labelEn: "Code"
     zoom: Comment collaborent les classes, les fonctions et les modules
+    zoomEn: "How classes, functions and modules work together"
     families:
       - id: gof-creational
         label: GoF · Créationnels
+        labelEn: "GoF · Creational"
         items:
           - { id: factory-method, title: Factory Method, usage: essential }
           - { id: builder, title: Builder, usage: essential }
@@ -191,6 +213,7 @@ levels:
           - { id: prototype, title: Prototype, usage: specialized }
       - id: gof-structural
         label: GoF · Structurels
+        labelEn: "GoF · Structural"
         items:
           - { id: adapter, title: Adapter, usage: essential }
           - { id: decorator, title: Decorator, usage: essential }
@@ -201,6 +224,7 @@ levels:
           - { id: flyweight, title: Flyweight, usage: specialized }
       - id: gof-behavioral
         label: GoF · Comportementaux
+        labelEn: "GoF · Behavioral"
         items:
           - { id: strategy, title: Strategy, fr: Stratégie, usage: essential }
           - { id: observer, title: Observer, usage: essential }
@@ -215,6 +239,7 @@ levels:
           - { id: interpreter, title: Interpreter, usage: specialized }
       - id: enterprise
         label: Enterprise (PoEAA)
+        labelEn: "Enterprise (PoEAA)"
         items:
           - { id: repository, title: Repository, usage: essential }
           - { id: service-layer, title: Service Layer, usage: essential }
@@ -233,6 +258,7 @@ levels:
           - { id: table-module, title: Table Module, usage: historical }
       - id: ddd
         label: DDD tactique
+        labelEn: "Tactical DDD"
         items:
           - { id: ubiquitous-language, title: Ubiquitous Language, fr: Langage omniprésent, usage: essential }
           - { id: entity, title: Entity, usage: essential }
@@ -243,6 +269,7 @@ levels:
           - { id: specification, title: Specification, usage: common }
       - id: modern
         label: Modernes et transverses
+        labelEn: "Modern and cross-cutting"
         items:
           - { id: dependency-injection, title: Dependency Injection, usage: essential }
           - { id: result-type, title: Result / Either, fr: Gestion d'erreurs par valeur, usage: essential }
@@ -258,6 +285,7 @@ levels:
           - { id: object-pool, title: Object Pool, usage: specialized }
       - id: concurrency
         label: Concurrence
+        labelEn: "Concurrency"
         items:
           - { id: future-promise, title: "Futures, Promises & async/await", usage: essential }
           - { id: producer-consumer, title: Producer-Consumer, usage: essential }
@@ -270,6 +298,7 @@ levels:
           - { id: active-object, title: Active Object, usage: specialized }
       - id: idioms-ts
         label: Idiomes TypeScript
+        labelEn: "TypeScript idioms"
         items:
           - { id: discriminated-unions, title: Discriminated Unions, usage: essential }
           - { id: exhaustive-checks, title: Exhaustiveness Checking (never), usage: common }
@@ -277,6 +306,7 @@ levels:
           - { id: module-pattern, title: Module Pattern, usage: common }
       - id: idioms-java
         label: Idiomes Java
+        labelEn: "Java idioms"
         items:
           - { id: static-factory, title: Static Factory Methods, usage: essential }
           - { id: records, title: Records, usage: essential }
@@ -286,6 +316,7 @@ levels:
           - { id: enum-singleton, title: Enum Singleton, usage: common }
       - id: idioms-python
         label: Idiomes Python
+        labelEn: "Python idioms"
         items:
           - { id: context-manager, title: Context Managers, usage: essential }
           - { id: python-decorators, title: Decorators (Python), usage: essential }
@@ -296,6 +327,7 @@ levels:
           - { id: prebound-method, title: Prebound Method, usage: specialized }
       - id: idioms-rust
         label: Idiomes Rust
+        labelEn: "Rust idioms"
         items:
           - { id: newtype, title: Newtype, usage: essential }
           - { id: raii-guards, title: RAII Guards, usage: essential }
@@ -307,6 +339,7 @@ levels:
           - { id: fold, title: Fold, usage: specialized }
       - id: anti-patterns
         label: Anti-patterns
+        labelEn: "Anti-patterns"
         items:
           - { id: big-ball-of-mud, title: Big Ball of Mud, usage: essential }
           - { id: god-object, title: God Object, usage: essential }
@@ -322,10 +355,13 @@ levels:
   - id: ux
     num: 4
     label: Interface et UX
+    labelEn: "Interface and UX"
     zoom: "Ce que l'utilisateur voit, comprend et manipule"
+    zoomEn: "What the user sees, understands and handles"
     families:
       - id: heuristics
         label: Heuristiques et principes
+        labelEn: "Heuristics and principles"
         items:
           - { id: nielsen-heuristics, title: Nielsen's 10 Usability Heuristics, fr: Les 10 heuristiques de Nielsen, usage: essential }
           - { id: norman-principles, title: "Affordances, Signifiers & Feedback", fr: Principes de Norman, usage: essential }
@@ -333,6 +369,7 @@ levels:
           - { id: heuristic-evaluation, title: Heuristic Evaluation, fr: Évaluation heuristique, usage: common }
       - id: laws
         label: Lois et perception
+        labelEn: "Laws and perception"
         items:
           - { id: gestalt-principles, title: Gestalt Principles, fr: Principes de la Gestalt, usage: essential }
           - { id: cognitive-load, title: Cognitive Load, fr: Charge cognitive, usage: essential }
@@ -347,6 +384,7 @@ levels:
           - { id: millers-law, title: Miller's Law, fr: "Loi de Miller (7 ± 2)", usage: historical }
       - id: interaction
         label: Patterns d'interaction
+        labelEn: "Interaction patterns"
         items:
           - { id: progressive-disclosure, title: Progressive Disclosure, fr: Divulgation progressive, usage: essential }
           - { id: undo-over-confirmation, title: Undo over Confirmation, fr: Annuler plutôt que confirmer, usage: essential }
@@ -364,6 +402,7 @@ levels:
           - { id: command-palette, title: Command Palette, fr: Palette de commandes, usage: specialized }
       - id: accessibility
         label: Accessibilité
+        labelEn: "Accessibility"
         items:
           - { id: wcag, title: WCAG (POUR), fr: Règles d'accessibilité du W3C, usage: essential }
           - { id: semantic-html, title: Semantic HTML first, fr: HTML sémantique d'abord, usage: essential }
@@ -372,6 +411,7 @@ levels:
           - { id: color-contrast, title: Color Contrast, fr: Contraste des couleurs, usage: common }
       - id: design-systems
         label: Design systems
+        labelEn: "Design systems"
         items:
           - { id: design-system, title: Design System, usage: essential }
           - { id: design-tokens, title: Design Tokens, usage: common }
@@ -380,6 +420,7 @@ levels:
           - { id: platform-guidelines, title: "Platform Guidelines (Material, HIG)", fr: Guides des plateformes, usage: common }
       - id: anti-patterns
         label: Anti-patterns
+        labelEn: "Anti-patterns"
         items:
           - { id: deceptive-patterns, title: Deceptive Patterns, fr: Dark patterns, usage: essential }
           - { id: warning-fatigue, title: Warning Fatigue, fr: Avertissements à répétition, usage: common }
@@ -387,10 +428,13 @@ levels:
   - id: ai
     num: 5
     label: Applications IA
+    labelEn: "AI applications"
     zoom: Construire des applications avec des LLM, du système au code
+    zoomEn: "Building applications with LLMs, from system to code"
     families:
       - id: architecture
         label: Architecture d'une app LLM
+        labelEn: "Architecture of an LLM app"
         items:
           - { id: llm-gateway, title: LLM Gateway, usage: essential }
           - { id: llm-observability, title: LLM Observability, usage: essential }
@@ -401,6 +445,7 @@ levels:
           - { id: async-llm-jobs, title: Long-Running LLM Jobs, usage: common }
       - id: rag
         label: RAG et connaissance
+        labelEn: "RAG and knowledge"
         items:
           - { id: rag, title: Retrieval-Augmented Generation, usage: essential }
           - { id: chunking-indexing, title: Chunking & Indexing, usage: essential }
@@ -408,6 +453,7 @@ levels:
           - { id: reranking, title: Reranking, usage: common }
       - id: agents
         label: Workflows et agents
+        labelEn: "Workflows and agents"
         items:
           - { id: prompt-chaining, title: Prompt Chaining, usage: essential }
           - { id: tool-use-mcp, title: Tool Use & MCP, usage: essential }
@@ -418,6 +464,7 @@ levels:
           - { id: evaluator-optimizer, title: Evaluator-Optimizer, usage: common }
       - id: quality
         label: Qualité et sûreté
+        labelEn: "Quality and safety"
         items:
           - { id: guardrails, title: Guardrails, usage: essential }
           - { id: evals, title: Evals (offline & online), usage: essential }
@@ -426,10 +473,13 @@ levels:
   - id: decide
     num: 6
     label: Décider et documenter
+    labelEn: "Decide and document"
     zoom: La méthode pour choisir, justifier et garder la trace
+    zoomEn: "The method for choosing, justifying and keeping a record"
     families:
       - id: method
         label: Méthode
+        labelEn: "Method"
         items:
           - { id: tradeoff-analysis, title: Trade-off Analysis, fr: Analyse de compromis, usage: essential }
           - { id: adr, title: Architecture Decision Record (ADR), usage: essential }

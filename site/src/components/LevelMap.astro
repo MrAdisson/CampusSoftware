@@ -1,6 +1,7 @@
 ---
 /** Carte d'un niveau : toutes ses familles, toutes ses fiches (écrites ou prévues). */
-import { getConcepts, levels, USAGE_LABEL, USAGE_ORDER } from '../lib/catalog';
+import { getConcepts, getLevels, USAGE_ORDER } from '../lib/catalog';
+import { localeOf, ui } from '../lib/ui';
 import ConceptTile from './ConceptTile.astro';
 import Inline from './Inline.astro';
 
@@ -11,9 +12,11 @@ interface Props {
 	headingLevel?: 2 | 3;
 }
 const { level: levelId, compact = false, headingLevel = 2 } = Astro.props;
-const level = levels.find((l) => l.id === levelId);
+const locale = localeOf(Astro.url);
+const t = ui[locale];
+const level = getLevels(locale).find((l) => l.id === levelId);
 if (!level) throw new Error(`Niveau inconnu : ${levelId}`);
-const concepts = (await getConcepts()).filter((c) => c.level.id === levelId);
+const concepts = (await getConcepts(locale)).filter((c) => c.level.id === levelId);
 const H = `h${headingLevel}` as 'h2' | 'h3';
 ---
 
@@ -21,9 +24,9 @@ const H = `h${headingLevel}` as 'h2' | 'h3';
 	{!compact && (
 		<p class="legend">
 			{USAGE_ORDER.map((u) => (
-				<span><span class={`dot usage-${u}`} /> {USAGE_LABEL[u]}</span>
+				<span><span class={`dot usage-${u}`} /> {t.usage[u]}</span>
 			))}
-			<span><span class="dot planned-dot" /> Fiche prévue</span>
+			<span><span class="dot planned-dot" /> {t.plannedLegend}</span>
 		</p>
 	)}
 	{level.families.map((family) => {

@@ -6,6 +6,7 @@ import { getCollection, type CollectionEntry } from 'astro:content';
 import { parse } from 'yaml';
 import catalogRaw from '../data/catalog.yaml?raw';
 import sourcesRaw from '../data/sources.yaml?raw';
+import { type Locale, localePath } from './ui';
 
 export type Usage = 'essential' | 'common' | 'specialized' | 'historical';
 
@@ -34,7 +35,10 @@ export interface Concept extends CatalogItem {
 	level: Level;
 	family: Family;
 	href: string;
+	/** La fiche dans la langue demandée, sinon la française. */
 	entry?: CollectionEntry<'docs'>;
+	/** Faux quand `entry` est la fiche française, faute de traduction. */
+	translated: boolean;
 }
 
 export interface Source {
@@ -46,47 +50,34 @@ export interface Source {
 	type: 'article' | 'book' | 'doc' | 'case-study' | 'talk';
 	origin?: boolean;
 	note?: string;
+	titleEn?: string;
+	authorEn?: string;
+	noteEn?: string;
 }
 
 export const USAGE_ORDER: Usage[] = ['essential', 'common', 'specialized', 'historical'];
-export const USAGE_LABEL: Record<Usage, string> = {
-	essential: 'Essentiel',
-	common: 'Courant',
-	specialized: 'Spécialisé',
-	historical: 'Historique',
-};
-export const CONTEXT_LABEL: Record<string, string> = {
-	frontend: 'Front',
-	backend: 'Back',
-	data: 'Données',
-	infra: 'Infra',
-	library: 'Bibliothèque / SDK',
-	mobile: 'Mobile',
-	ai: 'IA',
-};
-export const RELATION_LABEL: Record<string, string> = {
-	alternative: 'Alternatives',
-	'combined-with': 'Souvent combiné avec',
-	'evolves-to': 'Évolue vers',
-	'confused-with': 'Souvent confondu avec',
-	specializes: 'Cas particulier de',
-	'part-of': 'Fait partie de',
-};
 export const RELATIONS_ORDER = ['alternative', 'confused-with', 'combined-with', 'evolves-to', 'specializes', 'part-of'];
-export const SOURCE_TYPE_LABEL: Record<Source['type'], string> = {
-	article: 'Articles',
-	book: 'Livres',
-	doc: 'Documentation de référence',
-	'case-study': 'Retours d’expérience',
-	talk: 'Conférences',
-};
+const SOURCE_TYPES: Source['type'][] = ['article', 'book', 'doc', 'case-study', 'talk'];
 
-export const levels: Level[] = parse(catalogRaw).levels;
+type Raw<T> = T & { labelEn: string; zoomEn?: string };
+const raw: Raw<Level>[] = parse(catalogRaw).levels;
+const localized = (locale: Locale): Level[] =>
+	raw.map((l) => ({
+		...l,
+		label: locale === 'en' ? l.labelEn : l.label,
+		zoom: locale === 'en' ? l.zoomEn! : l.zoom,
+		families: (l.families as Raw<Family>[]).map((f) => ({ ...f, label: locale === 'en' ? f.labelEn : f.label })),
+	}));
+for (const l of raw)
+	for (const x of [l, ...(l.families as Raw<Family>[])]) if (!x.labelEn) throw new Error(`catalog.yaml, « ${x.id} » : labelEn manquant`);
+const levelsByLocale: Record<Locale, Level[]> = { fr: localized('fr'), en: localized('en') };
+/** Les niveaux et leurs familles, dans une langue. */
+export const getLevels = (locale: Locale) => levelsByLocale[locale];
 
 /** Garde-fou : une virgule non protégée dans un `{ ... }` YAML crée des clés parasites. */
 const ITEM_KEYS = new Set(['id', 'title', 'fr', 'usage', 'alsoIn']);
 const seen = new Set<string>();
-for (const level of levels)
+for (const level of raw)
 	for (const family of level.families)
 		for (const item of family.items) {
 			const extra = Object.keys(item).filter((k) => !ITEM_KEYS.has(k));
@@ -99,46 +90,76 @@ for (const level of levels)
 const sourcesMap: Record<string, Omit<Source, 'id'>> = parse(sourcesRaw);
 export const sources: Source[] = Object.entries(sourcesMap).map(([id, s]) => ({ id, ...s }));
 for (const s of sources)
-	if (!s.title || !s.author || !s.url || !(s.type in SOURCE_TYPE_LABEL))
-		throw new Error(`sources.yaml, « ${s.id} » : il faut title, author, url et un type connu (${Object.keys(SOURCE_TYPE_LABEL).join(', ')})`);
+	if (!s.title || !s.author || !s.url || !SOURCE_TYPES.includes(s.type))
+		throw new Error(`sources.yaml, « ${s.id} » : il faut title, author, url et un type connu (${SOURCE_TYPES.join(', ')})`);
+/** Une source dans une langue. Une note pas encore traduite est masquée, plutôt qu'affichée en français. */
+export const localizeSource = (s: Source, locale: Locale): Source =>
+	locale === 'fr' ? s : { ...s, title: s.titleEn ?? s.title, author: s.authorEn ?? s.author, note: s.noteEn };
 export const sourceById = new Map(sources.map((s) => [s.id, s]));
 
 /** Préfixe une URL interne par le chemin de base du site (GitHub Pages : /CampusSoftware/). */
 export const withBase = (path: string) => `${import.meta.env.BASE_URL.replace(/\/$/, '')}${path}`;
 
-export const levelHref = (level: string) => withBase(`/${level}/`);
-export const familyHref = (level: string, family: string) => withBase(`/${level}/#${family}`);
-export const conceptHref = (level: string, family: string, id: string) => withBase(`/${level}/${family}/${id}/`);
+/** La même chose pour une page du site, dans une langue : `pageHref('en', '/explore/')`. */
+export const pageHref = (locale: Locale, path: string) => withBase(`${localePath(locale)}${path}`);
+export const levelHref = (locale: Locale, level: string) => pageHref(locale, `/${level}/`);
+export const familyHref = (locale: Locale, level: string, family: string) => pageHref(locale, `/${level}/#${family}`);
 
 const byUsage = (a: CatalogItem, b: CatalogItem) =>
 	USAGE_ORDER.indexOf(a.usage) - USAGE_ORDER.indexOf(b.usage) || a.title.localeCompare(b.title);
 
-let cache: Concept[] | undefined;
+type Entry = CollectionEntry<'docs'>;
+/**
+ * Une fiche traduite ne contient que du texte. Ce qui ne dépend pas de la langue (sources,
+ * relations, grille de compromis, contextes, fichiers de code) vient de la fiche française.
+ */
+function merge(fr: Entry, en: Entry): Entry {
+	const { notes } = en.data;
+	const related = fr.data.related.map((r) => {
+		if (r.note && !notes[r.id]) throw new Error(`${en.id} : note manquante pour la relation « ${r.id} »`);
+		return { ...r, note: notes[r.id] };
+	});
+	const { contexts, tradeoffs, code, runnable, sources } = fr.data;
+	return { ...en, data: { ...en.data, related, contexts, tradeoffs, code, runnable, sources } };
+}
+
+const cache: Partial<Record<Locale, Promise<Concept[]>>> = {};
 
 /** Tous les concepts du catalogue, triés selon la règle d'organisation (usage puis alphabétique). */
-export async function getConcepts(): Promise<Concept[]> {
-	if (cache) return cache;
-	const entries = await getCollection('docs');
-	const byPath = new Map(entries.map((e) => [e.id, e]));
-	cache = levels.flatMap((level) =>
+export function getConcepts(locale: Locale): Promise<Concept[]> {
+	return (cache[locale] ??= load(locale));
+}
+
+async function load(locale: Locale): Promise<Concept[]> {
+	const byPath = new Map((await getCollection('docs')).map((e) => [e.id, e]));
+	return getLevels(locale).flatMap((level) =>
 		level.families.flatMap((family) =>
-			[...family.items].sort(byUsage).map((item) => ({
-				...item,
-				level,
-				family,
-				href: conceptHref(level.id, family.id, item.id),
-				entry: byPath.get(`${level.id}/${family.id}/${item.id}`),
-			})),
+			[...family.items].sort(byUsage).map((item) => {
+				const path = `${level.id}/${family.id}/${item.id}`;
+				const fr = byPath.get(path);
+				const own = locale === 'fr' ? undefined : byPath.get(`${locale}/${path}`);
+				if (own && !fr) throw new Error(`${own.id} : pas de fiche française correspondante`);
+				return {
+					...item,
+					// `fr` est l'autre nom du concept en français : il n'a pas sa place sur le site anglais.
+					fr: locale === 'fr' ? item.fr : undefined,
+					level,
+					family,
+					href: pageHref(locale, `/${path}/`),
+					entry: fr && own ? merge(fr, own) : fr,
+					translated: locale === 'fr' || Boolean(own),
+				};
+			}),
 		),
 	);
-	return cache;
 }
 
-export async function getConcept(id: string): Promise<Concept | undefined> {
-	return (await getConcepts()).find((c) => c.id === id);
+export async function getConcept(locale: Locale, id: string): Promise<Concept | undefined> {
+	return (await getConcepts(locale)).find((c) => c.id === id);
 }
 
-/** Retrouve le concept qui correspond à une page (id de collection = chemin). */
-export async function conceptForEntry(entryId: string): Promise<Concept | undefined> {
-	return (await getConcepts()).find((c) => `${c.level.id}/${c.family.id}/${c.id}` === entryId);
+/** Retrouve le concept qui correspond à une page (id de collection = chemin, avec la langue). */
+export async function conceptForEntry(locale: Locale, entryId: string): Promise<Concept | undefined> {
+	const path = entryId.replace(/^en\//, '');
+	return (await getConcepts(locale)).find((c) => `${c.level.id}/${c.family.id}/${c.id}` === path);
 }

@@ -1,0 +1,10 @@
+---
+/** La phrase qui décrit un niveau, lue dans le catalogue : la même partout, dans la langue de la page. */
+import Inline from './Inline.astro';
+import { getLevels } from '../lib/catalog';
+import { localeOf } from '../lib/ui';
+
+const { level } = Astro.props as { level: string };
+---
+
+<p class="level-zoom"><Inline text={getLevels(localeOf(Astro.url)).find((l) => l.id === level)!.zoom} /></p>
