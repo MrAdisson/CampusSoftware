@@ -2550,3 +2550,16 @@ aws-rds-read-replicas:
   url: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html
   type: doc
   note: Réplication asynchrone ; charges majoritairement en lecture
+richardson-database-per-service:
+  title: "Pattern: Database per service"
+  author: Chris Richardson (microservices.io)
+  url: https://microservices.io/patterns/data/database-per-service.html
+  type: doc
+  origin: true
+  note: Tables privées, schéma ou serveur par service ; transactions et jointures entre services difficiles
+azure-microservices-data:
+  title: Data considerations for microservices (Azure Architecture Center)
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/architecture/microservices/design/data-considerations
+  type: doc
+  note: « Two services shouldn't share a data store »

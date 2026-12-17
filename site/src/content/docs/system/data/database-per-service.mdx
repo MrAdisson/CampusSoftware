@@ -1,0 +1,94 @@
+---
+title: Database per Service
+description: "Chaque service possède ses données et en est le seul accès : les autres services passent par son API ou ses événements, jamais directement par ses tables."
+aka: [Base de données par service, Données privées par service]
+tldr: "Tant que deux services lisent les mêmes tables, ils sont couplés : changer une colonne casse l'autre, et ils ne se déploient plus séparément. On rend les données de chaque service privées (tables, schéma ou serveur dédiés). Le prix : plus de jointures entre services, ni de transaction commune ; on passe par des API, des vues répliquées et des sagas."
+signals:
+  - "Un service lit ou écrit directement les tables d'un autre"
+  - "Une migration de schéma oblige à coordonner le déploiement de plusieurs services"
+  - "Des « microservices » qui partagent une seule base et ne peuvent pas évoluer séparément"
+useWhen:
+  - "Des services qui doivent être développés, déployés et dimensionnés indépendamment"
+  - "Des équipes autonomes, chacune responsable de son domaine et de ses données"
+  - "Des besoins de stockage différents selon les services (relationnel, document, recherche)"
+avoidWhen:
+  - "Un monolithe, même modulaire : des schémas séparés par module suffisent souvent, sans multiplier les serveurs"
+  - "Des services dont les données sont si liées qu'on fait sans cesse des jointures entre eux : la frontière est peut-être mal placée"
+contexts: [backend, data, infra]
+seenIn:
+  - where: microservices.io
+    how: "Chris Richardson distingue trois niveaux : tables privées par service, schéma par service, serveur par service ; les deux premiers ont le coût le plus faible."
+  - where: Architectures microservices
+    how: "Le service des réservations publie un événement ; le service de facturation garde sa propre copie des informations dont il a besoin."
+tradeoffs:
+  team_autonomy: 5
+  deployability: 5
+  data_consistency: 2
+  simplicity: 2
+  operational_simplicity: 2
+related:
+  - { id: microservices, rel: part-of, note: "sans données privées, l'indépendance des services n'est qu'apparente" }
+  - { id: saga, rel: combined-with, note: "les opérations qui touchent plusieurs services passent par une saga" }
+  - { id: cqrs, rel: combined-with, note: "les vues qui combinent les données de plusieurs services sont des modèles de lecture alimentés par événements" }
+  - { id: distributed-monolith, rel: alternative, note: "des services qui partagent une base forment souvent un monolithe distribué" }
+  - { id: information-hiding, rel: specializes, note: "le schéma d'un service est un détail d'implémentation, caché derrière son API" }
+  - { id: event-carried-state-transfer, rel: combined-with, note: "les événements transportent les données que les autres services gardent en copie" }
+sources: [richardson-database-per-service, azure-microservices-data]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : la table partagée
+
+L'hôtel a découpé son application en services : réservations, facturation, fidélité. Mais tous lisent la même base. La facturation fait une jointure sur `bookings` et `guests` ; la fidélité met à jour `guests.points` directement.
+
+Le jour où l'équipe des réservations renomme `bookings.check_in` en `bookings.arrival_date`, la facturation casse en production. Il faut désormais coordonner chaque migration entre trois équipes, et déployer les trois services ensemble. On a les inconvénients des microservices, sans leur indépendance.
+
+## La solution : des données privées
+
+Chris Richardson (*microservices.io*) : **garder les données persistantes de chaque service privées, accessibles seulement par son API**. Il décrit trois niveaux, avec une base relationnelle :
+
+| Niveau | Principe | Coût |
+|---|---|---|
+| **Tables privées par service** | chaque service possède ses tables, que lui seul utilise | le plus faible |
+| **Schéma par service** | chaque service a son propre schéma | faible, et les droits d'accès le garantissent |
+| **Serveur par service** | chaque service a son propre serveur de base | le plus élevé, mais l'isolation est totale |
+
+Le Centre d'architecture Azure formule la même règle : **deux services ne doivent pas partager un stockage de données** ; chacun gère le sien, que les autres ne peuvent pas atteindre directement.
+
+La règle tient dans les deux premiers niveaux aussi : ce n'est pas le nombre de serveurs qui compte, c'est qu'**aucun autre service ne touche aux tables**. Des droits d'accès par schéma le rendent vérifiable.
+
+```mermaid
+flowchart LR
+  subgraph R["Service Réservations"]
+    RA[API] --> RDB[(bookings)]
+  end
+  subgraph F["Service Facturation"]
+    FA[API] --> FDB[(invoices + copie des réservations)]
+  end
+  RA -->|"événement BookingConfirmed"| FA
+  F -. "jamais d'accès direct" .-x RDB
+```
+
+## Ce que ça change
+
+Richardson le dit sans détour : avec une base par service, **les transactions qui traversent plusieurs services ne sont pas simples**, et **les requêtes qui joignent des données réparties le sont encore moins**. Les réponses habituelles :
+
+- **Pour les écritures qui touchent plusieurs services** : une <Ref id="saga" />.
+- **Pour les lectures qui combinent plusieurs services** : appeler les API et assembler (simple, mais lent si on multiplie les appels), ou maintenir une vue de lecture alimentée par les événements des autres services (<Ref id="cqrs" />).
+- **Pour les données dont un service a souvent besoin** : en garder une copie locale, mise à jour par événements. La facturation garde les dates et le tarif de chaque réservation qu'elle facture.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : chaque service fait évoluer son schéma seul ; il peut choisir son type de stockage ; une base surchargée n'en ralentit qu'un.
+- **Payé** : plus de jointures ni de transactions communes ; des données dupliquées et cohérentes à terme ; plusieurs bases à exploiter (sauvegardes, migrations, supervision).
+- **Limite** : si deux services ont sans cesse besoin des données l'un de l'autre, la frontière est probablement mal placée. Les réunir peut être plus simple que de les faire dialoguer.
+
+## Pièges courants
+
+- **La « petite » vue partagée.** Une vue SQL accordée à un autre service « en lecture seule » recrée le couplage : le schéma ne peut plus changer librement.
+- **Les copies qu'on oublie de mettre à jour.** Une copie locale sans abonnement aux événements de la source devient fausse. Chaque copie a sa source et son mécanisme de mise à jour.
+- **Le rapport qui interroge toutes les bases.** Un outil d'analyse branché directement sur chaque base de service : on recrée l'accès direct par la bande. On alimente plutôt un entrepôt de données par événements ou par export.
+- **Séparer les données avant d'avoir séparé les responsabilités.** Découper la base selon les tables plutôt que selon les domaines produit des services qui s'appellent sans arrêt.
