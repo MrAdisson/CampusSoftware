@@ -1,0 +1,125 @@
+---
+title: Protocols (structural typing)
+description: "En Python, une façon de décrire ce qu'un objet doit savoir faire (ses méthodes et attributs) sans que sa classe ait à hériter de quoi que ce soit : tout objet qui a la bonne forme convient."
+aka: [Protocol, typing.Protocol, Typage structurel, Duck typing statique]
+tldr: "Python accepte déjà n'importe quel objet qui a la bonne méthode (*duck typing*). `Protocol` l'écrit dans les types : la fonction déclare la forme dont elle a besoin, et mypy ou pyright vérifient chaque appelant. La classe concrète n'importe rien et n'hérite de rien. Rien n'est vérifié à l'exécution, sauf demande explicite, et alors très partiellement."
+signals:
+  - "Une fonction sans annotation, avec un commentaire « tout objet qui a une méthode `send` »"
+  - "Une classe abstraite créée seulement pour annoter un paramètre"
+  - "Une classe d'une bibliothèque externe qui ferait l'affaire, mais qu'on ne peut pas faire hériter de la nôtre"
+useWhen:
+  - "Décrire ce dont une fonction a besoin, du côté de celui qui l'utilise"
+  - "Accepter des classes qu'on ne contrôle pas (SDK, bibliothèque standard)"
+  - "Injecter de faux objets dans les tests sans hériter d'une base"
+  - "Écrire les ports d'une [[hexagonal|architecture hexagonale]] en Python"
+avoidWhen:
+  - "Partager du code entre les implémentations : une classe abstraite (`ABC`) le permet, et refuse l'instanciation si une méthode manque"
+  - "Le projet n'utilise aucun vérificateur de types : le protocole n'est alors qu'une documentation"
+  - "Une seule fonction à décrire : `Callable[[Order], int]` suffit"
+contexts: [backend, library, data, ai]
+seenIn:
+  - where: Bibliothèque standard
+    how: "`Iterable`, `Sized`, `SupportsInt`, `SupportsIndex` : tout objet qui a `__iter__` est un `Iterable`, sans héritage."
+  - where: PEP 544 (Python 3.8)
+    how: "Introduit `typing.Protocol` ; le texte l'appelle « static duck typing », par opposition aux classes abstraites, dont il faut hériter explicitement ou auprès desquelles il faut s'enregistrer."
+  - where: Dans les autres langages
+    how: "Les interfaces de TypeScript et de Go sont structurelles de la même façon. Celles de Java et les traits de Rust demandent une déclaration explicite."
+tradeoffs:
+  flexibility: 5
+  testability: 5
+  boilerplate: 5
+  simplicity: 4
+related:
+  - { id: solid-isp, rel: combined-with, note: "chaque fonction déclare le petit protocole dont elle a besoin, pas une grosse interface commune" }
+  - { id: solid-dip, rel: combined-with, note: "le protocole est écrit du côté de celui qui l'utilise ; l'implémentation ne le connaît pas" }
+  - { id: solid-lsp, rel: combined-with, note: "le vérificateur contrôle les signatures, pas le comportement : la substitution reste à votre charge" }
+  - { id: dependency-injection, rel: combined-with, note: "les paramètres injectés sont typés par des protocoles" }
+  - { id: composition-over-inheritance, rel: combined-with, note: "du polymorphisme sans hiérarchie de classes" }
+  - { id: adapter, rel: combined-with, note: "quand la forme ne correspond pas, un adaptateur la fournit" }
+sources: [pep-544, python-typing-protocol, mypy-protocols]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : additionner des choses sans rapport
+
+La facture d'un séjour additionne des nuits, des consommations du minibar et des soins au spa. Trois classes, écrites par trois personnes, dont une vient d'une bibliothèque. Elles n'ont rien en commun, sauf un libellé et un montant.
+
+Sans types, la fonction marche mais ne dit pas ce qu'elle attend. Avec une classe abstraite `BillableBase`, il faudrait que les trois en héritent, y compris celle qu'on ne peut pas modifier.
+
+## La solution : décrire la forme
+
+```python title="invoice.py"
+from collections.abc import Iterable
+from dataclasses import dataclass
+from typing import Protocol
+
+
+class Billable(Protocol):
+    @property
+    def label(self) -> str: ...
+
+    def total_cents(self) -> int: ...
+
+
+def invoice_total(lines: Iterable[Billable]) -> int:
+    return sum(line.total_cents() for line in lines)
+
+
+@dataclass(frozen=True)
+class RoomNights:  # n'hérite de rien, n'importe pas Billable
+    label: str
+    rate_cents: int
+    nights: int
+
+    def total_cents(self) -> int:
+        return self.rate_cents * self.nights
+
+
+@dataclass(frozen=True)
+class Minibar:
+    label: str
+    prices_cents: tuple[int, ...]
+
+    def total_cents(self) -> int:
+        return sum(self.prices_cents)
+```
+
+`RoomNights` et `Minibar` conviennent parce qu'elles **ont la bonne forme**. Si une classe renvoie un `str` au lieu d'un `int`, mypy refuse l'appel et montre les deux signatures :
+
+```text title="mypy --strict"
+error: List item 0 has incompatible type "Broken"; expected "Billable"
+note: Following member(s) of "Broken" have conflicts:
+note:     Expected:
+note:         def total_cents(self) -> int
+note:     Got:
+note:         def total_cents(self) -> str
+```
+
+## Protocole ou classe abstraite ?
+
+| | `Protocol` | Classe abstraite (`ABC`) |
+|---|---|---|
+| Relation | par la forme (structurelle) | par déclaration (nominale) |
+| La classe concrète doit | avoir les bonnes méthodes | hériter, ou être enregistrée |
+| Erreur détectée | par le vérificateur de types | à l'instanciation, par Python |
+| Partage de code | possible, mais ce n'est pas le but | oui, c'est un usage courant |
+| Classes externes | oui | seulement avec `register()` |
+
+Règle simple : un **protocole** pour décrire ce qu'on **attend**, une **classe abstraite** pour fournir une **base commune** à compléter (<Ref id="template-method" />).
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : aucune dépendance de l'implémentation vers l'interface ; les classes externes conviennent telles quelles ; de faux objets de test en trois lignes.
+- **Payé** : la relation n'est écrite nulle part. En lisant `RoomNights`, rien n'indique qu'elle sert de `Billable`.
+- **Limite** : tout repose sur le vérificateur de types. S'il ne tourne pas en CI, un protocole ne garantit rien.
+
+## Pièges courants
+
+- **Croire que Python vérifie à l'exécution.** Passer un objet sans `total_cents` ne lève une erreur qu'au moment de l'appel. `@runtime_checkable` permet `isinstance(x, Billable)`, mais la documentation prévient : il contrôle seulement **la présence** des membres, pas leurs signatures ni leurs types, et il peut être étonnamment lent.
+- **L'attribut simple qui refuse les objets figés.** Avec `label: str` dans le protocole, une dataclass `frozen=True` est rejetée : mypy répond « *expected settable variable, got read-only attribute* ». Un attribut qu'on ne fait que lire se déclare avec `@property`, comme ci-dessus.
+- **Le protocole géant.** Quinze méthodes « au cas où » : plus rien ne convient, et chaque faux objet doit tout écrire. Un protocole par besoin, souvent une ou deux méthodes.
+- **Le protocole rangé avec l'implémentation.** Placé dans le module de la classe concrète, il oblige l'appelant à importer ce module. Il se place du côté de celui qui l'utilise.
+- **La même forme, un autre sens.** Deux classes avec une méthode `close()` peuvent vouloir dire fermer un fichier ou clôturer une réservation. La forme correspond, pas l'intention.

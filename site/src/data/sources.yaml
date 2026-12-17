@@ -2613,3 +2613,14 @@ django-middleware:
   url: https://docs.djangoproject.com/en/stable/topics/http/middleware/
   type: doc
   note: « You can think of it like an onion »
+python-typing-protocol:
+  title: "typing.Protocol et runtime_checkable (Python)"
+  author: Python Software Foundation
+  url: https://docs.python.org/3/library/typing.html#typing.Protocol
+  type: doc
+  note: runtime_checkable ne contrôle que la présence des membres, et peut être lent
+mypy-protocols:
+  title: Protocols and structural subtyping (mypy)
+  author: mypy
+  url: https://mypy.readthedocs.io/en/stable/protocols.html
+  type: doc

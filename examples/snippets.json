@@ -474,6 +474,12 @@
       "lang": "python",
       "title": "pipeline.py",
       "to": "python/snippets/middleware/pipeline.py"
+    },
+    {
+      "fiche": "patterns/idioms-python/protocols",
+      "lang": "python",
+      "title": "invoice.py",
+      "to": "python/snippets/protocols/invoice.py"
     }
   ]
 }
