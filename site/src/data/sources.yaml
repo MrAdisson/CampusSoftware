@@ -2177,3 +2177,21 @@ python-datamodel-operators:
   author: Python Software Foundation
   url: https://docs.python.org/3/reference/datamodel.html#emulating-numeric-types
   type: doc
+fowler-2006-ubiquitous-language:
+  title: UbiquitousLanguage
+  author: Martin Fowler
+  year: 2006
+  url: https://martinfowler.com/bliki/UbiquitousLanguage.html
+  type: article
+  note: Un langage commun et rigoureux, fondé sur le modèle, car le logiciel supporte mal l'ambiguïté
+eventstorming:
+  title: EventStorming
+  author: Alberto Brandolini
+  url: https://www.eventstorming.com/
+  type: doc
+cucumber-gherkin:
+  title: Gherkin Reference (Cucumber)
+  author: Cucumber
+  url: https://cucumber.io/docs/gherkin/reference/
+  type: doc
+  note: Mots-clés traduits dans de nombreuses langues, dont le français

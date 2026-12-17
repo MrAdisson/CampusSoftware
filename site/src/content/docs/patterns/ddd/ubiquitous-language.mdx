@@ -1,0 +1,97 @@
+---
+title: Ubiquitous Language
+description: "Le langage commun, précis, que l'équipe et les experts du métier partagent à l'intérieur d'un contexte, et qu'on retrouve tel quel dans les conversations, les documents et le code."
+aka: [Langage omniprésent, Langage ubiquitaire, Langage commun]
+tldr: "Si le métier dit « no-show » et le code `status = 4`, chaque conversation passe par une traduction, et chaque traduction perd de l'information. On s'accorde sur les mots, on les définit, et on les met dans le code : noms de classes, de méthodes, d'événements. Quand le langage change, le modèle change, et le code suit."
+signals:
+  - "Les développeurs et le métier utilisent des mots différents pour la même chose, ou le même mot pour deux choses"
+  - "Pour expliquer le code au métier, il faut traduire (« le flag 4, c'est quand le client n'est pas venu »)"
+  - "Des noms techniques à la place des concepts : `Manager`, `Helper`, `Data`, `Record`, `processItem`"
+  - "Un même mot (« client », « commande », « disponible ») a des sens différents selon l'interlocuteur"
+useWhen:
+  - "Dès qu'un domaine a des règles propres, que les développeurs ne connaissent pas d'avance"
+  - "Quand des malentendus entre métier et développeurs produisent des bugs ou des retours en arrière"
+  - "À l'arrivée de nouveaux développeurs : le code devient un glossaire lisible"
+avoidWhen:
+  - "Un domaine purement technique, sans experts métier (un outil de build, un pilote) : le langage commun existe déjà, c'est celui de la technique"
+  - "Chercher un seul langage pour toute l'entreprise : un mot n'a un sens précis qu'à l'intérieur d'un [[bounded-context|contexte]]"
+contexts: [backend, frontend, data]
+seenIn:
+  - where: Événements du domaine
+    how: "`BookingCancelled`, `GuestCheckedIn`, `RoomReleased` : les noms des faits que le métier reconnaît."
+  - where: Event Storming
+    how: "Un format d'atelier collaboratif (Alberto Brandolini) pour explorer un domaine complexe : métier et développeurs y construisent ensemble leur vocabulaire."
+  - where: Tests d'acceptation (Gherkin, BDD)
+    how: "Gherkin existe en français (« Étant donné… Quand… Alors… ») : les scénarios s'écrivent avec les mots du métier."
+related:
+  - { id: bounded-context, rel: part-of, note: "un langage commun vaut à l'intérieur d'un contexte ; d'un contexte à l'autre, les mots changent de sens" }
+  - { id: context-map, rel: combined-with, note: "là où deux langages se rencontrent, la carte dit qui traduit" }
+  - { id: entity, rel: combined-with, note: "les entités, valeurs et événements portent les noms du langage" }
+  - { id: domain-event, rel: combined-with, note: "les faits nommés au passé, dans les mots du métier" }
+  - { id: screaming-architecture, rel: combined-with, note: "l'arborescence elle-même parle le langage du domaine" }
+  - { id: anemic-domain-model, rel: alternative, note: "un modèle de données sans comportement ne porte que des noms, pas les verbes du métier" }
+sources: [evans-ddd-book, evans-2015-ddd-reference, fowler-2006-ubiquitous-language, eventstorming, cucumber-gherkin]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : la traduction permanente
+
+Dans un hôtel, la réception parle de **no-show** (le client n'est pas venu et n'a pas annulé), de **garantie** (la carte enregistrée qui couvre la première nuit) et de **délogement** (l'hôtel est complet, on reloge le client ailleurs). Dans le code :
+
+```ts title="reservations.ts"
+if (r.status === 4 && r.flag2) {
+  chargeCard(r.cardRef, r.amounts[0]);
+}
+```
+
+Le jour où la directrice dit « on ne facture plus les no-shows garantis des clients fidèles », il faut d'abord retrouver ce que sont `status === 4` et `flag2`, puis traduire la règle, puis vérifier avec elle que la traduction est juste. Chaque échange coûte, et les malentendus finissent en bugs.
+
+## Le principe
+
+Evans (*DDD Reference*) part de ce constat : les experts du métier ont leur jargon, les développeurs le leur, et le vocabulaire des conversations est **coupé** de celui du code. Sa formule : **« la traduction émousse la communication »**.
+
+Sa réponse : faire du modèle **la colonne vertébrale d'un langage**, et s'engager à l'utiliser **sans relâche** dans toute la communication de l'équipe et dans le code. À l'intérieur d'un <Ref id="bounded-context" />, le même langage sert dans les schémas, les documents et surtout la parole. Et : **un changement dans le langage est un changement du modèle**. On renomme alors les classes, les méthodes et les modules.
+
+Fowler précise pourquoi ce langage doit être **rigoureux** : il repose sur le modèle du logiciel, et le logiciel supporte mal l'ambiguïté.
+
+Le même code, une fois le langage établi :
+
+```ts title="no-show.ts"
+if (booking.isNoShow() && booking.isGuaranteed()) {
+  guarantee.chargeFirstNight();
+}
+```
+
+## Ce que ça change concrètement
+
+| Là où le langage apparaît | Sans langage commun | Avec |
+|---|---|---|
+| Conversations | « le flag 4 » | « un no-show garanti » |
+| Classes, méthodes | `ReservationManager.process()` | `Booking.markNoShow()` |
+| Événements | `ReservationUpdated` | `GuestMarkedNoShow` |
+| Tests | `test_case_17` | « un no-show garanti est facturé de la première nuit » |
+| Tickets, documentation | traduits à chaque fois | les mêmes mots que le code |
+
+### Comment on le construit
+
+- **En parlant du système avec le modèle.** Evans conseille de décrire des scénarios à voix haute avec les éléments du modèle, de chercher des façons plus simples de les dire, puis de reporter ces idées dans les schémas et le code.
+- **En laissant chacun objecter.** Les experts doivent refuser les termes maladroits ou insuffisants ; les développeurs doivent signaler les ambiguïtés et les incohérences qui gêneront la conception.
+- **En définissant les mots ambigus.** « Disponible » : la chambre est libre ce soir, ou elle peut être vendue ? Le langage tranche, et le code n'a qu'un sens.
+
+## Et quand le métier parle français ?
+
+Le métier dit « nuitée », « délogement », « taxe de séjour ». Beaucoup d'équipes codent en anglais. Deux choix cohérents, et un à éviter :
+
+- **Le domaine en français, la technique en anglais.** `Reservation.deloger()`, `TaxeDeSejour`, mais `BookingRepository`, `HttpController`. Le code reprend exactement les mots du métier ; c'est le plus fidèle à l'esprit d'Evans.
+- **Tout en anglais, avec un glossaire tenu à jour.** `relocate()` pour « délogement », `TouristTax` pour « taxe de séjour ». La traduction existe, mais elle est **faite une fois**, écrite, et la même pour tout le monde.
+- **À éviter : la traduction improvisée.** Chacun traduit à sa façon (`relocate`, `rebook`, `moveGuest`) : trois mots pour un concept, et plus personne ne sait lequel le métier voulait dire.
+
+Ce site écrit ses exemples en anglais pour être lisible par tous ; dans un projet, c'est une décision d'équipe, à prendre explicitement.
+
+## Pièges courants
+
+- **Le glossaire que personne ne lit.** Un document à part, vite périmé. Le langage vit dans les conversations et dans le code ; un glossaire n'est utile que s'il reprend les noms du code.
+- **Un langage pour toute l'entreprise.** « Client » n'a pas le même sens pour la réception, la comptabilité et le marketing. Chercher une définition unique produit un mot flou ; on accepte un langage par contexte (<Ref id="context-map" />).
+- **Des noms techniques qui remplacent les concepts.** `Manager`, `Processor`, `Data` disent comment le code est rangé, pas ce qu'il fait pour le métier.
+- **Changer les mots sans changer le code.** Le métier parle désormais de « séjour » plutôt que de « réservation », le code garde `Reservation` : la traduction revient. Evans est explicite : un changement de langage est un changement de modèle, donc un renommage.
+- **Imposer les mots des développeurs.** Le langage commun se négocie. Un terme que les experts n'emploient jamais ne fait pas partie du langage, même s'il est dans le code.
