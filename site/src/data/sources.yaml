@@ -2054,3 +2054,34 @@ rust-book-newtype:
   author: The Rust Programming Language
   url: https://doc.rust-lang.org/book/ch20-03-advanced-types.html
   type: doc
+hibernate-equals-hashcode:
+  title: "Implementing equals() and hashCode() (Hibernate ORM User Guide)"
+  author: Hibernate
+  url: https://docs.hibernate.org/orm/current/userguide/html_single/Hibernate_User_Guide.html#mapping-model-pojo-equalshashcode
+  type: doc
+  note: Un identifiant généré n'existe qu'après l'enregistrement ; l'identifiant naturel est préférable pour equals et hashCode
+jakarta-persistence-3-2:
+  title: Jakarta Persistence 3.2 Specification
+  author: Eclipse Foundation
+  year: 2024
+  url: https://jakarta.ee/specifications/persistence/3.2/jakarta-persistence-spec-3.2
+  type: doc
+  note: « An entity is a lightweight persistent domain object » ; les embeddables n'ont pas d'identité persistante propre
+rfc-9562-uuid:
+  title: "RFC 9562 : Universally Unique IDentifiers (UUIDs)"
+  author: Davis, Peabody, Leach (IETF)
+  year: 2024
+  url: https://www.rfc-editor.org/rfc/rfc9562.html
+  type: doc
+  note: UUIDv7 ordonné dans le temps ; le v4 a une mauvaise localité dans les index
+python-uuid:
+  title: uuid — UUID objects according to RFC 9562
+  author: Python Software Foundation
+  url: https://docs.python.org/3/library/uuid.html
+  type: doc
+  note: uuid7() ajouté en Python 3.14
+mdn-random-uuid:
+  title: "Crypto: randomUUID() method"
+  author: MDN
+  url: https://developer.mozilla.org/en-US/docs/Web/API/Crypto/randomUUID
+  type: doc

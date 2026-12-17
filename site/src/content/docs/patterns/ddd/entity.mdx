@@ -1,0 +1,310 @@
+---
+title: Entity
+description: "Un objet du modèle défini par une identité qui persiste dans le temps, et non par ses attributs : il peut changer entièrement et rester le même, et deux entités aux attributs identiques restent distinctes."
+aka: [Entité, Reference Object, Objet référence]
+tldr: "Une réservation, un client, une commande : on doit savoir *laquelle* c'est, même quand ses attributs changent. L'entité porte un identifiant stable, se compare par cet identifiant, et fait évoluer son état par des méthodes qui protègent ses règles, pas par des setters."
+signals:
+  - "On se demande « est-ce la même ? » alors que les champs ont changé (nouvelle adresse, nouvelles dates)"
+  - "Deux objets aux champs identiques doivent rester distincts (deux réservations de la même chambre type, deux virements du même montant)"
+  - "Un objet a un cycle de vie : créé, confirmé, modifié, annulé, archivé"
+  - "Des `booking.status = ...` écrits dans les contrôleurs, chacun avec sa variante de la règle"
+useWhen:
+  - "La chose doit être suivie dans le temps : historique, facture, référence donnée au client"
+  - "Elle a un cycle de vie avec des transitions et des règles"
+  - "D'autres objets ou systèmes la désignent (« la réservation BK-2041 »)"
+avoidWhen:
+  - "Seuls comptent les attributs (une période, un montant, une adresse recopiée sur une commande) : c'est un [[value-object]]"
+  - "Donner un identifiant par réflexe à tout ce qui est stocké : chaque identité en plus est un objet de plus à suivre, synchroniser et comparer"
+contexts: [backend, library, mobile]
+seenIn:
+  - where: Jakarta Persistence (JPA)
+    how: "`@Entity` désigne tout objet persistant avec un identifiant, ce qui recoupe la notion DDD sans l'imposer : une valeur peut être `@Embeddable`, sans identité propre."
+  - where: Hibernate
+    how: "Son guide consacre une section à `equals` et `hashCode` : un identifiant généré par la base n'existe qu'après l'enregistrement."
+  - where: APIs REST
+    how: "Une ressource avec une URL stable (`/bookings/BK-2041`) est le plus souvent une entité exposée."
+  - where: Bases de données
+    how: "Une clé primaire technique (séquence, UUID) en plus d'éventuelles clés naturelles (numéro de commande, SIRET)."
+tradeoffs:
+  readability: 4
+  testability: 4
+  simplicity: 3
+  flexibility: 4
+related:
+  - { id: value-object, rel: alternative, note: "une valeur se compare par ses attributs ; préférer une valeur quand l'identité n'a pas de sens" }
+  - { id: aggregate, rel: part-of, note: "un agrégat regroupe des entités et des valeurs ; sa racine est une entité" }
+  - { id: repository, rel: combined-with, note: "on retrouve une entité par son identifiant, à travers un dépôt" }
+  - { id: anemic-domain-model, rel: confused-with, note: "une entité réduite à des getters et setters, dont les règles vivent ailleurs" }
+  - { id: domain-event, rel: combined-with, note: "chaque transition importante (annulée, confirmée) peut être publiée comme événement" }
+  - { id: identity-map, rel: combined-with, note: "garantit un seul objet en mémoire par identifiant pendant une transaction" }
+  - { id: tell-dont-ask, rel: combined-with, note: "on demande à l'entité d'agir (`cancel()`), on ne lit pas son état pour décider à sa place" }
+sources: [evans-ddd-book, evans-2015-ddd-reference, fowler-2016-value-object, hibernate-equals-hashcode, jakarta-persistence-3-2, rfc-9562-uuid, python-uuid, mdn-random-uuid]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : est-ce la même réservation ?
+
+Un client d'hôtel décale son séjour de deux jours. C'est **la même** réservation : même numéro, même facture, même historique. À l'inverse, deux familles réservent une chambre double aux mêmes dates : ce sont **deux** réservations, même si tous leurs champs se ressemblent.
+
+Si l'on modélise la réservation comme une donnée comparée par ses attributs, on se trompe dans les deux sens :
+
+```python title="booking.py"
+@dataclass(frozen=True)
+class Booking:
+    room_type: str
+    period: StayPeriod
+    guests: int
+
+a = Booking("double", StayPeriod(date(2026, 7, 14), date(2026, 7, 17)), 2)
+b = Booking("double", StayPeriod(date(2026, 7, 14), date(2026, 7, 17)), 2)
+a == b                   # True : deux familles, « une seule » réservation
+len({a, b})              # 1 : un dédoublonnage en supprime une
+
+moved = replace(a, period=a.period.extended_by(2))
+moved == a               # False : la réservation décalée n'est plus « elle »
+```
+
+## La solution : une identité, et des méthodes qui gardent les règles
+
+Evans : certains objets « représentent un fil d'identité qui traverse le temps », et doivent être distingués des autres même quand leurs attributs sont identiques. Sa consigne : quand un objet se distingue par son identité, en faire **le cœur de sa définition**, garder la classe **simple et centrée sur son cycle de vie et son identité**, et définir un moyen de produire un identifiant unique. Et surtout : « le modèle doit définir ce que signifie être la même chose ».
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+entité Réservation
+    id        // fixé à la création, ne change jamais
+    séjour    // une valeur, remplaçable
+    statut    // confirmée | annulée
+
+    décaler(nouveauSéjour)
+        si statut = annulée : erreur
+        séjour ← nouveauSéjour     // change, reste la même
+    annuler()
+        statut ← annulée
+
+    égale(autre) = id = autre.id   // seul l'id compte
+```
+
+</div>
+
+Deux choses distinguent une entité bien faite d'une structure de données :
+
+- **l'égalité par identifiant**, jamais par attributs ;
+- **des transitions nommées** (`reschedule`, `cancel`) qui vérifient les règles, plutôt que des setters que n'importe qui appelle n'importe quand. L'entité contient des <Ref id="value-object">valeurs</Ref> (ici `StayPeriod`) qu'elle remplace au lieu de les modifier.
+
+## Code
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="booking.ts"
+export type BookingStatus = "confirmed" | "cancelled";
+
+export class Booking {
+  private constructor(
+    readonly id: string,
+    private _period: StayPeriod,
+    private _status: BookingStatus,
+  ) {}
+
+  static create(period: StayPeriod): Booking {
+    return new Booking(crypto.randomUUID(), period, "confirmed");
+  }
+
+  // Pour le dépôt : recharger une réservation existante
+  static restore(id: string, period: StayPeriod, status: BookingStatus): Booking {
+    return new Booking(id, period, status);
+  }
+
+  get period(): StayPeriod { return this._period; }
+  get status(): BookingStatus { return this._status; }
+
+  reschedule(period: StayPeriod): void {
+    if (this._status === "cancelled") throw new Error(`réservation ${this.id} annulée`);
+    this._period = period;
+  }
+
+  cancel(): void {
+    this._status = "cancelled";
+  }
+
+  equals(other: Booking): boolean {
+    return this.id === other.id;
+  }
+}
+```
+
+Les champs modifiables sont privés et exposés en lecture seule : on ne change l'état qu'à travers `reschedule` et `cancel`. `crypto.randomUUID()` produit un UUID v4.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="Booking.java"
+public final class Booking {
+    public enum Status { CONFIRMED, CANCELLED }
+
+    private final UUID id;
+    private StayPeriod period;
+    private Status status;
+
+    private Booking(UUID id, StayPeriod period, Status status) {
+        this.id = id;
+        this.period = period;
+        this.status = status;
+    }
+
+    public static Booking create(StayPeriod period) {
+        return new Booking(UUID.randomUUID(), period, Status.CONFIRMED);
+    }
+
+    public static Booking restore(UUID id, StayPeriod period, Status status) {
+        return new Booking(id, period, status);
+    }
+
+    public void reschedule(StayPeriod newPeriod) {
+        if (status == Status.CANCELLED) {
+            throw new IllegalStateException("réservation " + id + " annulée");
+        }
+        this.period = newPeriod;
+    }
+
+    public void cancel() { this.status = Status.CANCELLED; }
+
+    public UUID id() { return id; }
+    public StayPeriod period() { return period; }
+    public Status status() { return status; }
+
+    @Override public boolean equals(Object o) {
+        return o instanceof Booking other && id.equals(other.id);
+    }
+
+    @Override public int hashCode() { return id.hashCode(); }
+}
+```
+
+Une classe ordinaire, pas un `record` : un record compare tous ses composants, c'est l'égalité d'une valeur. `equals` et `hashCode` ne portent que sur l'identifiant `final`.
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="booking.py"
+import uuid
+from dataclasses import dataclass, field
+from enum import Enum
+
+
+class Status(Enum):
+    CONFIRMED = "confirmed"
+    CANCELLED = "cancelled"
+
+
+@dataclass(eq=False)  # pas d'égalité générée sur tous les champs
+class Booking:
+    period: StayPeriod
+    status: Status = Status.CONFIRMED
+    id: uuid.UUID = field(default_factory=uuid.uuid4)
+
+    def reschedule(self, period: StayPeriod) -> None:
+        if self.status is Status.CANCELLED:
+            raise ValueError(f"réservation {self.id} annulée")
+        self.period = period
+
+    def cancel(self) -> None:
+        self.status = Status.CANCELLED
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, Booking) and self.id == other.id
+
+    def __hash__(self) -> int:
+        return hash(self.id)
+```
+
+`eq=False` désactive l'égalité champ par champ de la dataclass ; `__eq__` et `__hash__` n'utilisent que l'identifiant. Python 3.14 ajoute `uuid.uuid7()`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="booking.rs"
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct BookingId(pub u128);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Status {
+    Confirmed,
+    Cancelled,
+}
+
+#[derive(Debug)]
+pub struct Booking {
+    id: BookingId,
+    period: StayPeriod,
+    status: Status,
+}
+
+impl Booking {
+    pub fn new(id: BookingId, period: StayPeriod) -> Self {
+        Self { id, period, status: Status::Confirmed }
+    }
+
+    pub fn id(&self) -> BookingId { self.id }
+    pub fn period(&self) -> StayPeriod { self.period }
+    pub fn status(&self) -> Status { self.status }
+
+    pub fn reschedule(&mut self, period: StayPeriod) -> Result<(), String> {
+        if self.status == Status::Cancelled {
+            return Err(format!("réservation {:?} annulée", self.id));
+        }
+        self.period = period;
+        Ok(())
+    }
+
+    pub fn cancel(&mut self) {
+        self.status = Status::Cancelled;
+    }
+}
+
+impl PartialEq for Booking {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id // l'identité seule, pas les champs
+    }
+}
+impl Eq for Booking {}
+```
+
+`PartialEq` est écrit à la main pour ne comparer que l'identifiant ; `derive` aurait comparé tous les champs. `BookingId` est un <Ref id="newtype" /> : impossible de le confondre avec un autre identifiant. La création de l'identifiant (crate `uuid`, séquence) reste à l'appelant.
+
+</TabItem>
+</Tabs>
+
+## D'où vient l'identité ?
+
+Evans laisse le choix : l'identifiant peut venir de l'extérieur, ou être créé par et pour le système, du moment qu'il correspond aux distinctions du modèle.
+
+| Source | Exemple | À savoir |
+|---|---|---|
+| **Clé naturelle** | numéro de SIRET, code IATA d'un aéroport | stable seulement si le monde réel la garantit ; un e-mail change |
+| **Séquence de la base** | `id SERIAL`, `IDENTITY` | l'entité n'a pas d'identifiant avant d'être enregistrée |
+| **UUID v4**, créé par l'application | `crypto.randomUUID()`, `UUID.randomUUID()` | connu dès la création ; aléatoire, donc dispersé dans les index |
+| **UUID v7**, créé par l'application | `uuid.uuid7()` (Python 3.14) | ordonné dans le temps ; la RFC 9562 (2024) le recommande plutôt que v1 et v6 |
+
+La RFC 9562 note que les UUID non ordonnés dans le temps, comme le v4, ont une mauvaise localité dans les index de base de données. Un identifiant créé par l'application, plutôt que par la base, a un autre avantage : l'entité est complète dès sa construction, et `equals` fonctionne avant même l'enregistrement.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : on suit la chose à travers ses changements ; les règles du cycle de vie sont au même endroit, dans des méthodes qui portent le nom du métier ; les dédoublonnages, caches et ensembles se comportent comme prévu.
+- **Payé** : un identifiant à créer, stocker et transporter ; un état modifiable, donc plus difficile à raisonner qu'une valeur ; avec un ORM, des constructeurs et des champs qu'il faut parfois ouvrir pour lui.
+- **Limite** : une entité trop grosse, qui contient d'autres entités et leurs listes, devient difficile à charger et à modifier sans conflit. C'est ce que règle l'<Ref id="aggregate" />.
+
+## Pièges courants
+
+- **L'égalité par attributs par défaut.** Un `record` Java, une `dataclass` Python ou un `derive(PartialEq)` Rust comparent tous les champs : c'est la sémantique d'une valeur. Pour une entité, on la remplace par l'égalité d'identifiant.
+- **`equals` sur un identifiant généré par la base.** L'identifiant n'existe qu'après l'enregistrement : `hashCode` change pendant que l'objet est dans un `HashSet`, qui ne le retrouve plus. Le guide de Hibernate le signale et recommande un identifiant naturel (clé métier). Autre solution : créer l'identifiant dans l'application, dès la construction.
+- **Les setters publics.** `setStatus(CANCELLED)` appelé depuis un contrôleur, `setPeriod(...)` depuis un autre : la règle « une réservation annulée ne se décale pas » n'est plus nulle part. C'est l'<Ref id="anemic-domain-model" />.
+- **Tout en entité.** Une table, donc une entité : `Address`, `Period`, `Price` avec leurs identifiants. Chacun devient partageable et modifiable de partout. La plupart sont des valeurs.
+- **Confondre `@Entity` (JPA) et entité (DDD).** JPA appelle entité tout objet persistant avec un identifiant. Une entité DDD est une décision de modèle : certaines classes `@Entity` n'en sont pas, et toutes les entités ne sont pas des `@Entity`.
