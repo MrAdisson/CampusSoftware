@@ -1,0 +1,127 @@
+---
+title: Anemic Domain Model
+description: "Un anti-pattern où les objets du domaine ne sont que des données avec des getters et des setters, tandis que toutes les règles métier vivent dans des services procéduraux à côté."
+aka: [Modèle de domaine anémique, Modèle anémique]
+tldr: "On a des classes `Booking`, `Guest`, `Room`, une couche de mapping vers la base, des couches bien rangées… et toute la logique dans `BookingService`. Fowler : on paie tous les coûts d'un modèle de domaine sans en tirer les bénéfices. Le remède : ramener les règles dans les objets qui portent les données. Ou assumer un autre style, plus simple."
+signals:
+  - "Des entités qui n'ont que des getters et des setters, et pas une seule méthode métier"
+  - "Des `XxxService` qui lisent l'état d'un objet, décident, puis appellent ses setters"
+  - "La même règle (« une réservation annulée ne se décale pas ») vérifiée dans plusieurs services, ou oubliée dans l'un d'eux"
+  - "N'importe quel code peut mettre un objet dans un état invalide avec un `setStatus(...)`"
+useWhen:
+  - "Reconnaître le problème : une architecture « DDD » ou en couches dont le modèle ne contient aucune règle"
+  - "Décider entre deux voies honnêtes : un vrai modèle riche, ou un style procédural ou fonctionnel assumé"
+avoidWhen:
+  - "Confondre avec un style fonctionnel : des données immuables et des fonctions pures, regroupées par module, ne sont pas un modèle anémique"
+  - "Appliquer l'étiquette à une application CRUD : sans règles métier, il n'y a rien à mettre dans les objets"
+contexts: [backend]
+seenIn:
+  - where: Classes générées depuis un schéma
+    how: "Un générateur qui part des tables ne connaît que les colonnes : il produit des getters et des setters, sans aucune règle. Le modèle est anémique par construction, tant qu'on n'y ajoute rien."
+  - where: Fowler (2003)
+    how: "Il décrit l'anti-pattern comme ancien, mais en pleine recrudescence à l'époque, et d'autant plus trompeur qu'il ressemble au premier abord à un vrai modèle."
+related:
+  - { id: entity, rel: alternative, note: "une entité garde ses règles : `booking.cancel()` plutôt que `setStatus(CANCELLED)`" }
+  - { id: domain-service, rel: confused-with, note: "un service du domaine porte une règle qui n'appartient à aucun objet ; pas toutes les règles" }
+  - { id: transaction-script, rel: alternative, note: "le style procédural assumé : une procédure par requête, sans prétendre avoir un modèle" }
+  - { id: domain-model, rel: alternative, note: "le modèle riche : des objets qui réunissent données et comportement" }
+  - { id: tell-dont-ask, rel: combined-with, note: "le principe qui corrige le symptôme : demander à l'objet d'agir, ne pas lire son état pour décider à sa place" }
+  - { id: functional-core-imperative-shell, rel: confused-with, note: "des données sans méthodes et des fonctions pures : un autre style, cohérent, pas un modèle anémique" }
+sources: [fowler-2003-anemic-domain-model, poeaa-catalog, fowler-2002-peaa, evans-ddd-book]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## À quoi ça ressemble
+
+L'hôtel a une classe `Booking` et une couche de services. La classe :
+
+```java title="Booking.java"
+@Entity
+public class Booking {
+    @Id private UUID id;
+    private LocalDate checkIn;
+    private LocalDate checkOut;
+    private BookingStatus status;
+
+    public BookingStatus getStatus() { return status; }
+    public void setStatus(BookingStatus status) { this.status = status; }
+    public void setCheckIn(LocalDate checkIn) { this.checkIn = checkIn; }
+    public void setCheckOut(LocalDate checkOut) { this.checkOut = checkOut; }
+    // ... rien d'autre que des getters et des setters
+}
+```
+
+Et toute la logique ailleurs :
+
+```java title="BookingService.java"
+public void reschedule(UUID id, LocalDate checkIn, LocalDate checkOut) {
+    Booking booking = bookings.findById(id).orElseThrow();
+    if (booking.getStatus() == BookingStatus.CANCELLED) throw new IllegalStateException();
+    if (!checkOut.isAfter(checkIn)) throw new IllegalArgumentException();
+    booking.setCheckIn(checkIn);
+    booking.setCheckOut(checkOut);
+}
+```
+
+Le service **lit** l'état, **décide** à la place de l'objet, puis **écrit** l'état. Rien n'empêche un autre service, un import ou un écran d'administration d'appeler `setStatus` ou `setCheckOut` sans ces vérifications.
+
+## Pourquoi c'est un problème
+
+Fowler (2003) en donne le diagnostic. Au premier abord, cela ressemble à un vrai modèle : des objets nommés d'après le domaine, avec leurs relations. Mais ces objets n'ont **presque aucun comportement** : ce sont des « sacs de getters et de setters ». Or l'idée de base de la conception objet est justement de **réunir données et traitements**.
+
+Son point le plus concret : un modèle anémique **paie tous les coûts d'un modèle de domaine sans en tirer les bénéfices**. Le coût principal est le mapping vers la base (toute une couche d'ORM). Le bénéfice attendu, des règles protégées par les objets eux-mêmes, n'arrive jamais. En sortant tout le comportement dans des services, on obtient en fait des <Ref id="transaction-script">Transaction Scripts</Ref>.
+
+Conséquences concrètes :
+
+- **Des règles dupliquées ou oubliées** : chaque service qui modifie une réservation doit se souvenir des règles.
+- **Des états invalides** : un setter public suffit à les créer.
+- **Un code difficile à lire** : pour savoir ce qu'on peut faire d'une réservation, il faut lire tous les services qui la manipulent.
+
+## Le remède : ramener la règle dans l'objet
+
+```java title="Booking.java"
+public void reschedule(StayPeriod newPeriod) {
+    if (status == BookingStatus.CANCELLED) {
+        throw new IllegalStateException("réservation " + id + " annulée");
+    }
+    this.period = newPeriod; // StayPeriod garantit déjà départ > arrivée
+}
+```
+
+```java title="RescheduleBooking.java"
+public void run(UUID id, StayPeriod newPeriod) {
+    Booking booking = bookings.findById(id).orElseThrow();
+    booking.reschedule(newPeriod);
+}
+```
+
+Trois mouvements :
+
+1. **Les setters deviennent des transitions nommées** (`reschedule`, `cancel`, `markNoShow`) qui vérifient leurs règles. Voir <Ref id="entity" />.
+2. **Les couples de champs deviennent des valeurs** : `checkIn` + `checkOut` → `StayPeriod`, validée une fois pour toutes. Voir <Ref id="value-object" />.
+3. **Le service redevient mince** : il charge, demande à l'objet d'agir, enregistre (<Ref id="tell-dont-ask" />). Il ne garde que les règles qui n'appartiennent à aucun objet (<Ref id="domain-service" />).
+
+On peut le faire progressivement : une règle à la fois, en commençant par celles qui sont dupliquées ou ont déjà causé un bug.
+
+## Anémique, ou simplement un autre style ?
+
+L'étiquette est souvent appliquée trop vite. Ce que Fowler critique, c'est de **prétendre** avoir un modèle objet tout en codant de façon procédurale. D'autres choix sont cohérents :
+
+| Style | Données | Logique | Anémique ? |
+|---|---|---|---|
+| **Modèle de domaine** (<Ref id="domain-model" />) | objets | dans les objets | non, c'est le but |
+| **Transaction Script** | tables ou structures simples | une procédure par requête | non, si c'est assumé et que la logique est simple |
+| **Cœur fonctionnel** (<Ref id="functional-core-imperative-shell" />) | valeurs immuables | fonctions pures, par module | non : les données ne peuvent pas être modifiées de travers |
+| **Objets à setters + services** | objets modifiables par tous | dans les services | oui |
+
+La différence tient en une question : **qui garantit les règles ?** Dans un modèle riche, l'objet. Dans un cœur fonctionnel, des valeurs immuables et des fonctions testées. Dans le modèle anémique, personne : chaque appelant est censé y penser.
+
+Fowler définit le Transaction Script, dans son catalogue, comme une logique métier organisée en procédures, chacune traitant une requête de la présentation. Pour une application où cette logique est simple, c'est un choix honnête, plus simple qu'un modèle de domaine.
+
+## Pièges courants
+
+- **Les entités générées.** Des classes générées depuis le schéma de base, avec tous leurs setters, deviennent le « modèle » par défaut. On part des règles du métier, pas des colonnes.
+- **Un service par entité.** `BookingService`, `GuestService`, `RoomService`, chacun avec ses `update`, `validate`, `process` : c'est la forme la plus courante de l'anti-pattern. Une règle qui ne concerne qu'une réservation va dans `Booking`.
+- **Les setters « pour le framework ».** Un ORM ou un sérialiseur a parfois besoin d'un constructeur vide ou d'un accès aux champs. On le leur donne (constructeur protégé, accès par champ), sans exposer de setters publics au reste du code.
+- **Corriger en déplaçant tout d'un coup.** Réécrire tout le modèle est risqué. On déplace une règle à la fois, avec ses tests.
+- **Tout mettre dans l'entité.** L'excès inverse : `booking.sendConfirmationEmail()`, `booking.saveToDatabase()`. L'entité garde les règles du métier, pas les entrées-sorties.
