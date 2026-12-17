@@ -2482,3 +2482,20 @@ istio-circuit-breaking:
   author: Istio
   url: https://istio.io/latest/docs/tasks/traffic-management/circuit-breaking/
   type: doc
+grpc-deadlines:
+  title: Deadlines (gRPC)
+  author: gRPC
+  url: https://grpc.io/docs/guides/deadlines/
+  type: doc
+  note: Pas d'échéance par défaut ; DEADLINE_EXCEEDED ; propagation par certaines implémentations
+requests-quickstart-timeouts:
+  title: "Quickstart : Timeouts (Requests)"
+  author: Python Software Foundation (Requests)
+  url: https://requests.readthedocs.io/en/latest/user/quickstart/#timeouts
+  type: doc
+  note: « Nearly all production code should use this parameter in nearly all requests »
+mdn-abortsignal-timeout:
+  title: "AbortSignal: timeout() static method"
+  author: MDN
+  url: https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static
+  type: doc

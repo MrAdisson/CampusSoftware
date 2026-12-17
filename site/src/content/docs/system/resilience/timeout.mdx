@@ -1,0 +1,127 @@
+---
+title: Timeout
+description: "Une limite de temps posée sur un appel ou une opération : passé ce délai, on abandonne l'attente et l'on traite l'absence de réponse comme une erreur, plutôt que d'immobiliser des ressources indéfiniment."
+aka: [Délai d'expiration, Délai d'attente, Deadline]
+tldr: "Par défaut, beaucoup de clients HTTP et RPC attendent indéfiniment. Chaque appel distant doit avoir un délai, choisi à partir de la latence réelle du service appelé (AWS : le percentile qui correspond au taux de faux délais acceptable). Au-delà d'un appel, une opération entière a une échéance, qu'on transmet aux appels suivants."
+signals:
+  - "Des requêtes bloquées pendant des minutes quand un service dépendant ralentit"
+  - "Des threads ou des connexions épuisés sans erreur visible"
+  - "Des appels HTTP écrits sans option de délai (`fetch(url)`, `requests.get(url)`)"
+  - "Un utilisateur qui attend 30 secondes une page qui finira en erreur"
+useWhen:
+  - "Tout appel réseau : HTTP, RPC, base de données, file de messages, DNS"
+  - "Toute attente sur une ressource partagée : verrou, connexion d'un pool"
+  - "Une opération qui enchaîne plusieurs appels : une échéance globale, en plus du délai de chaque appel"
+avoidWhen:
+  - "Couper une opération qui a des effets de bord sans savoir si elle a abouti, puis la relancer sans idempotence"
+  - "Un délai identique partout, choisi au hasard (« 30 secondes ») : trop long pour les appels rapides, trop court pour les traitements lourds"
+contexts: [backend, frontend, mobile]
+seenIn:
+  - where: gRPC
+    how: "Par défaut, aucune échéance n'est fixée : un client peut attendre indéfiniment. Au-delà, l'appel échoue avec `DEADLINE_EXCEEDED` ; certaines implémentations propagent l'échéance aux appels suivants."
+  - where: Python requests
+    how: "La documentation demande de passer `timeout` à presque toutes les requêtes, faute de quoi le programme peut rester bloqué indéfiniment."
+  - where: Navigateurs et Node.js
+    how: "`AbortSignal.timeout(ms)` renvoie un signal qui interrompt automatiquement `fetch` après le délai, avec une `TimeoutError`."
+tradeoffs:
+  fault_isolation: 5
+  simplicity: 4
+  performance: 4
+related:
+  - { id: retry, rel: combined-with, note: "chaque tentative a son délai, et l'ensemble des tentatives une échéance globale" }
+  - { id: circuit-breaker, rel: combined-with, note: "les délais dépassés sont les échecs que le disjoncteur compte" }
+  - { id: idempotency, rel: combined-with, note: "un délai dépassé ne dit pas si l'opération a eu lieu : la relancer doit être sans danger" }
+  - { id: fallacies-of-distributed-computing, rel: part-of, note: "la latence n'est pas nulle, et un service peut ne jamais répondre" }
+  - { id: bulkhead, rel: combined-with, note: "délais et cloisonnement empêchent une dépendance lente d'épuiser toutes les ressources" }
+sources: [aws-builders-timeouts-retries, grpc-deadlines, requests-quickstart-timeouts, mdn-abortsignal-timeout]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : l'attente sans fin
+
+La page de recherche de l'hôtel interroge le service de disponibilité des chambres. Un jour, sa base est saturée : il accepte les connexions mais ne répond plus. Le client HTTP du site n'a pas de délai ; chaque recherche attend. Les connexions du pool sont toutes prises, les nouvelles requêtes font la queue, et le site paraît en panne alors qu'un seul service ralentit.
+
+L'absence de délai est souvent le comportement **par défaut** : gRPC ne fixe pas d'échéance, et la documentation de `requests` avertit que, sans le paramètre `timeout`, le programme peut rester bloqué indéfiniment.
+
+## La solution : borner chaque attente
+
+- **Un délai par appel**, adapté à ce que fait l'appel.
+- **Une échéance pour l'opération entière** (la requête de l'utilisateur), dont chaque appel consomme une part. Si 800 ms sont déjà passées sur une échéance d'une seconde, l'appel suivant n'a plus que 200 ms.
+- **Une réponse à l'échec** : erreur claire, réponse dégradée, ou nouvelle tentative si elle est sans danger.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+échéance ← maintenant + 1 s          // pour toute la requête
+
+disponibilités ← appeler(service, délai: min(300 ms, reste(échéance)))
+tarifs         ← appeler(tarifs,  délai: min(300 ms, reste(échéance)))
+
+si délai dépassé : répondre « réessayez »   // pas d'attente infinie
+```
+
+</div>
+
+## Choisir la valeur
+
+La Builders' Library d'Amazon propose une méthode : partir des **mesures de latence du service appelé**. On choisit un taux acceptable de **faux délais** (des appels coupés alors qu'ils auraient réussi), par exemple 0,1 %, puis on prend le **percentile de latence correspondant** chez le service appelé, ici le p99,9.
+
+Un délai trop court coupe des appels qui allaient réussir ; un délai trop long immobilise les ressources pendant la panne. Les deux se règlent sur des mesures, pas au hasard.
+
+## Code
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="with-deadline.ts"
+export async function fetchWithDeadline(url: string, deadline: number, maxMs: number) {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) throw new Error("échéance déjà dépassée");
+  const response = await fetch(url, { signal: AbortSignal.timeout(Math.min(maxMs, remaining)) });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+
+// une échéance pour toute la recherche, partagée par les appels
+const deadline = Date.now() + 1_000;
+const rooms = await fetchWithDeadline(`${AVAILABILITY}/rooms?date=${day}`, deadline, 300);
+const rates = await fetchWithDeadline(`${RATES}/rates?date=${day}`, deadline, 300);
+```
+
+`AbortSignal.timeout` interrompt la requête avec une `TimeoutError` ; l'échéance commune empêche la somme des appels de dépasser une seconde.
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="availability.py"
+import requests
+
+# (délai de connexion, délai de lecture) en secondes
+response = requests.get(f"{AVAILABILITY}/rooms", params={"date": day}, timeout=(0.5, 1.0))
+response.raise_for_status()
+```
+
+Le délai de lecture de `requests` n'est **pas** une limite sur le téléchargement complet : l'exception est levée si aucun octet n'arrive pendant ce délai. Un serveur qui envoie un octet par seconde ne le déclenchera jamais ; pour une limite totale, il faut une échéance au niveau de l'opération.
+
+</TabItem>
+</Tabs>
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : une dépendance lente ne bloque plus tout ; les ressources sont libérées ; l'utilisateur reçoit une réponse, même négative, en temps borné.
+- **Payé** : des valeurs à mesurer et à revoir ; des erreurs supplémentaires à traiter ; l'incertitude sur ce qui s'est passé côté serveur.
+- **Limite** : un délai dépassé signifie « je ne sais pas », pas « ça n'a pas eu lieu ». Le serveur a pu terminer l'opération. Toute relance suppose l'<Ref id="idempotency" />.
+
+## Pièges courants
+
+- **Le délai par défaut, c'est-à-dire aucun.** Chaque client (HTTP, base, RPC) se configure explicitement ; une revue de code peut le vérifier, une <Ref id="fitness-functions">règle automatique</Ref> aussi.
+- **Des délais qui s'additionnent.** Trois tentatives de 5 secondes, derrière une passerelle qui coupe à 10 secondes : l'appelant a abandonné pendant qu'on réessaie encore. L'échéance globale borne l'ensemble.
+- **Croire que le délai annule le travail.** Le client a abandonné, mais le serveur continue souvent son calcul. Les échéances propagées (gRPC) permettent au serveur d'arrêter, lui aussi.
+- **Le même délai pour tout.** Une recherche et un export de 50 000 lignes n'ont pas la même durée normale. Un délai par opération.
+- **Relancer après un délai dépassé sans idempotence.** Le paiement a abouti, la réponse s'est perdue : la relance prélève une seconde fois.
