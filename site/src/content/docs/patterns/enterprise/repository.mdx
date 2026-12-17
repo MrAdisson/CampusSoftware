@@ -1,0 +1,301 @@
+---
+title: Repository
+description: "Un objet qui donne accès aux objets du domaine comme à une collection en mémoire (ajouter, retrouver, sélectionner), en cachant la base de données et le mapping derrière une interface écrite dans la langue du métier."
+aka: [Dépôt, Référentiel]
+tldr: "Le code métier demande `bookings.arrivingOn(date)` ou `bookings.save(booking)`, sans SQL ni ORM. L'interface appartient au domaine, l'implémentation (PostgreSQL, en mémoire pour les tests) à l'infrastructure. Un dépôt par racine d'agrégat, avec des méthodes que le métier comprendrait."
+signals:
+  - "Du SQL ou des appels d'ORM au milieu des règles métier"
+  - "Pour tester une règle, il faut une base de données"
+  - "La même requête (« les arrivées du jour ») réécrite dans plusieurs services"
+  - "Un dépôt par table, y compris pour les lignes internes d'un agrégat"
+useWhen:
+  - "Un modèle de domaine dont les objets doivent être chargés et enregistrés sans que le métier connaisse la base"
+  - "Pour tester les cas d'usage avec un dépôt en mémoire"
+  - "Pour donner un nom métier aux sélections fréquentes : `arrivingOn`, `unpaidSince`, `noShowsToCharge`"
+avoidWhen:
+  - "Une application CRUD sans règles : l'ORM ou un accès aux tables ([[active-record|Active Record]], DAO) suffit, un dépôt ajoute une couche vide"
+  - "Les écrans de lecture et de recherche complexes : une requête dédiée, qui renvoie directement ce que l'écran affiche, est plus simple que charger des agrégats"
+  - "Envelopper un ORM qui fait déjà office de dépôt dans un « dépôt générique » qui n'ajoute rien"
+contexts: [backend]
+seenIn:
+  - where: Spring Data
+    how: "On déclare une interface (`extends Repository<Booking, UUID>`) et Spring génère l'implémentation ; les requêtes sont dérivées du nom des méthodes (`findByPeriodCheckIn`)."
+  - where: EF Core (.NET)
+    how: "La documentation de `DbContext` le présente comme une combinaison des patterns [[unit-of-work|Unit of Work]] et Repository : un ORM complet fait déjà office de dépôt."
+  - where: Architectures en ports et adaptateurs
+    how: "Dans l'[[hexagonal|architecture hexagonale]] ou la [[clean|Clean Architecture]], le dépôt est le port de sortie typique : l'interface au centre, l'adaptateur SQL à l'extérieur."
+tradeoffs:
+  testability: 5
+  framework_independence: 5
+  readability: 4
+  simplicity: 3
+  performance: 3
+related:
+  - { id: aggregate, rel: combined-with, note: "un dépôt par racine d'agrégat ; il charge et enregistre l'agrégat entier" }
+  - { id: data-mapper, rel: combined-with, note: "le dépôt s'appuie sur un mapper (ou un ORM) pour convertir lignes et objets" }
+  - { id: unit-of-work, rel: combined-with, note: "le dépôt ajoute et retrouve ; l'unité de travail suit les changements et les valide ensemble" }
+  - { id: active-record, rel: alternative, note: "l'objet s'enregistre lui-même : plus simple, mais le domaine dépend de la base" }
+  - { id: specification, rel: combined-with, note: "le dépôt reçoit une règle de sélection nommée et la traduit en requête" }
+  - { id: hexagonal, rel: part-of, note: "le dépôt est un port de sortie, son implémentation un adaptateur" }
+  - { id: query-object, rel: combined-with, note: "pour les sélections variables, le dépôt accepte un objet requête" }
+sources: [poeaa-catalog, fowler-2002-peaa, evans-2015-ddd-reference, evans-ddd-book, spring-data-repository-definition, spring-data-query-methods, efcore-dbcontext, oracle-core-j2ee-dao]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : la base au milieu du métier
+
+Chaque matin, l'hôtel prépare les arrivées du jour. Le cas d'usage :
+
+```ts title="prepare-arrivals.ts"
+const { rows } = await pool.query(
+  "SELECT id, check_in, check_out, status FROM bookings WHERE check_in = $1 AND status = 'confirmed'",
+  [today],
+);
+for (const row of rows) {
+  // ... règles de préparation des chambres, mêlées aux noms de colonnes
+}
+```
+
+La règle métier dépend des noms de colonnes et du pilote PostgreSQL. Pour la tester, il faut une base. Et la même requête « arrivées du jour » est réécrite dans le service de ménage, dans celui des clés, dans le tableau de bord.
+
+## La solution : une collection, vue du métier
+
+Fowler (*PoEAA*) : un dépôt fait le lien entre le domaine et la couche de mapping, en se comportant **comme une collection d'objets du domaine en mémoire**. On y ajoute et on en retire des objets comme d'une collection ordinaire ; le code de mapping qu'il encapsule fait le travail en coulisses.
+
+Evans (*DDD Reference*) précise : pour chaque type d'<Ref id="aggregate" /> qui a besoin d'un accès global, un service qui donne **l'illusion d'une collection en mémoire** de toutes ses racines ; des méthodes pour ajouter et retirer ; des méthodes de sélection selon des **critères qui ont un sens pour les experts du métier**. Et des dépôts **seulement pour les racines d'agrégat** qui en ont besoin.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+interface Réservations            // dans le domaine
+    parId(id)
+    arrivéesLe(date)              // un critère métier
+    enregistrer(réservation)
+
+classe RéservationsPostgres       // dans l'infrastructure
+    implémente Réservations
+    arrivéesLe(date) = SELECT … WHERE check_in = date
+                       puis lignes → objets Réservation
+
+classe RéservationsEnMémoire      // pour les tests
+    implémente Réservations
+```
+
+</div>
+
+L'interface est écrite par le domaine, avec ses mots ; l'implémentation dépend d'elle, pas l'inverse (<Ref id="solid-dip" />).
+
+## Code
+
+Les exemples reprennent la réservation de la fiche <Ref id="entity" /> : un identifiant, un séjour (`StayPeriod`), un statut.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="booking-repository.ts"
+export interface BookingRepository {
+  byId(id: string): Promise<Booking | undefined>;
+  arrivingOn(date: string): Promise<Booking[]>;
+  save(booking: Booking): Promise<void>;
+}
+```
+
+```ts title="postgres-booking-repository.ts"
+// Le strict nécessaire d'un client SQL (compatible avec Pool de `pg`)
+type Db = { query<R>(sql: string, params: unknown[]): Promise<{ rows: R[] }> };
+type BookingRow = { id: string; check_in: string; check_out: string; status: BookingStatus };
+
+const SELECT = "SELECT id, check_in::text, check_out::text, status FROM bookings";
+const toBooking = (r: BookingRow) =>
+  Booking.restore(r.id, StayPeriod.of(r.check_in, r.check_out), r.status);
+
+export class PostgresBookingRepository implements BookingRepository {
+  constructor(private readonly db: Db) {}
+
+  async byId(id: string): Promise<Booking | undefined> {
+    const { rows } = await this.db.query<BookingRow>(`${SELECT} WHERE id = $1`, [id]);
+    return rows[0] && toBooking(rows[0]);
+  }
+
+  async arrivingOn(date: string): Promise<Booking[]> {
+    const { rows } = await this.db.query<BookingRow>(`${SELECT} WHERE check_in = $1`, [date]);
+    return rows.map(toBooking);
+  }
+
+  async save(b: Booking): Promise<void> {
+    await this.db.query(
+      `INSERT INTO bookings (id, check_in, check_out, status) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (id) DO UPDATE SET check_in = $2, check_out = $3, status = $4`,
+      [b.id, b.period.checkIn, b.period.checkOut, b.status],
+    );
+  }
+}
+```
+
+`check_in::text` : sans cette conversion, `pg` renvoie une colonne `DATE` sous forme d'objet `Date`. Le mapping est entièrement ici : le domaine ne voit jamais une ligne.
+
+</TabItem>
+<TabItem label="Java (Spring Data)">
+
+```java title="BookingRepository.java"
+public interface BookingRepository extends Repository<Booking, UUID> {
+    Optional<Booking> findById(UUID id);
+
+    List<Booking> findByPeriodCheckIn(LocalDate checkIn);
+
+    Booking save(Booking booking);
+}
+```
+
+Spring génère l'implémentation, et dérive la requête du nom `findByPeriodCheckIn` (la propriété `checkIn` de la valeur `period`). Étendre `Repository` plutôt que `JpaRepository` n'expose que les méthodes déclarées : pas de `deleteAll()` ni de `findAll()` offerts à tout le code.
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="booking_repository.py"
+import sqlite3
+import uuid
+from datetime import date
+from typing import Protocol
+
+
+class BookingRepository(Protocol):
+    def by_id(self, id: uuid.UUID) -> Booking | None: ...
+    def arriving_on(self, day: date) -> list[Booking]: ...
+    def save(self, booking: Booking) -> None: ...
+
+
+_SELECT = "SELECT id, check_in, check_out, status FROM bookings"
+
+
+def _to_booking(row: tuple[str, str, str, str]) -> Booking:
+    id, check_in, check_out, status = row
+    period = StayPeriod(date.fromisoformat(check_in), date.fromisoformat(check_out))
+    return Booking(period, Status(status), uuid.UUID(id))
+
+
+class SqliteBookingRepository:
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self._conn = conn
+
+    def by_id(self, id: uuid.UUID) -> Booking | None:
+        row = self._conn.execute(f"{_SELECT} WHERE id = ?", (str(id),)).fetchone()
+        return _to_booking(row) if row else None
+
+    def arriving_on(self, day: date) -> list[Booking]:
+        rows = self._conn.execute(f"{_SELECT} WHERE check_in = ?", (day.isoformat(),))
+        return [_to_booking(r) for r in rows]
+
+    def save(self, b: Booking) -> None:
+        self._conn.execute(
+            "INSERT INTO bookings (id, check_in, check_out, status) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT (id) DO UPDATE SET check_in = excluded.check_in, "
+            "check_out = excluded.check_out, status = excluded.status",
+            (
+                str(b.id),
+                b.period.check_in.isoformat(),
+                b.period.check_out.isoformat(),
+                b.status.value,
+            ),
+        )
+```
+
+Le `Protocol` est l'interface du domaine ; `SqliteBookingRepository` la respecte sans en hériter.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="booking_repository.rs"
+use chrono::NaiveDate;
+use std::collections::HashMap;
+
+pub trait BookingRepository {
+    fn by_id(&self, id: BookingId) -> Option<Booking>;
+    fn arriving_on(&self, day: NaiveDate) -> Vec<Booking>;
+    fn save(&mut self, booking: Booking);
+}
+
+#[derive(Default)]
+pub struct InMemoryBookingRepository {
+    items: HashMap<BookingId, Booking>,
+}
+
+impl BookingRepository for InMemoryBookingRepository {
+    fn by_id(&self, id: BookingId) -> Option<Booking> {
+        self.items.get(&id).cloned()
+    }
+
+    fn arriving_on(&self, day: NaiveDate) -> Vec<Booking> {
+        let mut found: Vec<Booking> = self
+            .items
+            .values()
+            .filter(|b| b.period().check_in() == day)
+            .cloned()
+            .collect();
+        found.sort_by_key(|b| b.id().0); // ordre stable : un HashMap n'en a pas
+        found
+    }
+
+    fn save(&mut self, booking: Booking) {
+        self.items.insert(booking.id(), booking);
+    }
+}
+```
+
+Le dépôt rend des copies (`cloned`), comme une base renvoie une nouvelle instance à chaque lecture : modifier l'objet obtenu ne change rien tant qu'on n'appelle pas `save`.
+
+</TabItem>
+</Tabs>
+
+### Le dépôt en mémoire, pour les tests
+
+```ts title="in-memory-booking-repository.ts"
+export class InMemoryBookingRepository implements BookingRepository {
+  private readonly items = new Map<string, Booking>();
+
+  async byId(id: string) {
+    return this.items.get(id);
+  }
+
+  async arrivingOn(date: string) {
+    return [...this.items.values()].filter((b) => b.period.checkIn === date);
+  }
+
+  async save(booking: Booking) {
+    this.items.set(booking.id, booking);
+  }
+}
+```
+
+Les cas d'usage se testent avec ce dépôt, sans base. L'implémentation SQL a ses propres tests, contre une vraie base : c'est là que se cachent les erreurs de mapping.
+
+## Dépôt, DAO, Active Record : quelle différence ?
+
+| | Dépôt | DAO | <Ref id="active-record" /> |
+|---|---|---|---|
+| Vu comme | une collection d'objets du domaine | un accès aux données d'une source | l'objet s'enregistre lui-même |
+| Granularité | une racine d'agrégat | souvent une table | une ligne de table |
+| Méthodes | dans la langue du métier (`arrivingOn`) | orientées données (`insert`, `update`, `findAll`) | `save()`, `find()` sur l'objet |
+| Le domaine dépend de la base ? | non | non, mais il manipule souvent des objets proches des tables | oui |
+
+Le DAO vient des *Core J2EE Patterns* d'Oracle : un objet qui abstrait et encapsule tout l'accès à une source de données. La différence avec le dépôt est d'intention : le DAO cache **la technique d'accès**, le dépôt présente **une collection du domaine**. En pratique, un DAO bien nommé et limité aux racines ressemble beaucoup à un dépôt.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : le métier ne dépend plus de la base ; les cas d'usage se testent avec un dépôt en mémoire ; les sélections fréquentes ont un nom et un seul endroit ; changer de base ou d'ORM ne touche pas au domaine.
+- **Payé** : une interface et au moins deux implémentations à maintenir ; le mapping entre lignes et objets à écrire (ou à configurer dans un ORM) ; le risque que le faux en mémoire ne se comporte pas comme la vraie base (tri, casse, transactions).
+- **Limite** : les écrans de recherche et de reporting supportent mal le dépôt. Charger des agrégats complets pour afficher un tableau est lent ; une requête de lecture dédiée est plus juste.
+
+## Pièges courants
+
+- **Un dépôt par table.** `OrderLineRepository` à côté de `OrderRepository` permet de modifier une ligne sans passer par la racine. Un dépôt par racine d'agrégat (voir <Ref id="aggregate" />).
+- **Le dépôt générique qui fuit.** `Repository<T>` avec `findAll()`, `findBy(field, value)`, ou qui renvoie un `IQueryable` : la requête se reconstruit dans chaque service, et le dépôt ne protège plus rien. On expose des méthodes nommées.
+- **Des règles métier dans le dépôt.** `save()` qui vérifie le plafond d'un bon de commande, ou envoie un e-mail : le dépôt charge et enregistre, il ne décide pas.
+- **Le faux qui ment.** Le dépôt en mémoire trie autrement que PostgreSQL, ignore une contrainte d'unicité : les tests passent, la production échoue. On teste aussi l'implémentation réelle, contre une base de test.
+- **Le N+1 caché.** `for (const b of await bookings.arrivingOn(d)) await guests.byId(b.guestId)` : une requête par réservation. Une méthode dédiée, ou une requête de lecture, charge tout en une fois.

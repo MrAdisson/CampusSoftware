@@ -289,6 +289,41 @@
       "lang": "rust",
       "title": "booking_specs.rs",
       "to": "rust/src/snippets/specification.rs"
+    },
+    {
+      "fiche": "patterns/enterprise/repository",
+      "lang": "ts",
+      "title": "booking-repository.ts",
+      "to": "ts/src/snippets/repository/booking-repository.ts",
+      "prepend": "import type { Booking } from \"../entity/booking\";"
+    },
+    {
+      "fiche": "patterns/enterprise/repository",
+      "lang": "ts",
+      "title": "postgres-booking-repository.ts",
+      "to": "ts/src/snippets/repository/postgres-booking-repository.ts",
+      "prepend": "import { Booking, type BookingStatus } from \"../entity/booking\";\nimport { StayPeriod } from \"../value-object/stay-period\";\nimport type { BookingRepository } from \"./booking-repository\";"
+    },
+    {
+      "fiche": "patterns/enterprise/repository",
+      "lang": "ts",
+      "title": "in-memory-booking-repository.ts",
+      "to": "ts/src/snippets/repository/in-memory-booking-repository.ts",
+      "prepend": "import type { Booking } from \"../entity/booking\";\nimport type { BookingRepository } from \"./booking-repository\";"
+    },
+    {
+      "fiche": "patterns/enterprise/repository",
+      "lang": "python",
+      "title": "booking_repository.py",
+      "to": "python/snippets/repository/booking_repository.py",
+      "prepend": "from entity.booking import Booking, Status\nfrom value_object.stay_period import StayPeriod"
+    },
+    {
+      "fiche": "patterns/enterprise/repository",
+      "lang": "rust",
+      "title": "booking_repository.rs",
+      "to": "rust/src/snippets/repository.rs",
+      "prepend": "use super::entity::{Booking, BookingId};"
     }
   ]
 }

@@ -113,3 +113,22 @@ fn specification_annulation_gratuite() {
     assert!(!spec(&b(Status::Confirmed, Rate::NonRefundable, 100)));
     assert!(!spec(&b(Status::Cancelled, Rate::Flexible, 100)));
 }
+
+#[test]
+fn repository_en_memoire() {
+    use super::repository::{BookingRepository, InMemoryBookingRepository};
+    let mut repo = InMemoryBookingRepository::default();
+    repo.save(Booking::new(BookingId(2), stay(14, 17)));
+    repo.save(Booking::new(BookingId(1), stay(14, 16)));
+    repo.save(Booking::new(BookingId(3), stay(15, 16)));
+    let arrivals = repo.arriving_on(d(7, 14));
+    let ids: Vec<u128> = arrivals.iter().map(|b| b.id().0).collect();
+    assert_eq!(ids, vec![1, 2]);
+    let mut copy = repo.by_id(BookingId(1)).unwrap();
+    copy.cancel(); // une copie : le dépôt ne change pas sans save
+    assert_eq!(
+        repo.by_id(BookingId(1)).unwrap().status(),
+        Status::Confirmed
+    );
+    assert!(repo.by_id(BookingId(9)).is_none());
+}

@@ -19,6 +19,14 @@ impl StayPeriod {
         })
     }
 
+    pub fn check_in(&self) -> NaiveDate {
+        self.check_in
+    }
+
+    pub fn check_out(&self) -> NaiveDate {
+        self.check_out
+    }
+
     pub fn nights(&self) -> i64 {
         (self.check_out - self.check_in).num_days()
     }

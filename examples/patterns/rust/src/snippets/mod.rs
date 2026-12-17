@@ -6,6 +6,7 @@ pub mod dependency_injection;
 pub mod domain_event;
 pub mod domain_service;
 pub mod entity;
+pub mod repository;
 pub mod specification;
 pub mod value_object;
 

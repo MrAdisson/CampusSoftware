@@ -11,7 +11,7 @@ pub enum Status {
     Cancelled,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Booking {
     id: BookingId,
     period: StayPeriod,

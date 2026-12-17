@@ -2195,3 +2195,21 @@ cucumber-gherkin:
   url: https://cucumber.io/docs/gherkin/reference/
   type: doc
   note: Mots-clés traduits dans de nombreuses langues, dont le français
+spring-data-query-methods:
+  title: Defining Query Methods (Spring Data Commons)
+  author: Spring
+  url: https://docs.spring.io/spring-data/commons/reference/repositories/query-methods-details.html
+  type: doc
+  note: Requête dérivée du nom de la méthode
+efcore-dbcontext:
+  title: DbContext Class (Entity Framework Core API)
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/dotnet/api/microsoft.entityframeworkcore.dbcontext
+  type: doc
+  note: « A combination of the Unit Of Work and Repository patterns »
+oracle-core-j2ee-dao:
+  title: "Core J2EE Patterns : Data Access Object"
+  author: Oracle (Sun Microsystems)
+  url: https://www.oracle.com/java/technologies/dataaccessobject.html
+  type: doc
+  note: « Use a Data Access Object (DAO) to abstract and encapsulate all access to the data source »

@@ -3,6 +3,8 @@
 //
 //   node scripts/snippets.mjs          écrit les fichiers générés
 //   node scripts/snippets.mjs --check  échoue si une fiche a changé sans que ses fichiers soient régénérés
+//   node scripts/snippets.mjs --adopt  recopie dans les fiches le code généré, après passage d'un
+//                                      formateur (ruff format, cargo fmt) : la fiche montre le code formaté
 //
 // Le manifeste examples/snippets.json liste, pour chaque bloc testé : la fiche, le langage,
 // le titre du bloc (title="…"), le fichier cible et, au besoin, des lignes à placer avant
@@ -16,6 +18,7 @@ const docs = join(root, 'site/src/content/docs');
 const examples = join(root, 'examples/patterns');
 const manifest = JSON.parse(readFileSync(join(root, 'examples/snippets.json'), 'utf8'));
 const check = process.argv.includes('--check');
+const adopt = process.argv.includes('--adopt');
 
 const COMMENT = { ts: '//', java: '//', rust: '//', python: '#', kotlin: '//' };
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -42,6 +45,34 @@ function withPrepend(lang, body, prepend) {
 	if (last === -1) return `${prepend.trimEnd()}\n\n\n${body}`;
 	lines.splice(last + 1, 0, '', prepend.trimEnd());
 	return lines.join('\n');
+}
+
+// Inverse de withPrepend : retire l'en-tête et les lignes ajoutées pour retrouver le bloc de la fiche.
+function toFicheBody(lang, generated, prepend) {
+	let body = generated.split('\n').slice(2).join('\n');
+	if (!prepend) return body;
+	const p = prepend.trimEnd();
+	if (lang !== 'python' && body.startsWith(`${p}\n\n`)) return body.slice(p.length + 2);
+	if (body.includes(`\n\n${p}\n`)) return body.replace(`\n\n${p}\n`, '\n');
+	if (body.startsWith(`${p}\n\n\n`)) return body.slice(p.length + 3);
+	throw new Error(`impossible de retirer les lignes ajoutées de ${p}`);
+}
+
+if (adopt) {
+	for (const s of manifest.snippets) {
+		const target = join(examples, s.to);
+		const body = toFicheBody(s.lang, readFileSync(target, 'utf8'), s.prepend);
+		const file = join(docs, `${s.fiche}.mdx`);
+		const text = readFileSync(file, 'utf8');
+		const fence = new RegExp('^```' + escape(s.lang) + ' title="' + escape(s.title) + '"\\n([\\s\\S]*?)^```', 'gm');
+		const match = [...text.matchAll(fence)][s.nth ?? 0];
+		const start = match.index + match[0].indexOf('\n') + 1;
+		const end = start + match[1].length;
+		if (text.slice(start, end) === body) continue;
+		writeFileSync(file, text.slice(0, start) + body + text.slice(end));
+		console.log(`fiche mise à jour : ${s.fiche} (« ${s.title} »)`);
+	}
+	process.exit(0);
 }
 
 const stale = [];
