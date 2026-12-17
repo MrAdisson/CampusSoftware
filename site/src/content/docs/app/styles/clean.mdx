@@ -1,0 +1,242 @@
+---
+title: Clean Architecture
+description: Organiser une application en cercles concentriques où les dépendances du code source ne pointent que vers l'intérieur, vers les règles métier.
+aka: [Architecture propre, Clean Arch]
+tldr: "Au centre, les entités et les cas d'usage ; autour, les adaptateurs (contrôleurs, présentation, accès aux données) ; tout à l'extérieur, les frameworks et la base. La seule règle : rien à l'intérieur ne connaît ce qui est à l'extérieur. C'est l'[[hexagonal|hexagonale]] avec des couches nommées."
+signals:
+  - Les règles métier importent le framework web, l'ORM ou le SDK d'un fournisseur
+  - On veut tester chaque cas d'usage (inscrire un utilisateur, passer une commande) sans base ni serveur
+  - Le même cas d'usage doit servir une API, une application mobile et une tâche planifiée
+useWhen:
+  - Un métier riche, appelé à durer plus longtemps que le framework ou la base de données
+  - Une équipe qui veut des cas d'usage explicites, un fichier par action du système
+  - "On démarre de zéro et on veut un modèle de projet éprouvé (modèle Ardalis en .NET, par exemple)"
+avoidWhen:
+  - "Un CRUD : chaque cas d'usage ne ferait que relayer un appel au dépôt"
+  - Un prototype, un script, une petite API interne
+  - "L'équipe ne voit pas encore pourquoi la règle de dépendance compte : on obtient la cérémonie sans le bénéfice"
+contexts: [backend, frontend, mobile]
+seenIn:
+  - where: .NET
+    how: "Le modèle Ardalis génère une solution en quatre projets : Core, UseCases, Infrastructure, Web."
+  - where: Android
+    how: "Le guide officiel propose une couche « domain » facultative, avec des classes `VerbeNomUseCase`. Il précise que le terme n'a pas le même sens qu'en Clean Architecture."
+  - where: Spring, NestJS
+    how: "Un module `domain`, un module `application` (cas d'usage et interfaces), des adaptateurs `web` et `persistence`, souvent vérifiés par ArchUnit ou dependency-cruiser."
+tradeoffs:
+  testability: 5
+  framework_independence: 5
+  evolvability: 5
+  simplicity: 1
+  boilerplate: 1
+  onboarding: 2
+related:
+  - { id: hexagonal, rel: confused-with, note: "même règle de dépendance. Clean nomme en plus les cercles intérieurs (entités, cas d'usage)" }
+  - { id: onion, rel: confused-with, note: "même idée en 2008, avec d'autres noms de couches" }
+  - { id: layered, rel: alternative, note: "plus simple, mais le métier dépend de l'accès aux données" }
+  - { id: vertical-slice, rel: alternative, note: "née en réaction : on découpe par requête plutôt qu'en cercles techniques" }
+  - { id: solid-dip, rel: part-of, note: "c'est l'inversion de dépendance qui permet aux flèches de pointer vers le centre" }
+  - { id: screaming-architecture, rel: combined-with, note: "du même auteur : les cas d'usage, visibles dès l'arborescence, disent ce que fait l'application" }
+  - { id: command-handler, rel: combined-with, note: "un cas d'usage prend souvent la forme d'un handler de commande ou de requête" }
+  - { id: dto, rel: combined-with, note: "les données qui franchissent une frontière sont de simples structures" }
+sources: [martin-2012-clean, ms-common-web-architectures, ardalis-clean-template, android-domain-layer, cockburn-2005-hexagonal, palermo-2008-onion]
+---
+import { FileTree, TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## D'où ça vient
+
+Robert C. Martin publie *The Clean Architecture* en 2012. Il ne prétend pas inventer : il réunit en un seul schéma des architectures qui partagent un même objectif, la séparation des préoccupations. Il cite l'<Ref id="hexagonal" /> de Cockburn, l'<Ref id="onion" /> de Palermo, la <Ref id="screaming-architecture" />, DCI (Coplien et Reenskaug) et BCE (Jacobson).
+
+Ce qu'il ajoute, c'est une **règle** et des **noms pour les cercles**.
+
+## La règle de dépendance
+
+> « Les dépendances du code source ne peuvent pointer que vers l'intérieur. Rien dans un cercle intérieur ne peut savoir quoi que ce soit d'un cercle extérieur. »
+> — Robert C. Martin, 2012
+
+```mermaid
+flowchart LR
+  FD[Frameworks et drivers<br/>web, base, UI, appareils] --> IA[Adaptateurs d'interface<br/>contrôleurs, présentation, passerelles]
+  IA --> UC[Cas d'usage<br/>règles propres à l'application]
+  UC --> E[Entités<br/>règles métier de l'entreprise]
+```
+
+Les quatre cercles, de l'intérieur vers l'extérieur :
+
+| Cercle | Contient | Exemple |
+|---|---|---|
+| **Entités** | Les règles métier les plus générales, qui existeraient même sans cette application | `User` refuse un e-mail invalide |
+| **Cas d'usage** | Les règles propres à **cette** application : un fichier par action du système | `RegisterUser` : vérifier que l'e-mail est libre, hacher, enregistrer |
+| **Adaptateurs d'interface** | La traduction entre les cas d'usage et le monde extérieur. Tout le SQL est ici | contrôleur HTTP, *presenter*, `PostgresUserGateway` |
+| **Frameworks et drivers** | Les détails : « Le web est un détail. La base de données est un détail. » | Express, le pilote `pg`, l'assemblage dans `main` |
+
+Entités et cas d'usage sont séparés parce qu'ils ne changent pas pour les mêmes raisons (<Ref id="solid-srp" />) : Martin n'attend pas d'un changement de cas d'usage qu'il touche les entités.
+
+Il le précise aussi : les quatre cercles sont schématiques, on peut en avoir plus. Seule la règle est obligatoire.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+// Entités : ne connaissent rien d'autre
+entité Utilisateur
+    inscrire(email, hash) : si email invalide → erreur
+
+// Cas d'usage : déclarent ce dont ils ont besoin
+contrat DépôtUtilisateurs : existe(email), enregistrer(utilisateur)
+contrat Hacheur : hacher(motDePasse)
+
+cas d'usage InscrireUtilisateur(dépôt, hacheur)
+    si dépôt.existe(email) → erreur EmailDéjàPris
+    utilisateur ← Utilisateur.inscrire(email, hacheur.hacher(mdp))
+    dépôt.enregistrer(utilisateur)
+    renvoyer { email }          // une structure simple, pas l'entité
+
+// Adaptateurs : traduisent, dans les deux sens
+contrôleur  POST /users → InscrireUtilisateur.exécuter(…) → 201
+passerelle  DépôtPostgres implémente DépôtUtilisateurs   // le SQL
+
+// Frameworks : assemblent le tout dans main
+```
+
+</div>
+
+## Le cas typique : inscrire un utilisateur
+
+<FileTree>
+- src/
+  - domain/ **Entités**
+    - user.ts
+  - application/ **Cas d'usage** et les interfaces dont ils ont besoin
+    - register-user.ts
+  - adapters/ **Adaptateurs d'interface**
+    - http/users-controller.ts
+    - persistence/postgres-user-gateway.ts
+  - main.ts **Frameworks et drivers** : Express, pg, et l'assemblage
+</FileTree>
+
+<Tabs>
+<TabItem label="Entité">
+
+```ts title="domain/user.ts"
+export class User {
+  private constructor(readonly email: string, readonly passwordHash: string) {}
+
+  static register(email: string, passwordHash: string): User {
+    if (!/^[^@\s]+@[^@\s]+$/.test(email)) throw new Error('E-mail invalide');
+    return new User(email, passwordHash);
+  }
+}
+```
+
+</TabItem>
+<TabItem label="Cas d'usage">
+
+```ts title="application/register-user.ts"
+import { User } from '../domain/user';
+
+// Déclarés ici, implémentés dans les adaptateurs
+export interface UserGateway {
+  existsByEmail(email: string): Promise<boolean>;
+  save(user: User): Promise<void>;
+}
+export interface PasswordHasher {
+  hash(plain: string): Promise<string>;
+}
+
+export class EmailAlreadyUsed extends Error {}
+
+export class RegisterUser {
+  constructor(private users: UserGateway, private hasher: PasswordHasher) {}
+
+  async execute(req: { email: string; password: string }) {
+    if (await this.users.existsByEmail(req.email)) throw new EmailAlreadyUsed(req.email);
+    const user = User.register(req.email, await this.hasher.hash(req.password));
+    await this.users.save(user);
+    return { email: user.email }; // une structure simple, pas l'entité
+  }
+}
+```
+
+</TabItem>
+<TabItem label="Adaptateurs">
+
+```ts title="adapters/persistence/postgres-user-gateway.ts"
+import type { Pool } from 'pg';
+import type { UserGateway } from '../../application/register-user';
+import type { User } from '../../domain/user';
+
+export class PostgresUserGateway implements UserGateway {
+  constructor(private pool: Pool) {}
+
+  async existsByEmail(email: string) {
+    const { rowCount } = await this.pool.query('SELECT 1 FROM users WHERE email = $1', [email]);
+    return (rowCount ?? 0) > 0;
+  }
+
+  async save(user: User) {
+    await this.pool.query(
+      'INSERT INTO users (email, password_hash) VALUES ($1, $2)',
+      [user.email, user.passwordHash],
+    );
+  }
+}
+```
+
+```ts title="adapters/http/users-controller.ts"
+import type { Request, Response } from 'express';
+import { EmailAlreadyUsed, type RegisterUser } from '../../application/register-user';
+
+export const registerUserHandler = (registerUser: RegisterUser) =>
+  async (req: Request, res: Response) => {
+    try {
+      res.status(201).json(await registerUser.execute(req.body));
+    } catch (e) {
+      if (e instanceof EmailAlreadyUsed) res.status(409).end();
+      else throw e;
+    }
+  };
+```
+
+</TabItem>
+</Tabs>
+
+Le cas d'usage se teste avec deux objets écrits à la main, sans base ni serveur :
+
+```ts title="register-user.test.ts"
+test('refuse un e-mail déjà utilisé', async () => {
+  const users = { existsByEmail: async () => true, save: async () => {} };
+  const hasher = { hash: async (p: string) => `hash(${p})` };
+  const registerUser = new RegisterUser(users, hasher);
+
+  await expect(registerUser.execute({ email: 'ada@example.com', password: 'x' }))
+    .rejects.toThrow(EmailAlreadyUsed);
+});
+```
+
+## Franchir une frontière dans l'autre sens
+
+Le cas d'usage doit parfois **appeler** l'extérieur : écrire en base, afficher un résultat. Pour ne pas créer une dépendance vers l'extérieur, il appelle une **interface déclarée dans son propre cercle**, que l'extérieur implémente : c'est l'<Ref id="solid-dip" />. Martin l'illustre avec le *presenter* : le cas d'usage appelle un **port de sortie**, que le presenter (dans les adaptateurs) implémente.
+
+Beaucoup d'équipes simplifient : le cas d'usage **renvoie** une structure de réponse, et le contrôleur la met en forme. La règle tient toujours, puisque ce type de réponse est déclaré dans le cercle des cas d'usage.
+
+Ce qui franchit une frontière, ce sont **de simples structures de données**. Martin le dit explicitement : pas d'entités, pas de lignes de base de données. Sinon le cercle extérieur dépend de la forme interne du métier, ou l'inverse.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : des cas d'usage lisibles un par un, testables en millisecondes, et indépendants du framework, de la base et de l'interface. Changer d'ORM ou ajouter une CLI ne touche que les adaptateurs.
+- **Payé** : beaucoup de fichiers et de traductions (requête, entité, réponse, modèle de persistance) pour chaque action. Un nouveau venu doit apprendre la règle et ses noms avant d'être efficace.
+- **Point d'équilibre** : la règle vaut d'être appliquée dès qu'il y a du métier. Le reste (ports de sortie pour chaque presenter, un modèle par frontière, un projet par cercle) se dose selon la taille de l'application.
+
+## Pièges courants
+
+- **La cérémonie sans le métier.** Un cas d'usage, une interface d'entrée, un presenter et trois modèles pour lire une ligne en base. Si l'application est surtout du CRUD, <Ref id="layered" /> ou <Ref id="vertical-slice" /> coûtent bien moins cher.
+- **L'entité ORM au centre.** Annoter `User` avec `@Entity` (JPA, TypeORM) fait dépendre le cercle le plus intérieur du framework de persistance. Les avis divergent sur ce compromis, mais il faut le faire en connaissance de cause.
+- **Le même mot pour trois choses.** Les *entités* de Clean Architecture sont des règles métier générales, pas les entités d'un ORM ni exactement les <Ref id="entity">entités du DDD</Ref>. De même, le guide Android avertit que sa « couche domain » n'a pas le sens qu'elle a ici.
+- **Confondre avec l'hexagonale.** Même règle, même intention. L'hexagonale parle de ports et d'adaptateurs sans imposer de couches internes. Clean sépare en plus les entités des cas d'usage, et nomme le tout.
+- **Confondre avec *Clean Code*.** Même auteur, sujet différent : *Clean Code* traite de l'écriture du code (noms, fonctions), pas de l'organisation de l'application.

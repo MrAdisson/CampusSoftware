@@ -1789,3 +1789,13 @@ spring-stereotypes:
   author: Spring
   url: https://docs.spring.io/spring-framework/reference/core/beans/classpath-scanning.html
   type: doc
+ardalis-clean-template:
+  title: Clean Architecture Solution Template
+  author: Steve Smith (Ardalis)
+  url: https://github.com/ardalis/CleanArchitecture
+  type: doc
+android-domain-layer:
+  title: Domain layer (Guide to app architecture)
+  author: Android Developers
+  url: https://developer.android.com/topic/architecture/domain-layer
+  type: doc
