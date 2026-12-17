@@ -1,0 +1,386 @@
+---
+title: Aggregate
+description: "Un groupe d'entités et de valeurs traité comme une seule unité de cohérence : on ne le modifie qu'à travers son entité racine, qui garantit ses règles, et on l'enregistre en une seule transaction."
+aka: [Agrégat, Aggregate Root, Racine d'agrégat]
+tldr: "On regroupe ce qui doit rester cohérent à chaque instant (un bon de commande et ses lignes, sous un plafond), et on n'y touche que par la racine. Le reste se référence par identifiant et se met à jour plus tard. Vernon : des agrégats petits, une instance modifiée par transaction."
+signals:
+  - "Une règle porte sur un ensemble (« la somme des lignes ne dépasse pas le plafond ») et quelqu'un modifie une ligne sans passer par l'ensemble"
+  - "Un dépôt par table : `OrderLineRepository` à côté de `OrderRepository`"
+  - "Charger un objet ramène la moitié de la base (client, produits, historique) par navigation"
+  - "Deux utilisateurs modifient le même ensemble en même temps, et la règle est violée sans qu'aucun des deux ne l'ait enfreinte"
+useWhen:
+  - "Une règle métier doit être vraie à chaque instant sur plusieurs objets : un total, une capacité, une unicité dans un ensemble"
+  - "On veut savoir ce qu'une transaction a le droit de modifier, et ce qui peut attendre"
+  - "Pour découper un modèle riche ([[entity|entités]], [[value-object|valeurs]]) en unités chargeables et enregistrables séparément"
+avoidWhen:
+  - "Une application CRUD sans règle qui traverse plusieurs objets : chaque ligne de table se suffit"
+  - "Des écrans de lecture et de recherche : on lit avec des requêtes dédiées, pas en chargeant des agrégats"
+  - "Grouper par association (« un client a des commandes, donc le client contient ses commandes ») sans règle à protéger"
+contexts: [backend]
+seenIn:
+  - where: Spring Data JDBC
+    how: "Pensé autour des agrégats : un dépôt par racine, tout ce qui est atteignable depuis la racine fait partie de l'agrégat et se charge et s'enregistre avec elle."
+  - where: Jakarta Persistence (JPA)
+    how: "`@Version` sur la racine pour détecter les modifications concurrentes ; les cascades (`cascade = ALL`, `orphanRemoval`) reproduisent la frontière."
+  - where: PostgreSQL
+    how: "Une contrainte d'exclusion (`EXCLUDE USING GIST`) garantit en base une règle qui traverse plusieurs agrégats, comme l'absence de double réservation."
+tradeoffs:
+  data_consistency: 5
+  readability: 4
+  testability: 4
+  performance: 3
+  simplicity: 2
+related:
+  - { id: entity, rel: part-of, note: "la racine est une entité ; l'agrégat peut en contenir d'autres, invisibles de l'extérieur" }
+  - { id: value-object, rel: part-of, note: "Vernon conseille de préférer les valeurs à l'intérieur : plus petites, plus sûres" }
+  - { id: repository, rel: combined-with, note: "un dépôt par racine d'agrégat, qui charge et enregistre l'ensemble" }
+  - { id: domain-event, rel: combined-with, note: "ce qui doit suivre dans d'autres agrégats est déclenché par un événement, plus tard" }
+  - { id: optimistic-pessimistic-lock, rel: combined-with, note: "un numéro de version sur la racine empêche deux écritures concurrentes de casser la règle" }
+  - { id: bounded-context, rel: part-of, note: "un agrégat vit dans un seul contexte et parle sa langue" }
+  - { id: saga, rel: combined-with, note: "quand une opération métier touche plusieurs agrégats, une saga coordonne les étapes" }
+sources: [evans-ddd-book, evans-2015-ddd-reference, fowler-2013-ddd-aggregate, vernon-2011-effective-aggregate-design, spring-data-jdbc-ddd, jakarta-persistence-version, postgres-range-constraints]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : une règle qui porte sur un ensemble
+
+Un service achats gère des bons de commande. Chaque bon a un **plafond approuvé** : la somme des lignes ne doit jamais le dépasser. C'est l'exemple qu'Evans utilise dans son livre, et que Vernon reprend.
+
+Les lignes ont leur propre table, donc leur propre dépôt. Un écran « modifier la quantité » fait :
+
+```java title="UpdateLineQuantity.java"
+OrderLine line = orderLineRepository.findById(lineId).orElseThrow();
+line.setQuantity(50);
+orderLineRepository.save(line); // le plafond du bon n'est jamais vérifié
+```
+
+La règle vit dans `PurchaseOrder.addLine()`, mais rien n'oblige à passer par là. Et même quand tout le monde y passe, Vernon décrit le second piège : deux acheteurs ajoutent une ligne **en même temps**. Chacun vérifie le plafond sur l'état qu'il a lu, chacun est sous la limite, et le bon finit au-dessus.
+
+## La solution : une frontière de cohérence, une seule porte d'entrée
+
+Evans, dans sa *DDD Reference* : regrouper les entités et les valeurs en agrégats, et tracer une frontière autour de chacun. Choisir une entité comme **racine**, la seule que l'extérieur peut référencer. Définir les invariants de l'agrégat **comme un tout**, et en confier le respect à la racine. Utiliser la même frontière pour les **transactions** : à l'intérieur, les règles sont appliquées immédiatement ; entre agrégats, les mises à jour se font de façon asynchrone.
+
+Fowler le résume : un agrégat est un ensemble d'objets du domaine qu'on peut traiter comme **une seule unité**, et les transactions ne doivent pas en franchir les frontières.
+
+```mermaid
+flowchart TB
+  S[Service d'application] -->|"addLine(...)"| R
+  S -.->|interdit| L1
+  subgraph PO["Agrégat PurchaseOrder"]
+    R["PurchaseOrder (racine)<br/>plafond, version"] --> L1[OrderLine]
+    R --> L2[OrderLine]
+  end
+  R -->|"supplierId (identifiant)"| SUP[(Agrégat Supplier)]
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+agrégat BonDeCommande            // racine
+    id, plafond, lignes, version
+
+    ajouterLigne(produit, qté, prix)
+        appliquer(lignes + nouvelle ligne)
+    changerQuantité(produit, qté)
+        appliquer(lignes avec la nouvelle qté)
+
+    privé appliquer(nouvellesLignes)
+        si total(nouvellesLignes) > plafond : erreur
+        lignes ← nouvellesLignes
+
+dépôt BonsDeCommande             // un dépôt par racine
+    charger(id)        // le bon ET ses lignes
+    enregistrer(bon)   // tout, en une transaction,
+                       // si la version n'a pas changé
+```
+
+</div>
+
+## Code
+
+La racine est la seule classe publique de l'agrégat qui modifie l'état. Les lignes sont des valeurs : on les remplace, on ne les modifie pas.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="purchase-order.ts"
+export type OrderLine = { productId: string; quantity: number; unitPriceCents: number };
+
+const totalOf = (lines: readonly OrderLine[]) =>
+  lines.reduce((sum, l) => sum + l.quantity * l.unitPriceCents, 0);
+
+export class PurchaseOrder {
+  private constructor(
+    readonly id: string,
+    readonly limitCents: number,
+    private lines: readonly OrderLine[],
+  ) {}
+
+  static open(id: string, limitCents: number): PurchaseOrder {
+    return new PurchaseOrder(id, limitCents, []);
+  }
+
+  get lineItems(): readonly OrderLine[] { return this.lines; }
+  get totalCents(): number { return totalOf(this.lines); }
+
+  addLine(productId: string, quantity: number, unitPriceCents: number): void {
+    this.apply([...this.lines, { productId, quantity, unitPriceCents }]);
+  }
+
+  changeQuantity(productId: string, quantity: number): void {
+    this.apply(this.lines.map((l) => (l.productId === productId ? { ...l, quantity } : l)));
+  }
+
+  // Toute modification passe ici : l'invariant est vérifié avant d'être appliqué
+  private apply(next: readonly OrderLine[]): void {
+    if (next.some((l) => l.quantity <= 0)) throw new RangeError("quantité invalide");
+    if (totalOf(next) > this.limitCents) {
+      throw new RangeError(`plafond dépassé : ${totalOf(next)} > ${this.limitCents}`);
+    }
+    this.lines = next;
+  }
+}
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="PurchaseOrder.java"
+public final class PurchaseOrder {
+    public record OrderLine(String productId, int quantity, long unitPriceCents) {
+        long totalCents() { return quantity * unitPriceCents; }
+    }
+
+    private final String id;
+    private final long limitCents;
+    private List<OrderLine> lines = List.of();
+
+    public PurchaseOrder(String id, long limitCents) {
+        this.id = id;
+        this.limitCents = limitCents;
+    }
+
+    public List<OrderLine> lines() { return lines; } // List.of : non modifiable
+    public long totalCents() { return totalOf(lines); }
+
+    public void addLine(String productId, int quantity, long unitPriceCents) {
+        var next = new ArrayList<>(lines);
+        next.add(new OrderLine(productId, quantity, unitPriceCents));
+        apply(next);
+    }
+
+    public void changeQuantity(String productId, int quantity) {
+        apply(lines.stream()
+            .map(l -> l.productId().equals(productId)
+                ? new OrderLine(productId, quantity, l.unitPriceCents()) : l)
+            .toList());
+    }
+
+    private void apply(List<OrderLine> next) {
+        if (next.stream().anyMatch(l -> l.quantity() <= 0)) {
+            throw new IllegalArgumentException("quantité invalide");
+        }
+        if (totalOf(next) > limitCents) {
+            throw new IllegalStateException("plafond dépassé : " + totalOf(next) + " > " + limitCents);
+        }
+        this.lines = List.copyOf(next);
+    }
+
+    private static long totalOf(List<OrderLine> lines) {
+        return lines.stream().mapToLong(OrderLine::totalCents).sum();
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="purchase_order.py"
+from dataclasses import dataclass, replace
+
+
+@dataclass(frozen=True)
+class OrderLine:
+    product_id: str
+    quantity: int
+    unit_price_cents: int
+
+
+def _total(lines: tuple[OrderLine, ...]) -> int:
+    return sum(line.quantity * line.unit_price_cents for line in lines)
+
+
+class PurchaseOrder:
+    def __init__(self, id: str, limit_cents: int) -> None:
+        self.id = id
+        self.limit_cents = limit_cents
+        self._lines: tuple[OrderLine, ...] = ()
+
+    @property
+    def lines(self) -> tuple[OrderLine, ...]:
+        return self._lines  # un tuple : rien à modifier de l'extérieur
+
+    @property
+    def total_cents(self) -> int:
+        return _total(self._lines)
+
+    def add_line(self, product_id: str, quantity: int, unit_price_cents: int) -> None:
+        self._apply(self._lines + (OrderLine(product_id, quantity, unit_price_cents),))
+
+    def change_quantity(self, product_id: str, quantity: int) -> None:
+        self._apply(tuple(
+            replace(line, quantity=quantity) if line.product_id == product_id else line
+            for line in self._lines
+        ))
+
+    def _apply(self, lines: tuple[OrderLine, ...]) -> None:
+        if any(line.quantity <= 0 for line in lines):
+            raise ValueError("quantité invalide")
+        if _total(lines) > self.limit_cents:
+            raise ValueError(f"plafond dépassé : {_total(lines)} > {self.limit_cents}")
+        self._lines = lines
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="purchase_order.rs"
+#[derive(Debug, Clone, PartialEq)]
+pub struct OrderLine {
+    pub product_id: String,
+    pub quantity: u32,
+    pub unit_price_cents: u64,
+}
+
+fn total(lines: &[OrderLine]) -> u64 {
+    lines.iter().map(|l| u64::from(l.quantity) * l.unit_price_cents).sum()
+}
+
+pub struct PurchaseOrder {
+    id: String,
+    limit_cents: u64,
+    lines: Vec<OrderLine>, // privé : on passe par les méthodes
+}
+
+impl PurchaseOrder {
+    pub fn new(id: String, limit_cents: u64) -> Self {
+        Self { id, limit_cents, lines: Vec::new() }
+    }
+
+    pub fn id(&self) -> &str { &self.id }
+    pub fn lines(&self) -> &[OrderLine] { &self.lines } // lecture seule
+    pub fn total_cents(&self) -> u64 { total(&self.lines) }
+
+    pub fn add_line(&mut self, line: OrderLine) -> Result<(), String> {
+        let mut next = self.lines.clone();
+        next.push(line);
+        self.apply(next)
+    }
+
+    pub fn change_quantity(&mut self, product_id: &str, quantity: u32) -> Result<(), String> {
+        let mut next = self.lines.clone();
+        for l in next.iter_mut().filter(|l| l.product_id == product_id) {
+            l.quantity = quantity;
+        }
+        self.apply(next)
+    }
+
+    fn apply(&mut self, next: Vec<OrderLine>) -> Result<(), String> {
+        if next.iter().any(|l| l.quantity == 0) {
+            return Err("quantité invalide".into());
+        }
+        if total(&next) > self.limit_cents {
+            return Err(format!("plafond dépassé : {} > {}", total(&next), self.limit_cents));
+        }
+        self.lines = next;
+        Ok(())
+    }
+}
+```
+
+`lines()` renvoie une tranche en lecture seule : le compilateur interdit de modifier une ligne sans passer par `&mut self`, donc par la racine.
+
+</TabItem>
+</Tabs>
+
+Le test le plus utile est aussi le plus simple : il n'existe aucun chemin pour dépasser le plafond.
+
+```ts title="purchase-order.test.ts"
+test("aucune modification ne dépasse le plafond", () => {
+  const po = PurchaseOrder.open("PO-1", 100_000);
+  po.addLine("chaise", 4, 15_000);                            // 60 000
+  expect(() => po.addLine("bureau", 1, 45_000)).toThrow();    // 105 000
+  expect(() => po.changeQuantity("chaise", 7)).toThrow();     // 105 000
+  expect(po.totalCents).toBe(60_000);                         // rien n'a changé
+});
+```
+
+## Les modifications concurrentes
+
+La racine protège l'invariant **dans** une transaction. Entre deux transactions, deux acheteurs peuvent avoir chargé le même bon. On ajoute un **numéro de version** à la racine, et l'enregistrement échoue si quelqu'un a écrit entre-temps :
+
+```sql title="save-purchase-order.sql"
+UPDATE purchase_orders
+SET version = version + 1
+WHERE id = :id AND version = :loadedVersion;
+-- 0 ligne modifiée : quelqu'un d'autre a écrit, on recharge et on recommence
+```
+
+C'est un verrou optimiste (<Ref id="optimistic-pessimistic-lock" />). En JPA, `@Version` sur un champ de la racine fait la même chose. Le point important : la version est sur **la racine**, et toute modification d'une ligne l'incrémente, puisque les lignes s'enregistrent avec elle.
+
+## Les quatre règles de Vernon
+
+Vaughn Vernon (*Effective Aggregate Design*, 2011) tire quatre règles du travail d'Evans :
+
+| Règle | Ce qu'elle veut dire |
+|---|---|
+| **Modéliser les vrais invariants dans des frontières de cohérence** | un invariant est une règle qui doit être vraie à tout instant ; l'agrégat est la frontière de cohérence **transactionnelle** autour de lui |
+| **Concevoir de petits agrégats** | un agrégat qui contient des milliers d'éléments se charge lentement et entre en conflit à chaque écriture ; il cite un projet où environ 70 % des agrégats n'avaient que leur racine et des valeurs |
+| **Référencer les autres agrégats par identifiant** | `supplierId`, pas un objet `Supplier` : on ne peut pas modifier un autre agrégat par navigation |
+| **Cohérence à terme en dehors de la frontière** | si une commande sur un agrégat doit déclencher des règles sur d'autres, elles s'exécutent plus tard (événements, traitements par lots) |
+
+Il en déduit une règle pratique : une transaction ne modifie **qu'une instance d'agrégat**. C'est un objectif, pas une loi : il discute lui-même les cas où l'on s'en écarte.
+
+## Choisir la frontière : la surréservation d'un hôtel
+
+« Une chambre ne peut pas être réservée deux fois pour la même nuit. » La règle porte sur **plusieurs réservations**. Trois options :
+
+| Option | Pour | Contre |
+|---|---|---|
+| Un agrégat `RoomCalendar` qui contient les réservations d'une chambre | la règle est vérifiée par la racine | toutes les réservations d'une chambre entrent en conflit entre elles ; l'agrégat grossit avec le temps |
+| Chaque `Booking` est un petit agrégat, et la base garantit la règle | petits agrégats, pas de conflit inutile | la règle est dans le schéma, pas dans le modèle |
+| Accepter, détecter, corriger (cohérence à terme) | aucun blocage | il faut un processus métier pour traiter le doublon |
+
+La deuxième option tient en une contrainte PostgreSQL. La documentation de PostgreSQL utilise justement cet exemple :
+
+```sql title="room-reservation.sql"
+CREATE EXTENSION btree_gist;
+CREATE TABLE room_reservation (
+    room   text,
+    during tsrange,
+    EXCLUDE USING GIST (room WITH =, during WITH &&)
+);
+```
+
+Il n'y a pas de bonne réponse universelle : la question à poser aux experts du métier est **quel délai d'incohérence est acceptable**. Vernon recommande de leur poser cette question.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : les règles qui portent sur un ensemble sont garanties à un seul endroit ; on sait ce qu'une transaction a le droit de toucher ; les conflits d'écriture sont détectés au lieu de corrompre les données.
+- **Payé** : plus de navigation libre d'un objet à l'autre ; plusieurs dépôts pour afficher un écran ; de la cohérence à terme à expliquer au métier et à gérer (événements, reprises).
+- **Limite** : un agrégat trop gros (tout le catalogue, tous les bons d'un fournisseur) coûte en mémoire et en conflits. Un agrégat trop petit ne peut plus garantir son invariant. La taille se choisit à partir des **vrais** invariants.
+
+## Pièges courants
+
+- **Un dépôt par table.** `OrderLineRepository` permet de modifier une ligne sans la racine. Un dépôt par **racine** d'agrégat ; les lignes se chargent et s'enregistrent avec elle.
+- **Le grand agrégat par association.** « Un fournisseur a des bons de commande, qui ont des lignes » : tout dans `Supplier`. Chaque ajout de ligne charge et verrouille tout le fournisseur. L'association n'est pas un invariant.
+- **Des références d'objet entre agrégats.** Un `@ManyToOne Supplier supplier` dans `PurchaseOrder` permet `po.getSupplier().setRating(...)` : on modifie deux agrégats dans une transaction sans le voir. On garde `supplierId`.
+- **Modifier plusieurs agrégats dans une transaction.** Ça fonctionne au début, puis les verrous et les conflits s'accumulent. On publie un <Ref id="domain-event" /> et l'autre agrégat se met à jour ensuite.
+- **Oublier la version.** La racine vérifie le plafond sur ce qu'elle a chargé ; sans verrou optimiste, deux écritures concurrentes valides chacune donnent un état invalide.
+- **Ne pas lire la documentation de l'outil.** Spring Data JDBC, par exemple, supprime puis recrée les entités référencées par la racine lors d'un enregistrement : les identifiants techniques des lignes ne sont pas stables.

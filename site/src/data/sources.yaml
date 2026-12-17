@@ -2085,3 +2085,34 @@ mdn-random-uuid:
   author: MDN
   url: https://developer.mozilla.org/en-US/docs/Web/API/Crypto/randomUUID
   type: doc
+fowler-2013-ddd-aggregate:
+  title: DDD_Aggregate
+  author: Martin Fowler
+  year: 2013
+  url: https://martinfowler.com/bliki/DDD_Aggregate.html
+  type: article
+  note: « A cluster of domain objects that can be treated as a single unit » ; les transactions ne franchissent pas les frontières
+vernon-2011-effective-aggregate-design:
+  title: Effective Aggregate Design (parties I à III)
+  author: Vaughn Vernon
+  year: 2011
+  url: https://www.dddcommunity.org/library/vernon_2011/
+  type: article
+  note: Les quatre règles ; une instance d'agrégat modifiée par transaction ; l'exemple du bon de commande d'Evans
+spring-data-jdbc-ddd:
+  title: Domain Driven Design and Relational Databases (Spring Data JDBC)
+  author: Spring
+  url: https://docs.spring.io/spring-data/relational/reference/jdbc/domain-driven-design.html
+  type: doc
+  note: Un dépôt par racine d'agrégat ; les entités référencées sont supprimées puis recréées à l'enregistrement
+jakarta-persistence-version:
+  title: "Annotation Interface Version (Jakarta Persistence 3.2 API)"
+  author: Eclipse Foundation
+  url: https://jakarta.ee/specifications/persistence/3.2/apidocs/jakarta.persistence/jakarta/persistence/Version.html
+  type: doc
+postgres-range-constraints:
+  title: "Range Types : Constraints on Ranges (PostgreSQL documentation)"
+  author: PostgreSQL Global Development Group
+  url: https://www.postgresql.org/docs/current/rangetypes.html#RANGETYPES-CONSTRAINT
+  type: doc
+  note: L'exemple de la réservation de salle avec EXCLUDE USING GIST et btree_gist
