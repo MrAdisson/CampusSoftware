@@ -42,6 +42,7 @@ impl EventReport {
 // #endregion before
 
 // #region after
+// #region payout
 /// Ne change que si la comptabilité le demande.
 pub mod payout {
     use super::{Status, Ticket};
@@ -51,7 +52,9 @@ pub mod payout {
         due.map(|t| t.price).sum()
     }
 }
+// #endregion payout
 
+// #region headcount
 /// Ne change que si l'accueil le demande.
 pub mod headcount {
     use super::{Status, Ticket};
@@ -61,6 +64,7 @@ pub mod headcount {
         valid.count()
     }
 }
+// #endregion headcount
 // #endregion after
 
 #[cfg(test)]

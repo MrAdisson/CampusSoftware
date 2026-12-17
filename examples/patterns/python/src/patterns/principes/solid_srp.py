@@ -40,14 +40,20 @@ class EventReport:
 
 
 # #region after
-# payout.py : ne change que si la comptabilité le demande.
+# #region payout
 def payout(tickets: list[Ticket]) -> int:
+    """Ne change que si la comptabilité le demande."""
     return sum(t.price for t in tickets if t.status != "cancelled")
 
 
-# headcount.py : ne change que si l'accueil le demande.
+# #endregion payout
+
+
+# #region headcount
 def headcount(tickets: list[Ticket]) -> int:
+    """Ne change que si l'accueil le demande."""
     return sum(1 for t in tickets if t.status == "valid")
 
 
+# #endregion headcount
 # #endregion after

@@ -1,7 +1,7 @@
 ---
-/** Un extrait isolé (variante framework, avant/après…), lu depuis examples/. */
+/** Un extrait isolé (variante framework, avant/après…), lu depuis examples/, avec son lien GitHub. */
 import { Code } from '@astrojs/starlight/components';
-import { readRegion } from '../lib/snippets';
+import { regionInfo } from '../lib/snippets';
 
 interface Props {
 	file: string;
@@ -10,6 +10,8 @@ interface Props {
 	title?: string;
 }
 const { file, region, lang, title } = Astro.props;
+const { code, url } = regionInfo(file, region);
 ---
 
-<Code code={readRegion(file, region)} lang={lang} title={title ?? `examples/${file}`} />
+<Code code={code} lang={lang} title={title ?? file.split('/').pop()} />
+<a class="code-source" href={url} target="_blank" rel="noopener">Code complet et tests</a>

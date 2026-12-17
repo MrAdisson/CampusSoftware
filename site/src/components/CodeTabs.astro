@@ -8,25 +8,35 @@
  *   <CodeTabs region="x" files={{ java: 'chemin' }} />   → fichier différent pour un langage
  *   <CodeTabs region="x" regions={{ python: 'y' }} />    → autre région pour un langage
  *   <CodeTabs region="x" langs={['ts', 'rust']} />       → seulement certains langages
+ *   <CodeTabs parts={['payout', 'headcount']} />         → un bloc par fichier, titré payout.ts…
  *   <Fragment slot="python">Note propre à Python</Fragment>
+ * Chaque bloc renvoie au code complet et testé, sur GitHub.
  */
 import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
-import { LANGS, readRegion, type Lang } from '../lib/snippets';
+import { LANGS, partFileName, regionInfo, type Lang } from '../lib/snippets';
 
 interface Props {
 	region?: string;
 	regions?: Partial<Record<Lang, string>>;
 	files?: Partial<Record<Lang, string>>;
 	langs?: Lang[];
+	/** Plusieurs régions, une par fichier d'un vrai projet : chacune devient un bloc à son nom. */
+	parts?: string[];
 }
-const { region, regions = {}, files = {}, langs } = Astro.props;
+const { region, regions = {}, files = {}, langs, parts } = Astro.props;
 const fromFrontmatter = (Astro.locals.starlightRoute.entry.data.code ?? {}) as Partial<Record<Lang, string>>;
+const baseName = (file: string) => file.split('/').pop()!;
 
 const tabs = (Object.keys(LANGS) as Lang[])
 	.filter((lang) => !langs || langs.includes(lang))
 	.map((lang) => ({ lang, file: files[lang] ?? fromFrontmatter[lang] }))
 	.filter((t): t is { lang: Lang; file: string } => Boolean(t.file))
-	.map((t) => ({ ...t, code: readRegion(t.file, regions[t.lang] ?? region) }));
+	.map((t) => ({
+		...t,
+		blocks: parts
+			? parts.map((p) => ({ ...regionInfo(t.file, p), title: partFileName(p, t.lang) }))
+			: [{ ...regionInfo(t.file, regions[t.lang] ?? region), title: baseName(t.file) }],
+	}));
 
 const notes = Object.fromEntries(
 	await Promise.all(
@@ -40,7 +50,8 @@ const notes = Object.fromEntries(
 		{tabs.map((t) => (
 			<TabItem label={LANGS[t.lang].label}>
 				{notes[t.lang] && <div class="lang-note" set:html={notes[t.lang]} />}
-				<Code code={t.code} lang={LANGS[t.lang].ec} title={`examples/${t.file}`} />
+				{t.blocks.map((b) => <Code code={b.code} lang={LANGS[t.lang].ec} title={b.title} />)}
+				<a class="code-source" href={t.blocks[0]!.url} target="_blank" rel="noopener">Code complet et tests</a>
 			</TabItem>
 		))}
 	</Tabs>

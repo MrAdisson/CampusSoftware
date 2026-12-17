@@ -26,6 +26,14 @@ function dedent(lines: string[]): string {
 
 /** Retourne le contenu de la région `region` du fichier (chemin relatif à examples/). */
 export function readRegion(file: string, region?: string): string {
+	return regionInfo(file, region).code;
+}
+
+/** Le dépôt public : chaque extrait renvoie au fichier complet, à la bonne ligne. */
+const REPO = 'https://github.com/MrAdisson/CampusSoftware/blob/main/examples/';
+
+/** Le contenu d'une région, et le lien vers ses lignes dans le dépôt. */
+export function regionInfo(file: string, region?: string): { code: string; url: string } {
 	const path = resolve(EXAMPLES_DIR, file);
 	let text: string;
 	try {
@@ -34,7 +42,7 @@ export function readRegion(file: string, region?: string): string {
 		throw new Error(`Extrait introuvable : examples/${file}`);
 	}
 	const lines = text.split('\n');
-	if (!region) return dedent(lines.filter((l) => !marker.test(l)));
+	if (!region) return { code: dedent(lines.filter((l) => !marker.test(l))), url: REPO + file };
 
 	const start = lines.findIndex((l) => {
 		const m = l.match(marker);
@@ -46,5 +54,12 @@ export function readRegion(file: string, region?: string): string {
 		return i > start && m && m[1] && m[2] === region;
 	});
 	if (end < 0) throw new Error(`Région « ${region} » non fermée dans examples/${file}`);
-	return dedent(lines.slice(start + 1, end).filter((l) => !marker.test(l)));
+	return { code: dedent(lines.slice(start + 1, end).filter((l) => !marker.test(l))), url: `${REPO}${file}#L${start + 2}-L${end}` };
+}
+
+/** Nom de fichier à afficher pour une partie d'un exemple : `payout` → payout.ts, Payout.java… */
+export function partFileName(name: string, lang: Lang): string {
+	const ext = { ts: 'ts', java: 'java', python: 'py', rust: 'rs' }[lang];
+	const base = lang === 'java' ? name.replace(/(^|[-_])(\w)/g, (_, __, c: string) => c.toUpperCase()) : lang === 'ts' ? name.replace(/_/g, '-') : name.replace(/-/g, '_');
+	return `${base}.${ext}`;
 }

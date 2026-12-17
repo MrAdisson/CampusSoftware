@@ -33,14 +33,18 @@ export class EventReport {
 // #endregion before
 
 // #region after
-// payout.ts : ne change que si la comptabilité le demande.
+// #region payout
+/** Ne change que si la comptabilité le demande. */
 export function payout(tickets: Ticket[]): number {
 	const due = tickets.filter((t) => t.status !== 'cancelled');
 	return due.reduce((sum, t) => sum + t.price, 0);
 }
+// #endregion payout
 
-// headcount.ts : ne change que si l'accueil le demande.
+// #region headcount
+/** Ne change que si l'accueil le demande. */
 export function headcount(tickets: Ticket[]): number {
 	return tickets.filter((t) => t.status === 'valid').length;
 }
+// #endregion headcount
 // #endregion after

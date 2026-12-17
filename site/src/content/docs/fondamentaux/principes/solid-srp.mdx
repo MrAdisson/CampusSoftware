@@ -123,18 +123,18 @@ L'avant, testé : le test montre que l'affluence devient fausse (3 au lieu de 2)
 
 L'après :
 
-<CodeTabs region="after">
+<CodeTabs parts={['payout', 'headcount']}>
 	<Fragment slot="ts">
 		**En TypeScript**, l'unité naturelle est le **module** (un fichier) : deux fonctions exportées de deux fichiers suffisent, sans classe.
 	</Fragment>
 	<Fragment slot="java">
-		**En Java**, tout est dans une classe : l'exemple utilise deux classes imbriquées pour tenir dans un fichier. Dans un vrai projet, ce sont deux fichiers, souvent dans deux paquets, un par service demandeur.
+		**En Java**, chaque classe publique a son fichier : `Payout.java` et `Headcount.java`, souvent dans deux paquets, un par service demandeur. Dans le dépôt, elles sont imbriquées pour tenir dans un seul fichier de test.
 	</Fragment>
 	<Fragment slot="python">
 		**En Python**, comme en TypeScript, le module est l'unité : deux fonctions dans deux modules, sans classe.
 	</Fragment>
 	<Fragment slot="rust">
-		**En Rust**, le découpage se fait par **modules** (`mod payout`, `mod headcount`), qui sont aussi la frontière de visibilité.
+		**En Rust**, chaque fichier est un **module** (`payout.rs`, `headcount.rs`), qui est aussi la frontière de visibilité.
 	</Fragment>
 </CodeTabs>
 

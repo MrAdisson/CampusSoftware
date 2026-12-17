@@ -158,6 +158,11 @@ abbr { text-decoration: underline dotted; text-decoration-thickness: 1px; text-u
 .acronyms dt::after { content: ' : '; }
 .acronyms dd { display: inline; margin: 0; }
 
+/* Lien discret sous un extrait, vers le fichier complet sur GitHub. */
+.code-source { display: block; width: fit-content; margin: 0.35rem 0 0 auto !important; font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); text-decoration: none; }
+.code-source::after { content: ' ↗'; }
+.code-source:hover { color: var(--sl-color-text-accent); }
+.expressive-code + .expressive-code { margin-top: 0.75rem; }
 /* Un chemin trop long finit par « … » au lieu d'être coupé net. */
 .expressive-code .frame.has-title .title { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .expressive-code.is-folded pre {

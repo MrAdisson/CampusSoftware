@@ -36,6 +36,7 @@ public final class EventReports {
     // #endregion before
 
     // #region after
+    // #region payout
     /** Ne change que si la comptabilité le demande. */
     public static final class Payout {
         public static long of(List<Ticket> tickets) {
@@ -45,12 +46,15 @@ public final class EventReports {
                     .sum();
         }
     }
+    // #endregion payout
 
+    // #region headcount
     /** Ne change que si l'accueil le demande. */
     public static final class Headcount {
         public static long of(List<Ticket> tickets) {
             return tickets.stream().filter(t -> t.status() == Status.VALID).count();
         }
     }
+    // #endregion headcount
     // #endregion after
 }
