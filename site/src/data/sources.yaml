@@ -1963,3 +1963,59 @@ spring-petclinic:
   author: Spring
   url: https://github.com/spring-projects/spring-petclinic
   type: case-study
+
+# ── Dependency Injection ──────────────────────────────────────────
+seemann-2011-composition-root:
+  title: Composition Root
+  author: Mark Seemann
+  year: 2011
+  url: https://blog.ploeh.dk/2011/07/28/CompositionRoot/
+  type: article
+  note: Un endroit, unique de préférence, où les modules sont assemblés, aussi près que possible du point d'entrée
+seemann-2014-pure-di:
+  title: Pure DI
+  author: Mark Seemann
+  year: 2014
+  url: https://blog.ploeh.dk/2014/06/10/pure-di/
+  type: article
+  note: L'injection sans conteneur ; remplace le terme « Poor Man's DI »
+seemann-2010-service-locator:
+  title: Service Locator is an Anti-Pattern
+  author: Mark Seemann
+  year: 2010
+  url: https://blog.ploeh.dk/2010/02/03/ServiceLocatorisanAnti-Pattern/
+  type: article
+  note: Cache les dépendances d'une classe ; erreurs à l'exécution au lieu de la compilation
+spring-di-collaborators:
+  title: Dependency Injection (Spring Framework Reference)
+  author: Spring
+  url: https://docs.spring.io/spring-framework/reference/core/beans/dependencies/factory-collaborators.html
+  type: doc
+  note: Constructeur pour les dépendances obligatoires, mutateurs pour les facultatives ; BeanCurrentlyInCreationException
+nestjs-providers:
+  title: Providers (NestJS documentation)
+  author: NestJS
+  url: https://docs.nestjs.com/providers
+  type: doc
+  note: Résolution par type, injection par constructeur, portée singleton par défaut
+nestjs-custom-providers:
+  title: Custom providers (NestJS documentation)
+  author: NestJS
+  url: https://docs.nestjs.com/fundamentals/custom-providers
+  type: doc
+  note: useClass, jetons et @Inject ; les interfaces sont effacées à la compilation
+angular-di:
+  title: Dependency injection (Angular documentation)
+  author: Angular
+  url: https://angular.dev/guide/di
+  type: doc
+fastapi-dependencies:
+  title: Dependencies (FastAPI documentation)
+  author: Sebastián Ramírez (FastAPI)
+  url: https://fastapi.tiangolo.com/tutorial/dependencies/
+  type: doc
+fastapi-testing-dependencies:
+  title: Testing Dependencies with Overrides (FastAPI documentation)
+  author: Sebastián Ramírez (FastAPI)
+  url: https://fastapi.tiangolo.com/advanced/testing-dependencies/
+  type: doc

@@ -1,0 +1,417 @@
+---
+title: Dependency Injection
+description: "Fournir à un objet, depuis l'extérieur, les objets dont il dépend, le plus souvent par son constructeur, au lieu qu'il les crée ou aille les chercher lui-même."
+aka: [Injection de dépendances, DI]
+tldr: "Une classe déclare ce dont elle a besoin dans son constructeur, et quelqu'un d'autre le lui donne. Ce « quelqu'un » est un seul endroit, la racine de composition, près du `main`. On peut le faire à la main ; un conteneur (Spring, NestJS, Angular) ne fait qu'automatiser cet assemblage."
+signals:
+  - "Un `new PostgresClient(...)` ou un `new SmtpMailer(...)` au milieu d'une règle métier"
+  - "Pour tester une méthode, il faut une vraie base, un vrai serveur de mail, ou patcher un module"
+  - "Une classe va chercher ses dépendances dans un objet global (`Container.get(...)`, `getInstance()`)"
+  - "On ne voit pas, en lisant le constructeur, à quoi la classe va parler"
+useWhen:
+  - "Une classe utilise quelque chose de lent, de changeant ou d'externe : base, API, e-mail, horloge, file de messages"
+  - "On veut tester la logique avec des doublures simples, écrites à la main"
+  - "Le même code doit tourner avec des implémentations différentes selon l'environnement (local, test, production)"
+  - "Pour brancher les adaptateurs d'une [[hexagonal|architecture hexagonale]] ou [[clean]]"
+avoidWhen:
+  - "La dépendance est une valeur ou un utilitaire stable (bibliothèque standard, fonction pure) : on l'appelle directement"
+  - "Un script ou un petit outil : un conteneur ajoute plus de mécanique qu'il n'en retire"
+  - "Injecter une interface créée seulement pour pouvoir la simuler, sans seconde implémentation réelle ni besoin de test : c'est du bruit"
+contexts: [backend, frontend, library, mobile]
+seenIn:
+  - where: Spring
+    how: "Le conteneur crée les beans et appelle leur constructeur. Avec un seul constructeur, `@Autowired` n'est pas nécessaire."
+  - where: NestJS
+    how: "Une classe `@Injectable()` reçoit ses dépendances par le constructeur ; Nest les résout par leur type et crée une seule instance par défaut."
+  - where: Angular
+    how: "`inject(HttpClient)` dans un composant ou un service ; `@Injectable({ providedIn: 'root' })` en fait une instance unique pour l'application."
+  - where: FastAPI
+    how: "`Depends(get_db)` dans la signature d'une route ; en test, `app.dependency_overrides` remplace la dépendance."
+  - where: Rust
+    how: "Sans conteneur : les dépendances sont des paramètres de `new`, génériques (`S: Subscriptions`) ou `Box<dyn Trait>`, assemblées dans `main`."
+tradeoffs:
+  testability: 5
+  flexibility: 4
+  readability: 4
+  simplicity: 3
+  boilerplate: 3
+related:
+  - { id: solid-dip, rel: confused-with, note: "le DIP dit de quoi dépendre (une abstraction du métier) ; l'injection dit comment la dépendance arrive" }
+  - { id: service-locator, rel: alternative, note: "la classe va chercher ses dépendances dans un registre : elles disparaissent de sa signature" }
+  - { id: singleton, rel: alternative, note: "une instance unique créée à l'assemblage et injectée, au lieu d'un accès global" }
+  - { id: factory-method, rel: combined-with, note: "on injecte une fabrique quand l'objet doit en créer plusieurs, ou au dernier moment" }
+  - { id: strategy, rel: combined-with, note: "la stratégie est souvent choisie à l'assemblage, puis injectée" }
+  - { id: hexagonal, rel: combined-with, note: "les adaptateurs sont branchés sur les ports dans la racine de composition" }
+  - { id: plugin, rel: combined-with, note: "Fowler présente l'injection comme un moyen d'assembler des plugins" }
+sources: [fowler-2004-injection, seemann-2011-composition-root, seemann-2014-pure-di, seemann-2010-service-locator, spring-di-collaborators, spring-autowired, nestjs-providers, nestjs-custom-providers, angular-di, fastapi-dependencies, fastapi-testing-dependencies]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : une classe qui fabrique ses outils
+
+Un service résilie un abonnement : il le marque comme résilié en base, puis envoie un e-mail de confirmation. Première version :
+
+```ts title="cancel-subscription.ts"
+export class CancelSubscription {
+  private subscriptions = new PgSubscriptions(process.env.DATABASE_URL!);
+  private mailer = new SmtpMailer(process.env.SMTP_URL!);
+
+  async run(id: string): Promise<void> {
+    const sub = await this.subscriptions.find(id);
+    await this.subscriptions.save({ ...sub, status: "cancelled" });
+    await this.mailer.send(sub.email, "subscription-cancelled");
+  }
+}
+```
+
+La règle tient en trois lignes, mais la classe **choisit et construit** ses outils :
+
+- pour la tester, il faut une base PostgreSQL et un serveur SMTP, ou remplacer des modules entiers par des mocks ;
+- passer à un autre prestataire d'e-mail oblige à modifier cette classe, et toutes celles qui font de même ;
+- rien dans sa signature ne dit qu'elle écrit en base et envoie des e-mails.
+
+## La solution : recevoir au lieu de fabriquer
+
+La classe **déclare** ce dont elle a besoin, et quelqu'un d'autre le lui donne. Martin Fowler a donné son nom au pattern en 2004 : le terme « inversion de contrôle » était trop général, et il a retenu, avec d'autres promoteurs de ces conteneurs, celui d'**injection de dépendances**.
+
+L'assemblage se fait en **un seul endroit**. Mark Seemann l'appelle la **racine de composition** : « un endroit, unique de préférence, où les modules sont assemblés », placé « aussi près que possible du point d'entrée de l'application » (le `main`, le démarrage du serveur).
+
+```mermaid
+flowchart LR
+  subgraph Main["Racine de composition (main)"]
+    direction TB
+    DB[PgSubscriptions] --> C[CancelSubscription]
+    M[SmtpMailer] --> C
+  end
+  subgraph Test["Test"]
+    direction TB
+    DB2[InMemorySubscriptions] --> C2[CancelSubscription]
+    M2[FakeMailer] --> C2
+  end
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+classe RésilierAbonnement(abonnements, mailer)
+    exécuter(id)
+        abo ← abonnements.trouver(id)
+        abonnements.enregistrer(abo résilié)
+        mailer.envoyer(abo.email, "abonnement-résilié")
+
+main                                  // la racine de composition
+    service ← RésilierAbonnement(
+        AbonnementsPostgres(url), MailerSmtp(url))
+
+test
+    service ← RésilierAbonnement(
+        AbonnementsEnMémoire(...), FauxMailer())
+```
+
+</div>
+
+C'est tout le pattern : un paramètre de constructeur. Aucun framework n'est nécessaire. Seemann appelle cette forme **Pure DI** : l'injection sans conteneur, qu'on nommait autrefois « Poor Man's DI ».
+
+## Code
+
+Le service, dans chaque langage. Il ne connaît que deux interfaces, écrites pour lui.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="cancel-subscription.ts"
+export type Subscription = { id: string; email: string; status: "active" | "cancelled" };
+
+export interface Subscriptions {
+  find(id: string): Promise<Subscription>;
+  save(sub: Subscription): Promise<void>;
+}
+
+export interface Mailer {
+  send(to: string, template: string): Promise<void>;
+}
+
+export class CancelSubscription {
+  constructor(
+    private readonly subscriptions: Subscriptions,
+    private readonly mailer: Mailer,
+  ) {}
+
+  async run(id: string): Promise<void> {
+    const sub = await this.subscriptions.find(id);
+    await this.subscriptions.save({ ...sub, status: "cancelled" });
+    await this.mailer.send(sub.email, "subscription-cancelled");
+  }
+}
+```
+
+Une fonction qui reçoit ses dépendances et renvoie une fonction (`makeCancelSubscription(deps)`) est la même idée, sans classe.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="CancelSubscription.java"
+public final class CancelSubscription {
+    private final Subscriptions subscriptions;
+    private final Mailer mailer;
+
+    public CancelSubscription(Subscriptions subscriptions, Mailer mailer) {
+        this.subscriptions = subscriptions;
+        this.mailer = mailer;
+    }
+
+    public void run(String id) {
+        Subscription sub = subscriptions.find(id);
+        subscriptions.save(sub.cancelled());
+        mailer.send(sub.email(), "subscription-cancelled");
+    }
+}
+```
+
+Les champs `final` garantissent que l'objet est complet dès sa construction et ne change plus de dépendance.
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="cancel_subscription.py"
+from dataclasses import dataclass, replace
+from typing import Protocol
+
+
+@dataclass(frozen=True)
+class Subscription:
+    id: str
+    email: str
+    status: str = "active"
+
+
+class Subscriptions(Protocol):
+    def find(self, id: str) -> Subscription: ...
+    def save(self, sub: Subscription) -> None: ...
+
+
+class Mailer(Protocol):
+    def send(self, to: str, template: str) -> None: ...
+
+
+class CancelSubscription:
+    def __init__(self, subscriptions: Subscriptions, mailer: Mailer) -> None:
+        self._subscriptions = subscriptions
+        self._mailer = mailer
+
+    def run(self, id: str) -> None:
+        sub = self._subscriptions.find(id)
+        self._subscriptions.save(replace(sub, status="cancelled"))
+        self._mailer.send(sub.email, "subscription-cancelled")
+```
+
+Un `Protocol` décrit la forme attendue : la vraie classe n'a pas besoin d'en hériter. Un simple paramètre de fonction suffit aussi.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="cancel_subscription.rs"
+#[derive(Clone)]
+pub struct Subscription {
+    pub id: String,
+    pub email: String,
+    pub cancelled: bool,
+}
+
+pub trait Subscriptions {
+    fn find(&self, id: &str) -> Subscription;
+    fn save(&self, sub: Subscription);
+}
+
+pub trait Mailer {
+    fn send(&self, to: &str, template: &str);
+}
+
+pub struct CancelSubscription<S: Subscriptions, M: Mailer> {
+    subscriptions: S,
+    mailer: M,
+}
+
+impl<S: Subscriptions, M: Mailer> CancelSubscription<S, M> {
+    pub fn new(subscriptions: S, mailer: M) -> Self {
+        Self { subscriptions, mailer }
+    }
+
+    pub fn run(&self, id: &str) {
+        let sub = self.subscriptions.find(id);
+        self.subscriptions.save(Subscription { cancelled: true, ..sub.clone() });
+        self.mailer.send(&sub.email, "subscription-cancelled");
+    }
+}
+```
+
+Avec des génériques, le compilateur connaît les types concrets : aucun coût à l'exécution. `Box<dyn Mailer>` permet de choisir l'implémentation au démarrage, au prix d'un appel indirect.
+
+</TabItem>
+</Tabs>
+
+### La racine de composition et le test
+
+Le seul endroit qui connaît les classes concrètes, et le test qui en profite :
+
+<Tabs>
+<TabItem label="main.ts">
+
+```ts title="main.ts"
+const cancel = new CancelSubscription(
+  new PgSubscriptions(new Pool({ connectionString: process.env.DATABASE_URL })),
+  new SmtpMailer(process.env.SMTP_URL!),
+);
+
+app.post("/subscriptions/:id/cancel", async (req, res) => {
+  await cancel.run(req.params.id);
+  res.sendStatus(204);
+});
+```
+
+</TabItem>
+<TabItem label="cancel-subscription.test.ts">
+
+```ts title="cancel-subscription.test.ts"
+test("résilie et prévient le client", async () => {
+  const saved: Subscription[] = [];
+  const sent: string[] = [];
+  const cancel = new CancelSubscription(
+    {
+      find: async (id) => ({ id, email: "ada@example.com", status: "active" }),
+      save: async (sub) => { saved.push(sub); },
+    },
+    { send: async (to, template) => { sent.push(`${to} ${template}`); } },
+  );
+
+  await cancel.run("sub_1");
+
+  expect(saved).toEqual([{ id: "sub_1", email: "ada@example.com", status: "cancelled" }]);
+  expect(sent).toEqual(["ada@example.com subscription-cancelled"]);
+});
+```
+
+</TabItem>
+</Tabs>
+
+Le test n'a besoin d'aucune bibliothèque de mock : deux objets écrits à la main suffisent, parce que la classe ne demande que ce qu'elle utilise.
+
+## Avec un conteneur
+
+Quand le graphe d'objets grandit (des dizaines de services, des portées différentes), un **conteneur** fait l'assemblage à partir de déclarations. Le service, lui, ne change pas : il reçoit toujours ses dépendances par le constructeur.
+
+<Tabs>
+<TabItem label="Spring">
+
+```java title="CancelSubscription.java"
+@Service
+public class CancelSubscription {
+    private final Subscriptions subscriptions;
+    private final Mailer mailer;
+
+    // Un seul constructeur : Spring l'utilise, @Autowired est inutile
+    public CancelSubscription(Subscriptions subscriptions, Mailer mailer) {
+        this.subscriptions = subscriptions;
+        this.mailer = mailer;
+    }
+    // ...
+}
+```
+
+Spring cherche un bean pour chaque paramètre, par exemple un `@Repository` qui implémente `Subscriptions`. La documentation recommande l'injection par constructeur : les composants peuvent être immuables et leurs dépendances obligatoires ne sont jamais `null`.
+
+</TabItem>
+<TabItem label="NestJS">
+
+```ts title="cancel-subscription.ts"
+export const MAILER = Symbol("MAILER");
+
+@Injectable()
+export class CancelSubscription {
+  constructor(
+    private readonly subscriptions: PgSubscriptions,
+    @Inject(MAILER) private readonly mailer: Mailer,
+  ) {}
+}
+```
+
+```ts title="subscriptions.module.ts"
+@Module({
+  providers: [
+    CancelSubscription,
+    PgSubscriptions,
+    { provide: MAILER, useClass: SmtpMailer },
+  ],
+})
+export class SubscriptionsModule {}
+```
+
+Nest résout les dépendances **par leur type**. Or une interface TypeScript est effacée à la compilation : pour dépendre de `Mailer` et non de `SmtpMailer`, on passe par un jeton (`MAILER`) et `@Inject`.
+
+</TabItem>
+<TabItem label="FastAPI">
+
+```python title="routes.py"
+def get_mailer() -> Mailer:
+    return SmtpMailer(settings.smtp_url)
+
+
+@app.post("/subscriptions/{id}/cancel", status_code=204)
+def cancel(
+    id: str,
+    subscriptions: Annotated[Subscriptions, Depends(get_subscriptions)],
+    mailer: Annotated[Mailer, Depends(get_mailer)],
+) -> None:
+    CancelSubscription(subscriptions, mailer).run(id)
+```
+
+```python title="test_routes.py"
+app.dependency_overrides[get_mailer] = lambda: FakeMailer()
+```
+
+FastAPI injecte au niveau de la route : `Depends` reçoit la fonction qui fournit la dépendance, sans l'appeler. En test, `dependency_overrides` la remplace.
+
+</TabItem>
+</Tabs>
+
+## Ce qu'il ne faut pas confondre
+
+| | Question à laquelle il répond | Exemple |
+|---|---|---|
+| **Injection de dépendances** | Comment l'objet obtient-il ses dépendances ? Il les reçoit. | un paramètre de constructeur |
+| <Ref id="solid-dip">Inversion des dépendances</Ref> | De quoi l'objet doit-il dépendre ? D'une abstraction écrite par le métier. | l'interface `Mailer` déclarée à côté du service |
+| Inversion de contrôle | Qui appelle qui ? Le framework appelle votre code. | un contrôleur appelé par Spring |
+| <Ref id="service-locator" /> | Comment l'objet obtient-il ses dépendances ? Il les demande à un registre. | `container.get(Mailer)` dans une méthode |
+
+On peut injecter une classe concrète (c'est de l'injection, sans inversion des dépendances), et respecter le DIP en passant les dépendances à la main. Les deux vont souvent ensemble, mais ne sont pas la même chose.
+
+Fowler compare injection et localisateur de services, et conclut que le choix entre les deux compte moins que le principe : **séparer la configuration des services de leur utilisation**. Seemann va plus loin et tient le localisateur pour un anti-pattern : il cache les dépendances d'une classe et transforme des erreurs de compilation en erreurs à l'exécution.
+
+## Les trois formes
+
+Fowler en décrit trois :
+
+- **Par constructeur** : les dépendances sont des paramètres du constructeur. C'est la forme qu'il conseille par défaut, comme la documentation de Spring.
+- **Par mutateur** (*setter*) : on appelle `setMailer(...)` après la construction. Utile pour une dépendance **facultative** : la documentation de Spring conseille le constructeur pour les dépendances obligatoires et les mutateurs pour les facultatives.
+- **Par interface** : l'objet implémente une interface d'injection (`InjectFinder` dans l'exemple de Fowler), que le conteneur appelle. Fowler cite Avalon comme framework qui l'utilisait par endroits.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : les dépendances sont visibles dans la signature ; les tests utilisent des doublures simples ; changer d'implémentation se fait dans la racine de composition, sans toucher aux classes.
+- **Payé** : il faut un endroit qui assemble tout, et des paramètres en plus. Avec un conteneur, l'assemblage devient implicite : on ne voit plus, en lisant le code, quelle implémentation sera choisie, et une erreur de configuration n'apparaît qu'au démarrage.
+- **Limite** : l'injection rend une dépendance remplaçable, pas utile. Injecter dix collaborateurs dans une classe ne la rend pas mieux conçue.
+
+## Pièges courants
+
+- **L'injection par champ.** `@Autowired private Mailer mailer;` ou `@Inject` sur un attribut : la dépendance n'apparaît plus dans le constructeur, le champ ne peut pas être `final`, et un test ne peut plus faire `new` sans le conteneur. On revient au constructeur.
+- **Le conteneur partout.** Injecter `ApplicationContext`, `ModuleRef` ou l'`Injector` pour faire `get(...)` dans une méthode, c'est un <Ref id="service-locator" /> : les dépendances redeviennent invisibles.
+- **Le constructeur à dix paramètres.** Le conteneur rend ces paramètres indolores, mais ils signalent une classe qui fait trop de choses (<Ref id="solid-srp" />). On découpe la classe, on ne cache pas les paramètres.
+- **Les dépendances circulaires.** A a besoin de B, qui a besoin de A. Avec l'injection par constructeur, Spring détecte le cycle et lève une `BeanCurrentlyInCreationException`. La correction est dans la conception (extraire ce que A et B partagent), pas dans un passage aux mutateurs.
+- **Une interface pour chaque classe.** `IUserService` avec une seule implémentation, créée seulement « pour l'injection » : on peut injecter une classe concrète. L'interface se justifie quand il y a une frontière à protéger (<Ref id="solid-dip" />) ou une seconde implémentation, y compris un faux en test.
+- **Confondre avec le <Ref id="solid-dip">DIP</Ref>.** Injecter un `PgSubscriptions` concret est de l'injection, mais le service dépend toujours de PostgreSQL.
