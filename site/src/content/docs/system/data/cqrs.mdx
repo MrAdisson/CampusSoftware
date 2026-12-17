@@ -1,0 +1,129 @@
+---
+title: CQRS
+description: "Command Query Responsibility Segregation : utiliser un modèle pour modifier les données (les commandes) et un autre, distinct, pour les lire (les requêtes), chacun taillé pour son usage."
+aka: [Command Query Responsibility Segregation, Séparation des commandes et des requêtes]
+tldr: "Les écritures passent par le modèle de domaine, qui protège les règles. Les lectures passent par des requêtes ou des vues taillées pour chaque écran, sans charger d'agrégats. Version légère : deux chemins dans la même base. Version lourde : une base de lecture alimentée par des événements, avec un délai. Fowler prévient : pour la plupart des systèmes, CQRS ajoute une complexité risquée."
+signals:
+  - "Les écrans de lecture chargent des agrégats complets pour n'afficher que trois colonnes"
+  - "Le modèle de domaine se déforme pour servir les écrans (champs calculés, relations ajoutées pour l'affichage)"
+  - "Les lectures sont bien plus nombreuses que les écritures, avec des besoins très différents (recherche, tableaux de bord)"
+useWhen:
+  - "Les lectures et les écritures ont des formes très différentes : règles riches d'un côté, vues agrégées de l'autre"
+  - "Les lectures doivent passer à l'échelle séparément (cache, réplicas, index de recherche)"
+  - "Avec l'[[event-sourcing|Event Sourcing]], où l'état n'est pas directement interrogeable et doit être projeté"
+avoidWhen:
+  - "Une application CRUD où lire et écrire portent sur les mêmes données sous la même forme"
+  - "Sur tout un système par principe : Fowler recommande de le limiter à certaines parties (un contexte délimité)"
+  - "Quand le délai de mise à jour d'une vue séparée serait inacceptable pour les utilisateurs, et qu'on n'a pas besoin de séparer les bases"
+contexts: [backend, data]
+seenIn:
+  - where: Greg Young
+    how: "Fowler indique l'avoir entendu décrire en premier par lui ; le nom reprend le vocabulaire de la séparation commande-requête de Bertrand Meyer."
+  - where: Architectures à base d'événements
+    how: "Les événements écrits alimentent des projections de lecture : une table par écran, un index de recherche, un cache."
+  - where: Moteurs de recherche
+    how: "Un index de recherche alimenté par les écritures est une forme de modèle de lecture séparé."
+tradeoffs:
+  scalability: 5
+  performance: 4
+  simplicity: 1
+  data_consistency: 2
+related:
+  - { id: event-sourcing, rel: combined-with, note: "les événements sont la source des projections de lecture" }
+  - { id: command-handler, rel: combined-with, note: "côté écriture, un gestionnaire par commande" }
+  - { id: domain-model, rel: combined-with, note: "le modèle riche sert les écritures ; les lectures n'en ont pas besoin" }
+  - { id: consistency-models, rel: part-of, note: "un modèle de lecture séparé est cohérent à terme" }
+  - { id: read-replicas, rel: combined-with, note: "la base de lecture peut être une réplique, ou une base différente" }
+  - { id: vertical-slice, rel: combined-with, note: "chaque tranche choisit sa façon de lire, souvent une requête directe" }
+  - { id: dto, rel: combined-with, note: "le modèle de lecture renvoie directement les DTO des écrans" }
+sources: [fowler-2011-cqrs, fowler-2005-cqs, python-sqlite3]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : un modèle qui sert deux maîtres
+
+L'hôtel a un bon modèle de domaine : `Booking`, `StayPeriod`, des règles d'annulation, de prolongation, de no-show. Puis la réception demande un tableau des arrivées du jour : nom du client, chambre, statut du paiement, préférences (étage, oreiller), nombre de séjours précédents.
+
+Avec un seul modèle, on charge chaque réservation, puis son client, puis ses paiements, puis son historique : des dizaines de requêtes pour un tableau. Ou l'on ajoute à `Booking` des champs « pour l'affichage », et le modèle qui protégeait les règles devient un fourre-tout.
+
+## La solution : un modèle pour écrire, un autre pour lire
+
+Fowler (2011), d'après Greg Young : l'idée centrale est d'utiliser **un modèle pour modifier l'information différent du modèle utilisé pour la lire**. Le nom reprend le vocabulaire de la séparation commande-requête (CQS) de Bertrand Meyer, qui distinguait déjà les méthodes qui modifient l'état de celles qui renvoient un résultat sans effet de bord.
+
+- **Côté commandes** : on charge l'agrégat, il applique ses règles, on enregistre. Rien ne change par rapport au <Ref id="domain-model" />.
+- **Côté requêtes** : une requête ou une vue taillée pour l'écran, qui renvoie directement ce qu'il affiche. Pas d'entités, pas de règles.
+
+```mermaid
+flowchart LR
+  UI[Réception] -->|"commande : annuler"| CMD[Modèle d'écriture<br/>Booking + règles]
+  CMD --> W[(Tables du domaine)]
+  UI -->|"requête : arrivées du jour"| Q[Modèle de lecture<br/>vue par écran]
+  W -.->|"même base, ou projection par événements"| R[(Vue de lecture)]
+  Q --> R
+```
+
+## Trois niveaux de séparation
+
+| Niveau | Ce qui est séparé | Cohérence | Coût |
+|---|---|---|---|
+| **1. Deux chemins de code** | les lectures sont des requêtes SQL dédiées, dans la même base | immédiate | faible : c'est souvent tout ce qu'il faut |
+| **2. Une vue de lecture** | une table ou vue matérialisée par écran, mise à jour à chaque événement | à terme (quelques millisecondes à secondes) | moyen : des projections à écrire et à rejouer |
+| **3. Deux bases** | une base (ou un index) dédiée à la lecture | à terme | élevé : synchronisation, exploitation de deux stockages |
+
+Le niveau 1 apporte déjà l'essentiel : le modèle de domaine ne sert plus l'affichage. On ne monte au niveau suivant que pour un besoin mesuré (volume de lecture, recherche, Event Sourcing).
+
+## Code : une projection de lecture
+
+Au niveau 2, chaque événement met à jour la vue de l'écran. La projection est une fonction simple : un événement entre, une ligne de la vue change.
+
+```python title="arrivals_projection.py"
+import sqlite3
+
+
+def project(conn: sqlite3.Connection, event: dict) -> None:
+    """Met à jour la vue « arrivées du jour » à partir d'un événement du domaine."""
+    match event["type"]:
+        case "BookingConfirmed":
+            conn.execute(
+                "INSERT INTO arrivals_view (booking_id, check_in, guest_name, room, paid) "
+                "VALUES (?, ?, ?, NULL, 0)",
+                (event["booking_id"], event["check_in"], event["guest_name"]),
+            )
+        case "DepositPaid":
+            conn.execute(
+                "UPDATE arrivals_view SET paid = 1 WHERE booking_id = ?", (event["booking_id"],)
+            )
+        case "RoomAssigned":
+            conn.execute(
+                "UPDATE arrivals_view SET room = ? WHERE booking_id = ?",
+                (event["room"], event["booking_id"]),
+            )
+        case "BookingCancelled":
+            conn.execute("DELETE FROM arrivals_view WHERE booking_id = ?", (event["booking_id"],))
+
+
+def arrivals_on(conn: sqlite3.Connection, day: str) -> list[tuple]:
+    return conn.execute(
+        "SELECT guest_name, room, paid FROM arrivals_view WHERE check_in = ? ORDER BY guest_name",
+        (day,),
+    ).fetchall()
+```
+
+La lecture devient une seule requête sur une table déjà prête. Si la vue se corrompt, on la vide et on rejoue les événements.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : le modèle de domaine ne sert qu'aux règles ; chaque écran a une lecture simple et rapide ; lectures et écritures passent à l'échelle séparément.
+- **Payé** : deux modèles à maintenir ; au niveau 2 ou 3, des projections à écrire, rejouer, surveiller, et un délai pendant lequel la vue n'est pas à jour.
+- **Limite** : Fowler est explicite : pour la plupart des systèmes, CQRS ajoute une complexité risquée, et il est difficile à bien utiliser. On le réserve à certaines parties du système.
+
+## Pièges courants
+
+- **CQRS partout.** Toute l'application découpée en commandes, requêtes, projections et bus, y compris pour des écrans CRUD. On l'applique là où lecture et écriture divergent vraiment.
+- **Confondre avec l'Event Sourcing.** CQRS sépare lecture et écriture ; l'<Ref id="event-sourcing" /> stocke des événements au lieu d'un état. Ils se combinent souvent, mais l'un ne demande pas l'autre.
+- **Ignorer le délai.** Le client annule, recharge la page, et voit encore sa réservation dans la vue. On affiche le résultat de la commande, ou on lit le modèle d'écriture juste après une modification.
+- **Des projections non rejouables.** Une projection qui dépend de l'heure ou d'un appel externe donne un résultat différent à chaque rejeu. Elle ne doit dépendre que des événements.
+- **Commencer par deux bases.** Le niveau 3 d'emblée, avec son infrastructure, alors que des requêtes dédiées (niveau 1) suffisaient.

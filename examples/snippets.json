@@ -401,6 +401,12 @@
       "lang": "python",
       "title": "saga.py",
       "to": "python/snippets/saga/saga.py"
+    },
+    {
+      "fiche": "system/data/cqrs",
+      "lang": "python",
+      "title": "arrivals_projection.py",
+      "to": "python/snippets/cqrs/arrivals_projection.py"
     }
   ]
 }

@@ -2381,3 +2381,11 @@ temporal-saga:
   author: Temporal
   url: https://temporal.io/blog/saga-pattern-made-easy
   type: article
+fowler-2011-cqrs:
+  title: CQRS
+  author: Martin Fowler
+  year: 2011
+  url: https://martinfowler.com/bliki/CQRS.html
+  type: article
+  origin: true
+  note: Un modèle pour modifier, un autre pour lire ; « for most systems CQRS adds risky complexity » ; à limiter à certaines parties
