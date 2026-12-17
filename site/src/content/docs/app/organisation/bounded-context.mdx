@@ -1,0 +1,180 @@
+---
+title: Bounded Context
+description: "Une frontière explicite (en général un sous-système ou le périmètre d'une équipe) à l'intérieur de laquelle un modèle du domaine et son vocabulaire ont un sens précis et cohérent."
+aka: [Contexte délimité, Contexte borné, BC]
+tldr: "Sur un gros système, un seul modèle pour tout est impossible : « produit » ne veut pas dire la même chose au catalogue, à l'entrepôt et à la facturation. On l'assume : chaque contexte a son modèle, cohérent à l'intérieur, et l'on traduit explicitement aux frontières."
+signals:
+  - "Une classe `Product` ou `Customer` de quarante champs, que chaque équipe enrichit pour ses besoins"
+  - "Des réunions où l'on découvre que « client actif » ou « commande validée » n'a pas le même sens pour tout le monde"
+  - Un changement demandé par la logistique casse la facturation, qui partage les mêmes objets
+  - On veut découper en modules ou en services, sans savoir où tracer les lignes
+useWhen:
+  - "Le système sert plusieurs métiers (vente, logistique, comptabilité, support) qui ont chacun leur vocabulaire"
+  - "On découpe un monolithe, ou l'on conçoit un [[modular-monolith|monolithe modulaire]] ou des [[microservices]]"
+  - Plusieurs équipes travaillent sur le même domaine
+avoidWhen:
+  - "Une petite application, un seul métier, une seule équipe : un seul contexte suffit, il est simplement implicite"
+  - "Découper en contextes avant d'avoir compris le domaine : les frontières se découvrent, elles ne se devinent pas"
+contexts: [backend]
+seenIn:
+  - where: E-commerce
+    how: "Catalogue, commandes, entrepôt, facturation : quatre contextes, quatre modèles du « produit », reliés par un identifiant commun."
+  - where: Monolithe modulaire
+    how: "Un module par contexte, avec ses tables et son API publique (Spring Modulith, Packwerk chez Shopify)."
+  - where: Microservices
+    how: "Le contexte délimité est la première aide pour tracer la frontière d'un service : un service ne devrait pas en couvrir plusieurs."
+  - where: Systèmes achetés (ERP, CRM)
+    how: "Un SaaS a son propre modèle : c'est un contexte à part entière, auquel on se conforme ou que l'on isole par une couche de traduction."
+tradeoffs:
+  evolvability: 5
+  team_autonomy: 5
+  data_consistency: 3
+  simplicity: 2
+  onboarding: 3
+related:
+  - { id: ubiquitous-language, rel: part-of, note: "le langage commun ne vaut qu'à l'intérieur d'un contexte" }
+  - { id: context-map, rel: combined-with, note: "la carte des contextes et de leurs relations" }
+  - { id: anti-corruption-layer, rel: combined-with, note: "la traduction qui protège un contexte du modèle d'un autre" }
+  - { id: module-boundaries, rel: combined-with, note: "dans le code, un contexte devient un module dont on protège la frontière" }
+  - { id: modular-monolith, rel: combined-with, note: "un module par contexte, dans un seul déployable" }
+  - { id: microservices, rel: combined-with, note: "un contexte peut contenir un ou plusieurs services, l'inverse est un signal d'alerte" }
+  - { id: conways-law, rel: combined-with, note: "Evans trace aussi les frontières selon l'organisation des équipes" }
+  - { id: aggregate, rel: confused-with, note: "un agrégat protège une règle sur quelques objets ; un contexte délimite tout un modèle" }
+sources: [evans-ddd-book, evans-2015-ddd-reference, fowler-2014-bounded-context, ddd-crew-context-mapping]
+---
+import { FileTree, TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le problème : un seul « produit » pour tout le monde
+
+Une boutique en ligne. Au début, une classe `Product` suffit. Puis chaque service lui ajoute ce dont il a besoin :
+
+```ts title="product.ts"
+class Product {
+  id: string;
+  title: string; description: string; photos: string[];   // catalogue
+  priceCents: number; vatRate: number;                     // facturation
+  weightGrams: number; shelf: string; stock: number;       // entrepôt
+  supplierId: string; reorderThreshold: number;            // achats
+  isActive: boolean;                                       // … pour qui ?
+  // + trente autres champs
+}
+```
+
+Les symptômes arrivent vite. `isActive` veut dire « visible sur le site » pour le marketing, « encore commandable au fournisseur » pour les achats. L'entrepôt ajoute un champ, la facturation doit redéployer. Personne ne peut plus dire ce qu'est un produit, parce que ce n'est pas **une** chose.
+
+Martin Fowler voit cette confusion revenir sans cesse avec des mots à plusieurs sens comme « client » et « produit ». Eric Evans en fait le point de départ de la partie stratégique de *Domain-Driven Design* : sur un gros projet, **plusieurs modèles coexistent** de toute façon. Les mélanger rend le logiciel fragile et la communication confuse.
+
+## La solution : délimiter, puis traduire
+
+Evans définit le **contexte délimité** comme « la description d'une frontière (en général un sous-système, ou le travail d'une équipe) à l'intérieur de laquelle un modèle particulier est défini et applicable ». Et il recommande :
+
+- de **définir explicitement** le contexte où un modèle s'applique ;
+- d'en fixer les limites selon l'**organisation des équipes**, l'**usage** dans des parties de l'application, et les **manifestations physiques** : bases de code, schémas de base de données ;
+- de garder le modèle **strictement cohérent à l'intérieur**, sans se laisser distraire par ce qui se passe à l'extérieur.
+
+Le même produit devient alors plusieurs modèles, chacun petit et précis :
+
+<Tabs>
+<TabItem label="Catalogue">
+
+```ts title="catalog/product.ts"
+export type Product = {
+  sku: string;
+  title: string;
+  description: string;
+  photos: string[];
+  published: boolean; // ici, « actif » veut dire « visible sur le site »
+};
+```
+
+</TabItem>
+<TabItem label="Entrepôt">
+
+```ts title="warehouse/stock-item.ts"
+export type StockItem = {
+  sku: string;
+  weightGrams: number;
+  shelf: string;
+  quantity: number;
+};
+// Pas de titre ni de photos : l'entrepôt n'en a pas besoin
+```
+
+</TabItem>
+<TabItem label="Facturation">
+
+```ts title="billing/billable-item.ts"
+export type BillableItem = {
+  sku: string;
+  label: string;      // le libellé figé au moment de la vente
+  unitPriceCents: number;
+  vatRate: number;
+};
+```
+
+</TabItem>
+</Tabs>
+
+Le `sku` relie les contextes. Chacun garde ses données, et ce qui doit passer d'un contexte à l'autre est **traduit** : un événement « commande passée » que l'entrepôt reçoit et convertit dans ses propres termes, ou une <Ref id="anti-corruption-layer" /> devant un système dont on ne veut pas importer le modèle.
+
+```mermaid
+flowchart LR
+  subgraph CAT[Catalogue]
+    P[Product<br/>titre, photos, publié]
+  end
+  subgraph WH[Entrepôt]
+    S[StockItem<br/>poids, rayon, quantité]
+  end
+  subgraph BILL[Facturation]
+    B[BillableItem<br/>libellé, prix, TVA]
+  end
+  CAT -- "sku" --> WH
+  CAT -- "sku, libellé au moment de la vente" --> BILL
+```
+
+## Dans le code
+
+Un contexte devient un module ou un service, avec ses propres types, ses propres tables, et une API publique (<Ref id="module-boundaries" />) :
+
+<FileTree>
+- src/
+  - catalog/ un contexte : son modèle, ses tables, son API
+    - product.ts
+    - index.ts
+  - warehouse/
+    - stock-item.ts
+    - on-order-placed.ts traduit l'événement des commandes dans le modèle de l'entrepôt
+    - index.ts
+  - billing/
+    - …
+</FileTree>
+
+À l'intérieur d'un contexte, le vocabulaire est unique et partagé par les développeurs et les experts du métier (<Ref id="ubiquitous-language" />). Entre contextes, la même chose peut porter deux noms, ou le même nom deux sens : c'est normal, à condition que la traduction soit explicite.
+
+## Comment trouver les frontières
+
+Les frontières se découvrent avec le métier, rarement du premier coup. Quelques indices concrets :
+
+- **Le sens d'un mot change.** Si « client » n'a pas les mêmes attributs ni les mêmes règles pour la vente et pour le support, il y a probablement deux contextes.
+- **Les experts changent.** Les personnes qui savent répondre aux questions sur la facturation ne sont pas celles qui connaissent l'entrepôt.
+- **Les équipes changent.** Evans cite l'organisation des équipes parmi les critères. Une frontière qui coupe une équipe en deux, ou que deux équipes se partagent, sera difficile à tenir (<Ref id="conways-law" />).
+- **Le rythme de changement diffère.** Le catalogue change chaque semaine, les règles de TVA deux fois par an.
+
+Une fois les contextes identifiés, on cartographie leurs relations : qui dépend de qui, qui traduit, qui se conforme. C'est la <Ref id="context-map" />.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : des modèles petits et précis, que chaque équipe fait évoluer sans négocier avec toutes les autres. Un vocabulaire sans ambiguïté à l'intérieur de chaque contexte. Des frontières naturelles pour des modules ou des services.
+- **Payé** : des données en partie dupliquées (le libellé d'un produit existe au catalogue et sur la facture), des traductions à écrire et à maintenir, et une cohérence entre contextes souvent différée plutôt qu'immédiate.
+- **Limite** : un contexte trop petit multiplie les traductions ; trop grand, il redevient le modèle unique du départ. La bonne taille suit le langage et les équipes, pas un nombre de classes.
+
+## Pièges courants
+
+- **Un contexte par entité.** « Contexte Produit », « contexte Client », « contexte Commande » : c'est découper par nom, pas par sens. Un contexte regroupe tout ce qui partage un modèle et un vocabulaire (le catalogue contient produits, catégories, photos).
+- **Le modèle partagé qui revient par la base.** Les contextes ont des classes séparées, mais lisent tous la même table `products`. Le couplage est intact. Chaque contexte possède ses données.
+- **Croire qu'un contexte égale un microservice.** Un contexte peut contenir plusieurs services, ou être un module d'un monolithe. L'inverse est plus inquiétant : un service qui mélange plusieurs contextes retrouve le problème du modèle unique.
+- **Confondre avec un <Ref id="aggregate" />.** Un agrégat est un petit groupe d'objets modifiés ensemble pour garantir une règle (une commande et ses lignes). Un contexte délimité contient tout un modèle, avec de nombreux agrégats.

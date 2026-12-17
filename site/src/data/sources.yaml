@@ -1889,3 +1889,26 @@ fowler-published-interface:
   year: 2003
   url: https://martinfowler.com/bliki/PublishedInterface.html
   type: article
+evans-ddd-book:
+  title: "Domain-Driven Design: Tackling Complexity in the Heart of Software"
+  author: Eric Evans
+  url: https://www.oreilly.com/library/view/domain-driven-design-tackling/0321125215/
+  type: book
+  origin: true
+evans-2015-ddd-reference:
+  title: "Domain-Driven Design Reference: Definitions and Pattern Summaries"
+  author: Eric Evans
+  year: 2015
+  url: https://www.domainlanguage.com/ddd/reference/
+  type: doc
+fowler-2014-bounded-context:
+  title: Bounded Context
+  author: Martin Fowler
+  year: 2014
+  url: https://martinfowler.com/bliki/BoundedContext.html
+  type: article
+ddd-crew-context-mapping:
+  title: Context Mapping (cheat sheet)
+  author: DDD Crew
+  url: https://github.com/ddd-crew/context-mapping
+  type: doc
