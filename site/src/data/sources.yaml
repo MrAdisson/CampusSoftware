@@ -2116,3 +2116,34 @@ postgres-range-constraints:
   url: https://www.postgresql.org/docs/current/rangetypes.html#RANGETYPES-CONSTRAINT
   type: doc
   note: L'exemple de la réservation de salle avec EXCLUDE USING GIST et btree_gist
+fowler-2005-domain-event:
+  title: Domain Event
+  author: Martin Fowler
+  year: 2005
+  url: https://martinfowler.com/eaaDev/DomainEvent.html
+  type: article
+  note: « Captures the memory of something interesting which affects the domain »
+dahan-2009-domain-events-salvation:
+  title: Domain Events – Salvation
+  author: Udi Dahan
+  year: 2009
+  url: https://udidahan.com/2009/06/14/domain-events-salvation/
+  type: article
+  note: DomainEvents.Raise statique ; gestionnaires dans le même thread et la même transaction
+spring-data-domain-events:
+  title: Publishing Events from Aggregate Roots (Spring Data Commons)
+  author: Spring
+  url: https://docs.spring.io/spring-data/commons/reference/repositories/core-domain-events.html
+  type: doc
+  note: "@DomainEvents et @AfterDomainEventPublication, appelés à chaque save, saveAll, delete…"
+spring-abstract-aggregate-root:
+  title: AbstractAggregateRoot (Spring Data Commons API)
+  author: Spring
+  url: https://docs.spring.io/spring-data/commons/docs/current/api/org/springframework/data/domain/AbstractAggregateRoot.html
+  type: doc
+spring-transactional-events:
+  title: Transaction-bound Events (Spring Framework Reference)
+  author: Spring
+  url: https://docs.spring.io/spring-framework/reference/data-access/transaction/event.html
+  type: doc
+  note: "@TransactionalEventListener, phase AFTER_COMMIT par défaut"

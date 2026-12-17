@@ -1,0 +1,303 @@
+---
+title: Domain Event
+description: "Un objet du modèle qui représente un fait passé, significatif pour le métier (« réservation annulée », « commande payée »), et que d'autres parties du système peuvent écouter pour réagir."
+aka: [Événement du domaine, Événement métier]
+tldr: "Quand quelque chose d'important arrive, l'agrégat l'enregistre comme un événement immuable, nommé au passé. Après l'enregistrement, des gestionnaires indépendants réagissent : rembourser, prévenir, mettre à jour un autre agrégat. Celui qui émet ne connaît pas ceux qui écoutent."
+signals:
+  - "Un service d'application qui grossit à chaque demande : « et quand on annule, il faut aussi… »"
+  - "Une méthode métier qui appelle le paiement, l'e-mail et les statistiques"
+  - "Une règle qui touche un autre [[aggregate|agrégat]], et qu'on ne veut pas faire dans la même transaction"
+  - "Les experts du métier disent « quand X se produit, alors… »"
+useWhen:
+  - "Plusieurs réactions indépendantes à un même fait, ajoutées au fil du temps"
+  - "Mettre à jour d'autres agrégats ou d'autres contextes, avec un délai acceptable"
+  - "Garder la trace de ce qui s'est passé, et pas seulement de l'état final"
+avoidWhen:
+  - "Une seule réaction, qui doit réussir ou échouer avec l'action : un appel direct est plus simple et plus lisible"
+  - "La suite doit être immédiatement cohérente avec l'action : elle appartient au même agrégat"
+  - "Des « événements » qui sont en fait des ordres (`SendEmail`) : c'est une [[command|commande]]"
+contexts: [backend]
+seenIn:
+  - where: Spring Data
+    how: "`AbstractAggregateRoot.registerEvent(...)` sur la racine ; les événements sont publiés à l'appel de `save` ou `delete` du dépôt."
+  - where: Spring Framework
+    how: "`@TransactionalEventListener` : le gestionnaire s'exécute par défaut après la validation de la transaction (`AFTER_COMMIT`)."
+  - where: Udi Dahan (2009)
+    how: "« Domain Events – Salvation » : une classe statique `DomainEvents.Raise(...)`, et des gestionnaires exécutés dans la même transaction."
+  - where: Event Sourcing
+    how: "Les événements du domaine deviennent la source de vérité : l'état est reconstruit en les rejouant."
+tradeoffs:
+  evolvability: 5
+  flexibility: 4
+  readability: 3
+  data_consistency: 2
+  simplicity: 2
+related:
+  - { id: aggregate, rel: combined-with, note: "l'agrégat émet l'événement ; les autres agrégats se mettent à jour ensuite, hors de sa transaction" }
+  - { id: observer, rel: specializes, note: "même mécanisme d'abonnement, appliqué à des faits du métier" }
+  - { id: event-bus, rel: combined-with, note: "le bus en mémoire qui distribue l'événement à ses gestionnaires" }
+  - { id: transactional-outbox, rel: combined-with, note: "pour ne pas perdre l'événement entre la validation et la publication" }
+  - { id: command, rel: confused-with, note: "une commande demande (« annule »), un événement constate (« annulée »)" }
+  - { id: event-sourcing, rel: evolves-to, note: "on ne stocke plus l'état, seulement la suite des événements" }
+  - { id: value-object, rel: specializes, note: "un événement est immuable et ne change jamais : c'est une valeur datée" }
+sources: [evans-2015-ddd-reference, fowler-2005-domain-event, dahan-2009-domain-events-salvation, spring-data-domain-events, spring-abstract-aggregate-root, spring-transactional-events, vernon-2011-effective-aggregate-design]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : « et quand on annule, il faut aussi… »
+
+Annuler une réservation d'hôtel, au départ, c'est changer un statut. Puis le métier ajoute : rembourser l'acompte, envoyer un e-mail, remettre la chambre en vente. Le service d'application devient :
+
+```ts title="cancel-booking.ts"
+async run(id: string) {
+  const booking = await this.bookings.get(id);
+  booking.cancel();
+  await this.bookings.save(booking);
+  await this.payments.refund(booking.id);      // ajouté en mars
+  await this.mailer.send(booking.guestEmail, "booking-cancelled"); // en avril
+  await this.inventory.release(booking.roomId, booking.period);    // en juin
+}
+```
+
+Chaque nouvelle réaction modifie ce service et lui ajoute une dépendance. Si l'e-mail échoue, le remboursement est-il annulé ? Et l'annulation de la réservation ? Personne ne sait plus quelle étape doit réussir avec quelle autre.
+
+## La solution : constater le fait, laisser les autres réagir
+
+Evans (*DDD Reference*) : modéliser l'activité du domaine comme **une suite d'événements discrets**, chacun représenté par un objet du domaine. Un événement est généralement **immuable**, puisqu'il enregistre un fait passé, et contient le moment où il s'est produit et l'identité des entités concernées. Fowler (2005) le définit comme ce qui « capture le souvenir de quelque chose d'intéressant qui affecte le domaine ».
+
+L'annulation ne connaît plus le remboursement ni l'e-mail. Elle **constate** : `BookingCancelled`. Chaque réaction s'abonne.
+
+```mermaid
+flowchart LR
+  B["Booking.cancel()"] -->|enregistre| E(["BookingCancelled<br/>bookingId, roomId, at"])
+  E --> H1[Rembourser l'acompte]
+  E --> H2[Envoyer l'e-mail]
+  E --> H3[Remettre la chambre en vente]
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+entité Réservation
+    annuler(maintenant)
+        statut ← annulée
+        événements += RéservationAnnulée(id, chambre, maintenant)
+
+service AnnulerRéservation
+    résa ← réservations.charger(id)
+    résa.annuler(maintenant)
+    réservations.enregistrer(résa)        // transaction validée
+    publier(résa.retirerÉvénements())     // puis on prévient
+
+quand RéservationAnnulée : rembourser(résa)
+quand RéservationAnnulée : envoyer l'e-mail
+```
+
+</div>
+
+Trois règles de forme :
+
+- **Un nom au passé, dans la langue du métier** : `BookingCancelled`, pas `CancelBooking` (un ordre) ni `BookingUpdated` (qui ne dit rien).
+- **Immuable, daté, avec les identifiants** : ce qui est arrivé ne change pas.
+- **Juste ce qu'il faut** : les identifiants et les données du fait, pas l'entité entière, qui continuera de changer.
+
+## Code
+
+L'agrégat enregistre ses événements ; le service d'application les publie **après** l'enregistrement. Chaque langage a sa façon de les faire sortir.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="booking.ts"
+export type BookingCancelled = {
+  type: "BookingCancelled";
+  bookingId: string;
+  roomId: string;
+  occurredAt: string;
+};
+
+export class Booking {
+  private pending: BookingCancelled[] = [];
+  private cancelled = false;
+
+  constructor(readonly id: string, readonly roomId: string) {}
+
+  cancel(now: Date): void {
+    if (this.cancelled) return; // annuler deux fois ne produit pas deux événements
+    this.cancelled = true;
+    this.pending.push({
+      type: "BookingCancelled",
+      bookingId: this.id,
+      roomId: this.roomId,
+      occurredAt: now.toISOString(),
+    });
+  }
+
+  pullEvents(): BookingCancelled[] {
+    const events = this.pending;
+    this.pending = [];
+    return events;
+  }
+}
+```
+
+```ts title="cancel-booking.ts"
+export class CancelBooking {
+  constructor(
+    private readonly bookings: { get(id: string): Promise<Booking>; save(b: Booking): Promise<void> },
+    private readonly publish: (event: BookingCancelled) => Promise<void>,
+  ) {}
+
+  async run(id: string, now = new Date()): Promise<void> {
+    const booking = await this.bookings.get(id);
+    booking.cancel(now);
+    await this.bookings.save(booking);
+    for (const event of booking.pullEvents()) await this.publish(event);
+  }
+}
+```
+
+</TabItem>
+<TabItem label="Java (Spring)">
+
+```java title="BookingCancelled.java"
+public record BookingCancelled(UUID bookingId, String roomId, Instant occurredAt) {}
+```
+
+```java title="Booking.java"
+public class Booking extends AbstractAggregateRoot<Booking> {
+    private UUID id;
+    private String roomId;
+    private boolean cancelled;
+
+    public void cancel(Instant now) {
+        if (cancelled) return;
+        cancelled = true;
+        registerEvent(new BookingCancelled(id, roomId, now));
+    }
+}
+```
+
+```java title="RefundOnCancellation.java"
+@Component
+public class RefundOnCancellation {
+    private final Payments payments;
+
+    public RefundOnCancellation(Payments payments) { this.payments = payments; }
+
+    @TransactionalEventListener // par défaut : après la validation (AFTER_COMMIT)
+    public void on(BookingCancelled event) {
+        payments.refundDeposit(event.bookingId());
+    }
+}
+```
+
+`registerEvent` garde l'événement sur la racine ; Spring Data le publie quand le service appelle `bookingRepository.save(booking)`. Le gestionnaire ne s'exécute que si la transaction a été validée.
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="booking.py"
+from dataclasses import dataclass, field
+from datetime import datetime
+
+
+@dataclass(frozen=True)
+class BookingCancelled:
+    booking_id: str
+    room_id: str
+    occurred_at: datetime
+
+
+@dataclass(eq=False)
+class Booking:
+    id: str
+    room_id: str
+    cancelled: bool = False
+    _events: list[BookingCancelled] = field(default_factory=list, repr=False)
+
+    def cancel(self, now: datetime) -> None:
+        if self.cancelled:
+            return
+        self.cancelled = True
+        self._events.append(BookingCancelled(self.id, self.room_id, now))
+
+    def pull_events(self) -> list[BookingCancelled]:
+        events, self._events = self._events, []
+        return events
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="booking.rs"
+use std::time::SystemTime;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum BookingEvent {
+    Cancelled { booking_id: u64, room_id: String, at: SystemTime },
+}
+
+pub struct Booking {
+    id: u64,
+    room_id: String,
+    cancelled: bool,
+}
+
+impl Booking {
+    pub fn new(id: u64, room_id: String) -> Self {
+        Self { id, room_id, cancelled: false }
+    }
+
+    /// Renvoie l'événement au lieu de le stocker : l'appelant le publie.
+    pub fn cancel(&mut self, at: SystemTime) -> Option<BookingEvent> {
+        if self.cancelled {
+            return None;
+        }
+        self.cancelled = true;
+        Some(BookingEvent::Cancelled { booking_id: self.id, room_id: self.room_id.clone(), at })
+    }
+}
+```
+
+Une variante sans état caché : la méthode **renvoie** l'événement. Le compilateur oblige l'appelant à regarder l'`Option` (ou à l'ignorer explicitement), et un `enum` réunit tous les événements de l'agrégat, que le `match` des gestionnaires doit tous traiter.
+
+</TabItem>
+</Tabs>
+
+## Quand publier ?
+
+C'est la vraie décision, et elle dépend de ce que font les gestionnaires.
+
+| Moment | Ce qui se passe | Risque |
+|---|---|---|
+| **Pendant la transaction** | les gestionnaires s'exécutent dans la même transaction : tout réussit ou tout échoue (c'est le choix de Udi Dahan en 2009) | une transaction qui modifie plusieurs agrégats, contraire à la règle de Vernon ; un e-mail envoyé alors que la transaction est ensuite annulée |
+| **Après la validation** | l'action est enregistrée, les réactions suivent (cohérence à terme) ; c'est le défaut de `@TransactionalEventListener` | si le processus s'arrête entre la validation et la publication, l'événement est perdu |
+| **Par une boîte d'envoi** | l'événement est écrit dans une table, dans la même transaction que l'agrégat, puis relayé | un relais à faire tourner ; livraison au moins une fois, donc des gestionnaires idempotents |
+
+La troisième option est le <Ref id="transactional-outbox" />. On y passe dès qu'un événement perdu coûte cher (un remboursement oublié), ou qu'il part vers un autre service.
+
+### Événement du domaine ou message d'intégration ?
+
+Evans distingue les événements du domaine des **événements système**, qui reflètent l'activité du logiciel lui-même. On croise aussi une autre frontière : un événement qui part vers **d'autres services** devient un contrat public. Il vaut mieux alors le traduire en un message stable, versionné, plutôt que publier tel quel l'objet interne, qui doit pouvoir changer avec le modèle.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : ajouter une réaction ne touche pas au code qui émet ; le modèle dit ce qui s'est passé, avec les mots du métier ; les autres agrégats se mettent à jour sans transaction partagée.
+- **Payé** : le flux n'est plus lisible d'un seul tenant (qui réagit à `BookingCancelled` ?) ; il faut gérer l'ordre, les échecs, les doublons et le délai d'incohérence.
+- **Limite** : dès que les événements traversent des processus, il faut une infrastructure (boîte d'envoi, file de messages) et des gestionnaires idempotents (<Ref id="idempotency" />).
+
+## Pièges courants
+
+- **Des ordres déguisés.** `SendCancellationEmail` est une <Ref id="command" /> : elle suppose qui va réagir et comment. L'événement dit seulement ce qui est arrivé.
+- **Publier avant la validation.** L'e-mail « votre réservation est annulée » part, puis la transaction échoue. On publie après la validation, ou par une boîte d'envoi.
+- **L'entité entière dans l'événement.** Les gestionnaires dépendent alors de toute sa structure, et lisent un état qui a pu changer depuis. On y met des identifiants et les données du fait.
+- **Une chaîne invisible.** A émet, B réagit et émet, C réagit… Personne ne voit plus le processus complet. Au-delà de deux ou trois étapes, un processus explicite (<Ref id="saga" />) se lit mieux.
+- **Le bus statique.** `DomainEvents.Raise(...)`, appelé depuis l'entité, est simple, mais c'est un accès global : les tests doivent le réinitialiser. Collecter les événements sur l'agrégat, ou les renvoyer, évite cet état partagé.
+- **Confondre avec l'<Ref id="event-sourcing" />.** On peut publier des événements du domaine en stockant l'état comme d'habitude. L'Event Sourcing est une décision de stockage, bien plus lourde.
