@@ -69,6 +69,7 @@ export default defineConfig({
 			// Une référence se consulte dans le désordre : pas de « page précédente / suivante ».
 			pagination: false,
 			sidebar: [
+				{ label: 'Introduction', link: '/introduction/' },
 				{
 					label: 'Trouver',
 					items: [

@@ -1,0 +1,48 @@
+---
+title: Introduction
+description: Ce qu'est ce site, comment il est organisé, et par où commencer.
+---
+
+**Campus Software est une référence pour choisir une architecture et appliquer les bons patterns.** Ce n'est pas un cours à suivre dans l'ordre : chaque fiche se lit seule, en quelques minutes, au moment où la question se pose. On peut aussi s'y promener pour apprendre.
+
+## Ce que vous y trouverez
+
+Des fiches courtes, une par concept : un principe, un style d'architecture, un pattern. Chacune répond aux mêmes questions :
+
+- **Qu'est-ce que c'est ?** Une définition en une phrase.
+- **Quand s'en servir, et quand l'éviter ?** Des signaux concrets.
+- **À quoi ça ressemble ?** Un cas réel, en pseudo-code puis en TypeScript, Java, Python et Rust, avec React ou Spring quand c'est là qu'on le rencontre.
+- **Qu'est-ce que ça coûte ?** Les compromis, les pièges, et les confusions avec les concepts voisins.
+
+Le détail du gabarit est dans [Comment lire une fiche](../a-propos/).
+
+## Comment c'est organisé
+
+Les fiches sont rangées par **niveau de zoom**, du plus large au plus fin. Chaque niveau répond à une question différente :
+
+| Niveau | La question |
+|---|---|
+| **0 · Fondamentaux** | Quels principes guident toutes les décisions, à toutes les échelles ? |
+| **1 · Système** | Comment découper un système en services, et les faire communiquer ? |
+| **2 · Application** | Comment organiser le code à l'intérieur d'une application ? |
+| **3 · Code** | Quel pattern pour ce problème de conception, dans une classe ou un module ? |
+| **4 · Interface et UX** | Comment structurer une interface et son état ? |
+| **5 · Applications IA** | Comment construire des applications autour des modèles de langage ? |
+| **6 · Décider et documenter** | Comment choisir, documenter et faire évoluer une architecture ? |
+
+Les niveaux se répondent : un style d'architecture (niveau 2) s'appuie sur des principes (niveau 0) et se réalise avec des patterns (niveau 3). Les fiches se citent entre elles : un clic sur un concept mène à sa fiche.
+
+## Par où commencer
+
+- **Vous avez un problème précis** (« mes tests ont besoin d'une base de données », « ce service grossit sans fin ») : [Par problème](../probleme/).
+- **Vous hésitez entre deux approches** : [Comparer](../comparer/).
+- **Vous voulez une vue d'ensemble** : [Explorer la carte](../explorer/), ou les niveaux dans le menu.
+- **Vous découvrez le sujet** : commencez par les Fondamentaux, puis l'architecture hexagonale ou en couches au niveau Application.
+
+## Ce sur quoi on s'engage
+
+- **L'exactitude d'abord.** Chaque affirmation vient d'une source lue (livre, article d'origine, documentation officielle), listée en bas de la fiche et dans la [Bibliographie](../bibliographie/). Ce qui ne peut pas être vérifié n'est pas écrit.
+- **Du code qui fonctionne.** Les exemples sont du vrai code, testé, idiomatique dans chaque langage.
+- **Pas de dogme.** Chaque fiche dit aussi quand ne **pas** utiliser le concept.
+
+Le site est en construction : toutes les fiches de la carte ne sont pas encore écrites.
