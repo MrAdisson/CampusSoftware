@@ -1,0 +1,290 @@
+---
+title: Value Object
+description: "Un objet du modèle défini uniquement par ses attributs, sans identité propre : deux valeurs aux mêmes attributs sont égales, et on ne les modifie pas, on en crée une nouvelle."
+aka: [Objet-valeur, Objet valeur]
+tldr: "Une période, un montant, une adresse e-mail, des coordonnées : on se moque de savoir « laquelle » c'est, seulement de ce qu'elle vaut. On en fait un petit type immuable, validé à la création, comparé par valeur, qui porte ses propres calculs. C'est le remède à l'obsession des types primitifs."
+signals:
+  - "Des `string` et des `number` qui voyagent ensemble partout (`startDate`, `endDate` ; `amount`, `currency`)"
+  - "La même validation (format d'e-mail, date de fin après la date de début) recopiée à plusieurs endroits"
+  - "Un bug où modifier une date ou une liste à un endroit en change une autre"
+  - "Des fonctions utilitaires `computeNights(start, end)` ou `formatPrice(amount, currency)` éparpillées"
+useWhen:
+  - "Un concept du métier se décrit entièrement par ses attributs : montant et devise, période, adresse, quantité et unité, coordonnées"
+  - "Une règle de validité doit être garantie partout : une valeur invalide ne doit pas pouvoir exister"
+  - "Des calculs appartiennent naturellement à la donnée (nombre de nuits, chevauchement, conversion)"
+avoidWhen:
+  - "Il faut suivre la chose dans le temps, même si ses attributs changent : c'est une [[entity]]"
+  - "Un type pour chaque champ, même sans règle ni calcul (`FirstName`, `LastName`) : la cérémonie dépasse le gain"
+  - "Une valeur volumineuse modifiée très souvent, où recréer un objet à chaque changement coûte vraiment (à mesurer avant)"
+contexts: [backend, frontend, library, mobile]
+seenIn:
+  - where: Java
+    how: "`LocalDate`, `BigDecimal`, `String` sont des valeurs immuables. Un `record` génère `equals` et `hashCode` à partir de ses composants."
+  - where: Python
+    how: "`@dataclass(frozen=True)` : comparaison champ par champ et affectation interdite (`FrozenInstanceError`). `datetime.date` est immuable."
+  - where: Rust
+    how: "`#[derive(Clone, Copy, PartialEq, Eq, Hash)]` sur une structure aux champs privés ; le [[newtype]] pour envelopper un primitif."
+  - where: JavaScript, TypeScript
+    how: "`===` compare les références, et `Date` est modifiable : il faut écrire `equals` et ne jamais exposer un `Date` partagé."
+  - where: JPA, Entity Framework Core
+    how: "`@Embeddable` (JPA) et les types possédés (*owned types*) d'EF Core rangent la valeur dans les colonnes de l'entité qui la contient."
+tradeoffs:
+  readability: 5
+  testability: 5
+  simplicity: 4
+  performance: 3
+  boilerplate: 3
+related:
+  - { id: entity, rel: alternative, note: "une entité est suivie par son identité, une valeur se compare par ses attributs" }
+  - { id: money, rel: specializes, note: "l'exemple classique : un montant et sa devise, avec l'arithmétique qui va avec" }
+  - { id: newtype, rel: combined-with, note: "la forme la plus légère : un seul primitif enveloppé dans un type à lui" }
+  - { id: aggregate, rel: part-of, note: "un agrégat est fait d'entités et de valeurs ; préférer les valeurs à l'intérieur" }
+  - { id: dto, rel: confused-with, note: "un DTO transporte des données sans règle ; une valeur garantit sa validité et porte des calculs" }
+  - { id: flyweight, rel: combined-with, note: "des valeurs immuables peuvent être partagées sans risque, comme les poids-mouches" }
+sources: [evans-ddd-book, evans-2015-ddd-reference, fowler-2016-value-object, fowler-2016-aliasing-bug, refactoring-guru-primitive-obsession, java-records, python-dataclasses, rust-book-newtype]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : deux dates qui voyagent ensemble
+
+Un site de réservation d'hôtel manipule des séjours : une date d'arrivée, une date de départ. Au début, ce sont deux champs :
+
+```ts title="booking.ts"
+type Booking = { roomId: string; checkIn: Date; checkOut: Date };
+
+function nights(b: Booking) {
+  return Math.round((b.checkOut.getTime() - b.checkIn.getTime()) / 86_400_000);
+}
+
+// Ailleurs : prolonger un séjour de deux nuits
+const extended = { ...booking };
+extended.checkOut.setDate(extended.checkOut.getDate() + 2);
+```
+
+Trois problèmes :
+
+- **Rien n'empêche une période absurde** : un départ avant l'arrivée. Chaque écran, chaque API, chaque import doit le vérifier, et l'un d'eux l'oubliera.
+- **Le calcul est ailleurs que la donnée** : `nights`, `overlaps`, `contains` finissent dans des fichiers utilitaires.
+- **Le bug d'aliasing** : `Date` est modifiable en JavaScript. La copie `{ ...booking }` partage le même objet `checkOut` ; prolonger `extended` prolonge aussi la réservation d'origine. Fowler décrit exactement ce piège : on change une date à un endroit, et cela a des conséquences plus loin que prévu.
+
+Refactoring.Guru appelle ce symptôme l'**obsession des types primitifs** : utiliser des primitifs au lieu de petits objets pour des montants, des plages, des numéros de téléphone.
+
+## La solution : une valeur immuable, validée, comparée par ses attributs
+
+Evans range ces objets à part des entités : « quand seuls comptent les attributs et la logique d'un élément du modèle, classez-le comme value object ». Il précise : lui donner les opérations liées à ce qu'il représente, le traiter comme **immuable**, en faire des fonctions **sans effet de bord**, et ne lui donner **aucune identité**.
+
+Fowler résume l'égalité : deux points de coordonnées (2, 3) sont égaux, parce qu'ils ont la même valeur. Et pour éviter l'aliasing, sa règle : **les value objects doivent être immuables**.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+valeur Séjour(arrivée, départ)
+    créer
+        si départ ≤ arrivée : erreur "séjour vide"
+    nuits()          = jours entre arrivée et départ
+    chevauche(autre) = arrivée < autre.départ
+                       et autre.arrivée < départ
+    prolongé(n)      = nouveau Séjour(arrivée, départ + n jours)
+
+Séjour(14 juil., 17 juil.) = Séjour(14 juil., 17 juil.)   // vrai
+s.prolongé(2)              // s ne change pas : nouvelle valeur
+```
+
+</div>
+
+Trois propriétés, et chacune règle un des problèmes :
+
+| Propriété | Ce qu'elle garantit |
+|---|---|
+| **Validée à la création** | un `StayPeriod` invalide n'existe pas : plus besoin de revérifier |
+| **Immuable** | on peut la partager, la mettre en cache, la passer partout : personne ne la modifie dans votre dos |
+| **Égalité par valeur** | deux séjours aux mêmes dates sont égaux, quel que soit l'endroit où ils ont été créés |
+
+## Code
+
+Chaque langage a son outil pour l'égalité et l'immuabilité. C'est là que la forme change le plus.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="stay-period.ts"
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 86_400_000;
+
+export class StayPeriod {
+  private constructor(
+    readonly checkIn: string, // "2026-07-14" : une chaîne, donc immuable
+    readonly checkOut: string,
+  ) {}
+
+  static of(checkIn: string, checkOut: string): StayPeriod {
+    if (!ISO_DATE.test(checkIn) || !ISO_DATE.test(checkOut)) {
+      throw new RangeError(`date invalide : ${checkIn}, ${checkOut}`);
+    }
+    if (checkOut <= checkIn) {
+      throw new RangeError(`séjour vide : ${checkIn} → ${checkOut}`);
+    }
+    return new StayPeriod(checkIn, checkOut);
+  }
+
+  nights(): number {
+    return (Date.parse(this.checkOut) - Date.parse(this.checkIn)) / DAY_MS;
+  }
+
+  overlaps(other: StayPeriod): boolean {
+    return this.checkIn < other.checkOut && other.checkIn < this.checkOut;
+  }
+
+  equals(other: StayPeriod): boolean {
+    return this.checkIn === other.checkIn && this.checkOut === other.checkOut;
+  }
+}
+```
+
+JavaScript compare les objets par référence : `equals` est obligatoire, et `===` reste faux entre deux séjours identiques. Les dates sont gardées en chaînes ISO, immuables et comparables dans l'ordre ; un `Date` exposé pourrait être modifié de l'extérieur.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="StayPeriod.java"
+import java.time.LocalDate;
+import static java.time.temporal.ChronoUnit.DAYS;
+
+public record StayPeriod(LocalDate checkIn, LocalDate checkOut) {
+
+    public StayPeriod {
+        if (!checkOut.isAfter(checkIn)) {
+            throw new IllegalArgumentException("séjour vide : " + checkIn + " → " + checkOut);
+        }
+    }
+
+    public long nights() {
+        return DAYS.between(checkIn, checkOut);
+    }
+
+    public boolean overlaps(StayPeriod other) {
+        return checkIn.isBefore(other.checkOut) && other.checkIn.isBefore(checkOut);
+    }
+
+    public StayPeriod extendedBy(int nights) {
+        return new StayPeriod(checkIn, checkOut.plusDays(nights));
+    }
+}
+```
+
+Un `record` génère `equals`, `hashCode` et `toString` à partir des composants, et ses champs sont `final`. Le constructeur compact valide sans répéter les affectations. `LocalDate` est lui-même immuable : `plusDays` renvoie une nouvelle date.
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="stay_period.py"
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
+
+
+@dataclass(frozen=True)
+class StayPeriod:
+    check_in: date
+    check_out: date
+
+    def __post_init__(self) -> None:
+        if self.check_out <= self.check_in:
+            raise ValueError(f"séjour vide : {self.check_in} → {self.check_out}")
+
+    @property
+    def nights(self) -> int:
+        return (self.check_out - self.check_in).days
+
+    def overlaps(self, other: "StayPeriod") -> bool:
+        return self.check_in < other.check_out and other.check_in < self.check_out
+
+    def extended_by(self, nights: int) -> "StayPeriod":
+        return replace(self, check_out=self.check_out + timedelta(days=nights))
+```
+
+`frozen=True` interdit l'affectation (`FrozenInstanceError`) ; `eq=True`, par défaut, compare les champs un à un. `replace` crée une copie modifiée et rappelle `__post_init__`, donc la validation.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="stay_period.rs"
+use chrono::{Days, NaiveDate};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct StayPeriod {
+    check_in: NaiveDate, // champs privés : on passe par `new`
+    check_out: NaiveDate,
+}
+
+impl StayPeriod {
+    pub fn new(check_in: NaiveDate, check_out: NaiveDate) -> Result<Self, String> {
+        if check_out <= check_in {
+            return Err(format!("séjour vide : {check_in} → {check_out}"));
+        }
+        Ok(Self { check_in, check_out })
+    }
+
+    pub fn nights(&self) -> i64 {
+        (self.check_out - self.check_in).num_days()
+    }
+
+    pub fn overlaps(&self, other: &StayPeriod) -> bool {
+        self.check_in < other.check_out && other.check_in < self.check_out
+    }
+
+    pub fn extended_by(&self, nights: u64) -> Option<StayPeriod> {
+        let check_out = self.check_out.checked_add_days(Days::new(nights))?;
+        Some(StayPeriod { check_out, ..*self })
+    }
+}
+```
+
+`derive` donne l'égalité par valeur, et `Copy` en fait une valeur qu'on duplique comme un entier. Les champs privés obligent à passer par `new`, qui renvoie un `Result` : une période invalide ne peut pas être construite. La bibliothèque standard n'a pas de type date : on utilise une crate comme `chrono` (ici) ou `time`.
+
+</TabItem>
+</Tabs>
+
+## Entité ou valeur ?
+
+La question à poser : **« est-ce que je dois savoir *laquelle* c'est ? »**
+
+| | <Ref id="entity" /> | Value Object |
+|---|---|---|
+| Ce qui la définit | une identité qui traverse le temps | ses attributs |
+| Égalité | même identifiant | mêmes attributs |
+| Changement | ses attributs évoluent, elle reste la même | on la remplace par une autre |
+| Exemple | une réservation, un client, une commande | un séjour, un montant, une adresse e-mail |
+
+La même notion peut être l'une ou l'autre selon le contexte. Pour une boutique, une adresse de livraison est une valeur : on la recopie sur la commande. Pour un service qui gère des points de livraison, chaque adresse est suivie, corrigée, rattachée à des tournées : c'est une entité.
+
+Evans l'écrit à propos des entités : c'est au modèle de dire ce que « être la même chose » veut dire.
+
+### D'autres valeurs qu'on croise partout
+
+| Valeur | Ce qu'elle garantit ou calcule |
+|---|---|
+| <Ref id="money" /> | montant entier en centimes, devise, addition refusée entre devises différentes |
+| Adresse e-mail | format valide, mise en minuscules du domaine |
+| Quantité et unité | pas d'addition de kilos et de litres, conversions |
+| Coordonnées GPS | latitude entre -90 et 90, distance entre deux points |
+| Identifiant typé (`OrderId`) | impossible de passer un `CustomerId` à la place : le <Ref id="newtype" /> |
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : les règles de validité vivent à un seul endroit ; le code se lit avec les mots du métier (`stay.nights()`) ; une valeur se teste seule, sans base ni mock ; l'immuabilité supprime toute une famille de bugs.
+- **Payé** : un type de plus à écrire et à faire traverser les couches (sérialisation JSON, colonnes en base, formulaires). En TypeScript, l'égalité est à écrire et à ne pas oublier.
+- **Limite** : chaque modification crée un objet. C'est négligeable pour de petites valeurs, à mesurer pour une grosse structure modifiée en boucle.
+
+## Pièges courants
+
+- **Un setter « juste pour le formulaire ».** Une seule méthode qui modifie la valeur, et l'aliasing revient. On crée une nouvelle valeur (`extendedBy`, `replace`, `with...`).
+- **Comparer avec `===` ou `==` par défaut.** En JavaScript, deux `StayPeriod` identiques sont différents pour `===`, et sont deux clés distinctes dans un `Map` ou un `Set`. Utiliser `equals`, ou une clé dérivée (`${checkIn}/${checkOut}`).
+- **Contourner la validation.** Un constructeur public, une désérialisation JSON qui remplit les champs directement, un ORM qui instancie sans passer par le constructeur : la valeur invalide revient. Faire passer la désérialisation par la même fabrique.
+- **Donner un identifiant à une valeur.** Une table `stay_periods` avec une clé primaire, référencée par plusieurs réservations : modifier la ligne modifie toutes les réservations. Une valeur se stocke dans les colonnes de celui qui la contient (`@Embeddable`, type possédé, colonnes JSON).
+- **Confondre avec un <Ref id="dto" />.** Un DTO est un sac de données pour traverser une frontière, sans règle ; une valeur est un concept du métier, toujours valide. On peut convertir l'un en l'autre à la frontière.

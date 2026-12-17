@@ -2019,3 +2019,38 @@ fastapi-testing-dependencies:
   author: Sebastián Ramírez (FastAPI)
   url: https://fastapi.tiangolo.com/advanced/testing-dependencies/
   type: doc
+
+# ── DDD tactique ──────────────────────────────────────────────────
+fowler-2016-value-object:
+  title: ValueObject
+  author: Martin Fowler
+  year: 2016
+  url: https://martinfowler.com/bliki/ValueObject.html
+  type: article
+  note: Égalité par valeur ; « value objects should be immutable » pour éviter l'aliasing
+fowler-2016-aliasing-bug:
+  title: AliasingBug
+  author: Martin Fowler
+  year: 2016
+  url: https://martinfowler.com/bliki/AliasingBug.html
+  type: article
+refactoring-guru-primitive-obsession:
+  title: Primitive Obsession
+  author: Refactoring.Guru (Alexander Shvets)
+  url: https://refactoring.guru/smells/primitive-obsession
+  type: doc
+java-records:
+  title: Record Classes (Java SE 21)
+  author: Oracle
+  url: https://docs.oracle.com/en/java/javase/21/language/records.html
+  type: doc
+python-dataclasses:
+  title: dataclasses — Data Classes
+  author: Python Software Foundation
+  url: https://docs.python.org/3/library/dataclasses.html
+  type: doc
+rust-book-newtype:
+  title: "Advanced Types : Type Safety and Abstraction with the Newtype Pattern"
+  author: The Rust Programming Language
+  url: https://doc.rust-lang.org/book/ch20-03-advanced-types.html
+  type: doc
