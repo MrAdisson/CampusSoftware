@@ -53,7 +53,7 @@ import Ref from '../../../../components/Ref.astro';
 
 ## Problème
 
-La billetterie accepte le paiement par carte et par virement, via deux prestataires. Chacun fournit **plusieurs objets qui vont ensemble** : de quoi ouvrir une session de paiement, et de quoi vérifier la signature des notifications (webhooks) qu'il renvoie ensuite. Sans structure, le choix du prestataire se répète partout :
+Une application encaisse des paiements par carte et par virement, via deux prestataires. Chaque prestataire fournit **plusieurs objets qui vont ensemble** : de quoi ouvrir une session de paiement, et de quoi vérifier la signature des notifications (webhooks) qu'il renvoie ensuite. C'est ce que proposent les SDK de paiement. Sans structure, le choix du prestataire se répète partout :
 
 <div class="pseudo">
 
@@ -118,6 +118,32 @@ Caisse(prestataire)               // choisi une fois, à l'assemblage
 ```
 
 </div>
+
+### L'autre cas fréquent : une famille par environnement
+
+Une application utilise un stockage de fichiers et une file de messages. En production, ce sont S3 et SQS chez AWS. En développement et dans les tests, un dossier local et une file en mémoire. Les deux objets doivent venir **du même environnement** : un test qui écrirait dans le vrai S3 serait une erreur coûteuse.
+
+```ts title="infrastructure.ts"
+interface Infrastructure {
+	createStorage(): FileStorage;
+	createQueue(): MessageQueue;
+}
+
+const aws: Infrastructure = {
+	createStorage: () => new S3Storage(process.env.BUCKET!),
+	createQueue: () => new SqsQueue(process.env.QUEUE_URL!),
+};
+
+const local: Infrastructure = {
+	createStorage: () => new DiskStorage('./tmp/files'),
+	createQueue: () => new InMemoryQueue(),
+};
+
+// Choisie une fois, au démarrage : tout le reste reçoit la même famille.
+const infra = process.env.NODE_ENV === 'production' ? aws : local;
+```
+
+Les profils de Spring (`@Profile("test")`) appliquent la même idée à toute une famille de beans.
 
 **Factory Method ou Abstract Factory ?** Une <Ref id="factory-method" /> fait varier **un** objet créé, souvent par une sous-classe. Une Abstract Factory fait varier **une famille** d'objets, par un objet qu'on passe au client. En pratique, une abstract factory est souvent un ensemble de factory methods.
 
