@@ -1,48 +1,40 @@
-"""Builder · Billetterie : créer la fiche d'un événement (lieu, date, capacité, tarifs…).
+"""Builder · une requête HTTP : une URL obligatoire, puis des options.
 
-En Python, les arguments nommés et les valeurs par défaut rendent le Builder
-de Bloch inutile (Rhodes). On garde ses deux bénéfices : un objet immuable,
-validé à la création.
+En Python, les arguments nommés et les valeurs par défaut rendent le Builder de Bloch
+inutile (Rhodes). On garde ses deux bénéfices : un objet immuable, validé à la création.
 """
 
+import re
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from types import MappingProxyType
+from typing import Literal
 
-
-class InvalidEvent(ValueError):
-    pass
+Method = Literal["GET", "POST", "PUT", "DELETE"]
 
 
 # #region pythonic
 @dataclass(frozen=True, kw_only=True)
-class PriceTier:
-    name: str
-    price: int  # centimes
-
-
-@dataclass(frozen=True, kw_only=True)
-class EventListing:
-    title: str
-    venue: str
-    starts_at: datetime
-    capacity: int
-    tiers: tuple[PriceTier, ...]
-    min_age: int = 0
-    tags: tuple[str, ...] = field(default=())
+class HttpRequest:
+    url: str
+    method: Method = "GET"
+    headers: MappingProxyType[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    body: str | None = None
+    timeout_ms: int = 30_000
 
     def __post_init__(self) -> None:
-        # La validation a lieu à la création : un objet invalide ne peut pas exister.
-        if self.capacity <= 0:
-            raise InvalidEvent("La capacité doit être positive")
-        if not self.tiers:
-            raise InvalidEvent("Il faut au moins un tarif")
+        # La validation que ferait build(), au moment de la création.
+        if not re.match(r"https?://", self.url):
+            raise ValueError(f"URL invalide : {self.url}")
+        if self.timeout_ms <= 0:
+            raise ValueError("délai invalide")
 
 
-# Usage : chaque argument est nommé, l'ordre n'a pas d'importance.
-#   jazz = EventListing(title="Jazz", venue="Grande Halle", starts_at=date,
-#                       capacity=300, tiers=(PriceTier(name="standard", price=4500),))
-# Une variante se crée par copie modifiée, sans builder :
-#   late = replace(jazz, title="Jazz, séance de 22 h", min_age=18)
+req = HttpRequest(
+    url="https://api.example.com/orders",
+    method="POST",
+    headers=MappingProxyType({"authorization": "Bearer t0k3n"}),
+    body='{"id": "o-1"}',
+    timeout_ms=5_000,
+)
+retry = replace(req, timeout_ms=10_000)  # une variante, sans toucher à l'original
 # #endregion pythonic
-
-__all__ = ["EventListing", "InvalidEvent", "PriceTier", "replace"]

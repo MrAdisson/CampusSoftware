@@ -7,7 +7,7 @@ signals:
   - Un constructeur à 6 paramètres ou plus, dont plusieurs optionnels ou du même type
   - Plusieurs constructeurs surchargés qui s'empilent (le « constructeur télescopique »)
   - Des objets à moitié initialisés circulent, avec des setters appelés « plus tard »
-  - Certaines valeurs s'accumulent (une liste de tarifs, d'en-têtes, de clauses)
+  - Certaines valeurs s'accumulent (des en-têtes, des paramètres, des clauses)
 useWhen:
   - L'objet a beaucoup de champs, dont une partie optionnelle
   - La construction se fait par étapes, parfois conditionnelles
@@ -15,7 +15,7 @@ useWhen:
   - Le même processus de construction doit produire plusieurs représentations (la forme GoF)
 avoidWhen:
   - "Le langage a des arguments nommés et des valeurs par défaut (Python, Kotlin, C#) : ils suffisent presque toujours"
-  - "Un objet d'options suffit (TypeScript, JavaScript) : `createEvent({ title, venue, … })`"
+  - "Un objet d'options suffit (TypeScript, JavaScript) : `request({ url, timeoutMs })`"
   - Il n'y a que 2 ou 3 champs obligatoires
 contexts: [backend, library]
 seenIn:
@@ -43,8 +43,8 @@ related:
   - { id: static-factory, rel: combined-with, note: "`EventListing.builder(…)` est une static factory qui renvoie le builder" }
   - { id: prototype, rel: alternative, note: "partir d'un objet déjà configuré et le copier" }
 code:
-  ts: patterns/ts/src/gof-creational/builder/event.ts
-  java: patterns/java/core/src/main/java/patterns/gof_creational/builder/EventListing.java
+  ts: patterns/ts/src/gof-creational/builder/http-request.ts
+  java: patterns/java/core/src/main/java/patterns/gof_creational/builder/HttpRequestSpec.java
   python: patterns/python/src/patterns/gof_creational/builder.py
   rust: patterns/rust/src/gof_creational/builder.rs
 sources: [gof-1994, refactoring-guru-builder, effective-java, rust-patterns-builder, python-patterns-builder]
@@ -55,25 +55,25 @@ import Ref from '../../../../components/Ref.astro';
 
 ## Problème
 
-Créer un événement dans la billetterie demande un titre, un lieu, une date, une capacité, un ou plusieurs tarifs, et parfois un âge minimum ou des étiquettes. Avec un constructeur classique :
+Préparer une requête HTTP : une URL, et puis, selon les cas, une méthode, des en-têtes, un corps, un délai, des réessais. Avec un constructeur classique :
 
 <div class="pseudo">
 
 Avant : le constructeur télescopique
 
 ```pseudo
-Événement("Jazz", "Grande Halle", date, 300, tarifs, 0, [], vrai)
-// lequel est l'âge minimum ? et ce « vrai », il veut dire quoi ?
+Requête("https://api…", "POST", entêtes, corps, 5000, vrai, faux)
+// 5000, c'est le délai ou la taille max ? et ce « vrai » ?
 
-Événement(titre, lieu, date, capacité, tarifs)
-Événement(titre, lieu, date, capacité, tarifs, âgeMin)
-Événement(titre, lieu, date, capacité, tarifs, âgeMin, étiquettes)
+Requête(url)
+Requête(url, méthode)
+Requête(url, méthode, entêtes, corps)
 // une surcharge de plus pour chaque combinaison d'options
 ```
 
 </div>
 
-L'alternative, un constructeur vide puis des setters, est pire : l'objet existe à moitié construit, et personne ne garantit qu'il sera complet.
+L'alternative, un constructeur vide puis des setters, est pire : la requête existe à moitié construite, et rien ne garantit qu'elle sera complète avant d'être envoyée.
 
 ## Solution
 
@@ -84,17 +84,15 @@ On sépare la **construction** de l'**objet construit**. Un objet dédié, le *b
 L'essentiel, en pseudo-code
 
 ```pseudo
-b ← ConstructeurÉvénement("Jazz")
-b.lieu("Grande Halle")
-b.date(21 juin, 20 h)
-b.capacité(300)
-b.tarif("standard", 45 €)
-b.tarif("prévente", 36 €)       // les valeurs s'accumulent
-si séance tardive : b.adultes() // une étape conditionnelle
+b ← ConstructeurRequête("https://api.example.com/orders")
+b.entête("Authorization", jeton)
+b.entête("Accept", "application/json")   // les valeurs s'accumulent
+si commande : b.post(corps)             // une étape conditionnelle
+b.délai(5 s)
 
-événement ← b.construire()
+requête ← b.construire()
     // vérifie tout d'un coup, puis livre un objet immuable
-    // sinon : erreur, et aucun événement à moitié valide
+    // sinon : erreur, et aucune requête à moitié valide
 ```
 
 </div>
@@ -108,7 +106,6 @@ Le pattern a deux sens, et les sources ne parlent pas toujours du même :
 | **Problème** | Le même processus de construction doit produire plusieurs **représentations** | Un constructeur a trop de paramètres, dont des optionnels |
 | **Rôles** | Un *Director* déroule les étapes, plusieurs *ConcreteBuilder* produisent chacun leur résultat | Un seul builder, souvent imbriqué dans la classe qu'il construit |
 | **Exemple** | Le même document exporté en PDF, en HTML ou en texte brut | `HttpRequest.newBuilder().uri(…).header(…).build()` |
-| **Fréquence aujourd'hui** | Rare | Très courant |
 
 ```mermaid
 classDiagram
@@ -119,26 +116,26 @@ classDiagram
   class Builder {
     <<interface>>
     +titre(t)
-    +lieu(l)
-    +tarif(n, p)
+    +paragraphe(p)
+    +image(i)
   }
   Director --> Builder : déroule les étapes
-  Builder <|.. FichePdfBuilder
-  Builder <|.. PageWebBuilder
-  FichePdfBuilder ..> FichePdf : produit
-  PageWebBuilder ..> PageWeb : produit
+  Builder <|.. PdfBuilder
+  Builder <|.. HtmlBuilder
+  PdfBuilder ..> DocumentPdf : produit
+  HtmlBuilder ..> PageHtml : produit
 ```
 
-Le schéma montre la forme GoF. Le code ci-dessous montre la forme de Bloch, celle qu'on rencontre dans la quasi-totalité des bibliothèques.
+Le schéma montre la forme du GoF. Le code ci-dessous montre la forme de Bloch, celle des exemples de « Où on le rencontre ».
 
 ## Code
 
 <CodeTabs region="builder" regions={{ python: 'pythonic' }}>
 	<Fragment slot="ts">
-		**En TypeScript**, chaque méthode renvoie `this`, ce qui permet l'enchaînement. Le builder sert surtout quand les valeurs s'accumulent ou que les étapes sont conditionnelles. Sinon, un objet d'options suffit (voir plus bas).
+		**En TypeScript**, chaque méthode renvoie `this`, ce qui permet l'enchaînement. Le builder sert surtout quand les valeurs s'accumulent (les en-têtes) ou que les étapes sont conditionnelles. Sinon, un objet d'options suffit (voir plus bas).
 	</Fragment>
 	<Fragment slot="java">
-		**En Java**, c'est la forme d'*Effective Java* : un `record` immuable, un builder imbriqué, et `List.copyOf` pour que les listes ne puissent plus être modifiées. Lombok génère ce code avec `@Builder`.
+		**En Java**, c'est la forme d'*Effective Java*, et celle de `java.net.http.HttpRequest` : un `record` immuable, un builder imbriqué, et `Map.copyOf` pour que les en-têtes ne puissent plus être modifiés. Lombok génère ce code avec `@Builder`.
 	</Fragment>
 	<Fragment slot="python">
 		**En Python, on n'écrit pas de builder** : les arguments nommés et les valeurs par défaut font le même travail (Rhodes). Une `dataclass(frozen=True, kw_only=True)` donne l'objet immuable, `__post_init__` la validation, et `dataclasses.replace` les variantes.
@@ -160,11 +157,11 @@ Quand tout est connu d'un coup, des paramètres nommés suffisent, sans classe :
 
 - **Gagné** : des appels lisibles (chaque valeur est nommée), un objet final immuable et valide, des étapes conditionnelles, et des valeurs qui s'accumulent proprement.
 - **Payé** : une classe de plus, qui duplique les champs de l'objet construit. Le compilateur ne vérifie pas qu'un champ obligatoire a été fourni : l'erreur arrive à l'exécution, dans `build()`.
-- **Pour aller plus loin** : le <Ref id="typestate" /> fait vérifier les champs obligatoires par le compilateur. `build()` n'existe que lorsque le lieu, la date et la capacité ont été donnés.
+- **Pour aller plus loin** : le <Ref id="typestate" /> fait vérifier les champs obligatoires par le compilateur. `build()` n'existe alors que lorsque les champs obligatoires ont été donnés.
 
 ## Pièges courants
 
 - **Un builder pour trois champs.** Un constructeur ou un objet d'options est plus simple.
 - **Un builder sans validation.** S'il se contente de recopier des champs, il ne fait que déplacer le problème. Sa valeur est dans `build()`.
-- **Un builder réutilisé par erreur.** Réutiliser une même instance après `build()` peut faire fuir des valeurs d'un objet à l'autre (tarifs ajoutés deux fois). En Rust, `build(self)` consomme le builder et empêche ce piège.
+- **Un builder réutilisé par erreur.** Réutiliser une même instance après `build()` peut faire fuir des valeurs d'un objet à l'autre (un en-tête d'authentification qui reste d'une requête à la suivante). En Rust, `build(self)` consomme le builder et empêche ce piège.
 - **Des setters sur l'objet construit.** Si l'objet reste modifiable après `build()`, on perd l'intérêt principal : l'immuabilité.
