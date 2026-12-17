@@ -2563,3 +2563,16 @@ azure-microservices-data:
   url: https://learn.microsoft.com/en-us/azure/architecture/microservices/design/data-considerations
   type: doc
   note: « Two services shouldn't share a data store »
+infoq-2020-newman-monolith-decomposition:
+  title: "Sam Newman: Monolith Decomposition Patterns (QCon London 2020)"
+  author: InfoQ
+  year: 2020
+  url: https://www.infoq.com/news/2020/05/monolith-decomposition-newman/
+  type: talk
+  note: « The worst of the monoliths, the distributed monolith » ; tout se déploie en même temps
+newman-monolith-to-microservices:
+  title: "Monolith to Microservices"
+  author: Sam Newman
+  year: 2019
+  url: https://samnewman.io/books/monolith-to-microservices/
+  type: book

@@ -1,0 +1,80 @@
+---
+title: Distributed Monolith
+description: "Un anti-pattern où un système est découpé en plusieurs services, mais où ces services restent si couplés qu'il faut les modifier et les déployer ensemble : on paie la complexité du distribué sans obtenir l'indépendance des microservices."
+aka: [Monolithe distribué]
+tldr: "Huit services, mais une seule date de livraison, une réunion de coordination, et une panne en cascade dès qu'un service ralentit. Sam Newman l'appelle « le pire des monolithes ». On y arrive en découpant selon la technique plutôt que selon le métier, en partageant la base ou les bibliothèques de domaine, et en enchaînant les appels synchrones."
+signals:
+  - "Livrer une fonctionnalité demande de déployer plusieurs services le même jour, dans un ordre précis"
+  - "Quelqu'un coordonne les livraisons à plein temps"
+  - "Une modification dans un service casse les autres (schéma partagé, contrat changé, bibliothèque commune)"
+  - "Une requête utilisateur traverse cinq services en appels synchrones, et la panne de l'un fait tomber les autres"
+useWhen:
+  - "Reconnaître la situation et choisir entre réunir les services ou couper vraiment les dépendances"
+avoidWhen:
+  - "Appeler « monolithe distribué » tout système à plusieurs services : des services qui se déploient séparément n'en sont pas un"
+contexts: [backend, infra]
+seenIn:
+  - where: Sam Newman (QCon London 2020)
+    how: "« Le pire des monolithes » : beaucoup de services, mais tout se déploie en même temps et rien ne se fait sans coordination entre équipes ; un poste de « release coordination manager » à plein temps en est le signe."
+  - where: Migrations précipitées
+    how: "Un monolithe découpé par couches techniques (un service « base de données », un service « métier », un service « API ») ou par entités, sans frontières métier."
+related:
+  - { id: microservices, rel: confused-with, note: "des microservices se déploient indépendamment ; sinon, c'est un monolithe distribué" }
+  - { id: modular-monolith, rel: alternative, note: "les frontières sans le réseau : souvent la meilleure étape avant (ou au lieu) de distribuer" }
+  - { id: database-per-service, rel: alternative, note: "partager la base est l'une des causes principales" }
+  - { id: big-ball-of-mud, rel: evolves-to, note: "découper une boule de boue sans tracer de frontières donne une boule de boue distribuée" }
+  - { id: bounded-context, rel: alternative, note: "découper selon les contextes métier, pas selon les couches ou les tables" }
+  - { id: conways-law, rel: combined-with, note: "des équipes qui doivent tout coordonner produisent des services qui doivent tout coordonner" }
+  - { id: coupling-cohesion, rel: part-of, note: "le couplage n'a pas disparu, il est passé sur le réseau" }
+sources: [infoq-2020-newman-monolith-decomposition, newman-monolith-to-microservices]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## À quoi ça ressemble
+
+L'hôtel a remplacé son monolithe par huit services : réservations, chambres, tarifs, clients, paiements, facturation, fidélité, notifications. Sur le papier, c'est une architecture <Ref id="microservices" />. Dans les faits :
+
+- ajouter un champ « préférence d'étage » demande de modifier quatre services et de les déployer **le même soir, dans le bon ordre** ;
+- les services partagent une bibliothèque `hotel-model` qui contient les classes `Booking` et `Guest` ; la mettre à jour oblige à redéployer tout le monde ;
+- la page de réservation appelle tarifs, qui appelle chambres, qui appelle clients : quand clients ralentit, tout ralentit ;
+- une personne passe ses semaines à coordonner les livraisons.
+
+Sam Newman le décrit comme **« le pire des monolithes »** : un système qui a **beaucoup de services, mais où tout doit être déployé en même temps**, et où **rien ne se fait sans beaucoup de coordination entre équipes**. Son signe d'alerte : quelqu'un, dans l'organisation, occupe à plein temps un poste de coordinateur des livraisons.
+
+## Pourquoi c'est le pire des deux mondes
+
+| | <Ref id="monolith">Monolithe</Ref> | Microservices | Monolithe distribué |
+|---|---|---|---|
+| Déploiement | un seul, ensemble | indépendant | plusieurs, mais ensemble |
+| Appels entre parties | en mémoire, fiables | réseau, maîtrisés | réseau, en chaîne |
+| Pannes | tout ou rien | isolées | en cascade |
+| Débogage | une pile d'appels | traces distribuées | traces distribuées, et tout est lié |
+
+On paie les coûts du distribué (latence, pannes partielles, supervision, versions de contrats) sans le bénéfice attendu : des équipes qui livrent seules.
+
+## Comment on y arrive
+
+- **Découper selon la technique**, pas selon le métier : un service par couche, ou un service par table. Chaque fonctionnalité traverse alors tous les services.
+- **Partager la base** : les services lisent les tables des autres (voir <Ref id="database-per-service" />).
+- **Partager le modèle de domaine** dans une bibliothèque commune : chaque changement de classe impose un redéploiement général.
+- **Enchaîner les appels synchrones** : un service ne peut rien faire sans que trois autres répondent.
+- **Découper trop tôt**, avant de connaître les frontières du domaine.
+
+## En sortir
+
+Deux directions, selon ce qu'on veut vraiment :
+
+1. **Réunir.** Si l'indépendance des déploiements n'est pas un besoin réel, regrouper les services fortement liés en un <Ref id="modular-monolith" /> supprime les coûts du réseau tout en gardant des frontières.
+2. **Découpler vraiment**, frontière par frontière :
+   - redécouper selon les contextes métier (<Ref id="bounded-context" />), pour qu'une fonctionnalité touche un service, pas quatre ;
+   - rendre les données privées à chaque service ;
+   - remplacer les classes partagées par des contrats (API, événements) versionnés ;
+   - remplacer les chaînes d'appels synchrones par des événements quand le métier tolère un délai ;
+   - mesurer le progrès : combien de livraisons se font sans en coordonner d'autres ?
+
+## Pièges courants
+
+- **Croire que plus de services, c'est plus de découplage.** Le couplage ne dépend pas du nombre de déployables, mais de ce qu'il faut changer ensemble.
+- **La bibliothèque « commune » qui grossit.** Des utilitaires techniques partagés sont acceptables ; des classes métier partagées couplent tout le monde.
+- **Synchroniser les versions de toutes les API.** « Version 4.2 de la plateforme » pour tous les services : c'est un déploiement unique en plusieurs morceaux.
+- **Ajouter un orchestrateur de livraisons.** Automatiser la coordination la rend moins pénible, mais ne supprime pas le couplage qui l'impose.
