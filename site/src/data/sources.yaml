@@ -2595,3 +2595,21 @@ azure-backends-for-frontends:
   author: Microsoft
   url: https://learn.microsoft.com/en-us/azure/architecture/patterns/backends-for-frontends
   type: doc
+aspnet-core-middleware:
+  title: ASP.NET Core Middleware
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/aspnet/core/fundamentals/middleware/
+  type: doc
+  note: Pipeline, court-circuit, ordre critique pour la sécurité
+koa-middleware:
+  title: Koa (documentation de l'API)
+  author: Koa
+  url: https://github.com/koajs/koa/blob/master/docs/api/index.md
+  type: doc
+  note: Passage vers l'aval, puis déroulement de la pile vers l'amont
+django-middleware:
+  title: Middleware (Django)
+  author: Django Software Foundation
+  url: https://docs.djangoproject.com/en/stable/topics/http/middleware/
+  type: doc
+  note: « You can think of it like an onion »

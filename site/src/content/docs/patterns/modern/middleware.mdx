@@ -1,0 +1,210 @@
+---
+title: Middleware / Pipeline
+description: "Une suite de fonctions que chaque requête traverse avant d'atteindre le traitement final, et que la réponse retraverse en sens inverse : chacune ajoute une préoccupation (journal, authentification, cache) sans que le traitement la connaisse."
+aka: [Middleware, Pipeline, Intergiciel, Modèle en oignon]
+tldr: "Un middleware reçoit la requête et `next`. Avant `next()`, il agit à l'aller ; après, au retour, sur la réponse ; s'il n'appelle pas `next`, il répond lui-même et le reste n'est pas exécuté. L'ordre de la liste est une décision d'architecture : un cache placé avant l'authentification sert des pages privées à n'importe qui."
+signals:
+  - "Chaque route commence par les mêmes lignes : vérifier le jeton, journaliser, ouvrir une transaction"
+  - "Une préoccupation technique (durée, erreurs, en-têtes de sécurité) à appliquer à toutes les requêtes"
+  - "Un oubli dans une seule route : la vérification des droits manque là, et personne ne l'a vu"
+useWhen:
+  - "Des préoccupations transverses, identiques pour beaucoup de requêtes, de messages ou de commandes"
+  - "On veut pouvoir ajouter, retirer ou réordonner ces traitements en un seul endroit"
+avoidWhen:
+  - "Une règle métier propre à une route : elle serait cachée loin de l'endroit où on la cherche"
+  - "Un traitement utile à une ou deux routes : un appel de fonction explicite est plus lisible"
+contexts: [backend, frontend, library]
+seenIn:
+  - where: ASP.NET Core
+    how: "Les middlewares forment un pipeline ; chacun appelle le suivant ou court-circuite. La réponse les retraverse dans l'ordre inverse, et la documentation qualifie l'ordre de critique pour la sécurité."
+  - where: Koa (Node.js)
+    how: "`await next()` passe la main vers l'aval (*downstream*) ; quand l'aval a fini, la pile se déroule et chaque middleware reprend pour agir vers l'amont (*upstream*)."
+  - where: Django
+    how: "La documentation invite à voir les middlewares comme un oignon : chaque classe est une couche autour de la vue."
+  - where: Hors du web
+    how: "Redux, les clients HTTP (intercepteurs), les bus de commandes : le même enroulement autour d'un appel."
+tradeoffs:
+  evolvability: 5
+  testability: 4
+  readability: 3
+  simplicity: 4
+related:
+  - { id: chain-of-responsibility, rel: specializes, note: "la forme où chaque maillon agit puis transmet ; l'originale du GoF s'arrête au premier qui traite" }
+  - { id: decorator, rel: confused-with, note: "même enroulement ; un décorateur vise un objet précis, un pipeline s'applique à toutes les requêtes et se configure en liste" }
+  - { id: separation-of-concerns, rel: part-of, note: "les préoccupations transverses sortent du code métier" }
+  - { id: command-handler, rel: combined-with, note: "les mêmes middlewares s'enroulent autour de toutes les commandes" }
+  - { id: api-gateway, rel: alternative, note: "authentification, quotas et journal peuvent aussi se faire à l'entrée du système, hors du service" }
+sources: [aspnet-core-middleware, koa-middleware, django-middleware, express-middleware]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : les mêmes lignes partout
+
+L'API de l'hôtel a quarante routes. Chacune vérifie le jeton, mesure sa durée et journalise. Un jour, une nouvelle route oublie la vérification : les factures de tous les clients sont lisibles sans connexion.
+
+## La solution : un oignon autour du traitement
+
+On sort ces préoccupations des routes et on les empile **autour** d'elles. Chaque requête traverse les couches à l'aller ; la réponse les retraverse **en sens inverse**.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant D as Durée
+  participant A as Authentification
+  participant H as Route
+  C->>D: requête
+  D->>A: next()
+  A->>H: next()
+  H-->>A: réponse
+  A-->>D: réponse
+  D-->>C: réponse, durée mesurée
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+middleware Durée(requête, suivant)
+    début ← maintenant            // à l'aller
+    réponse ← suivant()
+    noter(maintenant - début)     // au retour
+    retourner réponse
+
+middleware Authentification(requête, suivant)
+    si jeton invalide
+        retourner 401             // court-circuit : pas de suivant()
+    retourner suivant()
+```
+
+</div>
+
+Trois possibilités, et tout est là : agir **avant** `next`, agir **après**, ou **ne pas l'appeler** et répondre soi-même (*court-circuit*).
+
+## Code
+
+Le moteur tient en dix lignes. Les frameworks le fournissent ; l'écrire une fois suffit à comprendre ce qu'ils font.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="pipeline.ts"
+export type Req = { path: string; token?: string };
+export type Res = { status: number; body: string };
+export type Middleware = (req: Req, next: () => Promise<Res>) => Promise<Res>;
+
+export function pipeline(middlewares: Middleware[], handler: (req: Req) => Promise<Res>) {
+  return (req: Req): Promise<Res> => {
+    const run = (i: number): Promise<Res> => {
+      const middleware = middlewares[i];
+      return middleware ? middleware(req, () => run(i + 1)) : handler(req);
+    };
+    return run(0);
+  };
+}
+
+export const timing =
+  (record: (path: string, ms: number) => void, now: () => number): Middleware =>
+  async (req, next) => {
+    const start = now();
+    const res = await next(); // tout le reste s'exécute ici
+    record(req.path, now() - start);
+    return res;
+  };
+
+export const requireToken =
+  (valid: string): Middleware =>
+  async (req, next) =>
+    req.token === valid ? next() : { status: 401, body: "connexion requise" };
+
+export const cache = (): Middleware => {
+  const stored = new Map<string, Res>();
+  return async (req, next) => {
+    const hit = stored.get(req.path);
+    if (hit) return hit; // court-circuit
+    const res = await next();
+    if (res.status === 200) stored.set(req.path, res);
+    return res;
+  };
+};
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="pipeline.py"
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import reduce
+
+
+@dataclass(frozen=True)
+class Req:
+    path: str
+    token: str | None = None
+
+
+@dataclass(frozen=True)
+class Res:
+    status: int
+    body: str
+
+
+type Handler = Callable[[Req], Res]
+type Middleware = Callable[[Handler], Handler]
+
+
+def pipeline(middlewares: list[Middleware], handler: Handler) -> Handler:
+    """Le premier de la liste est la couche extérieure."""
+    return reduce(lambda inner, wrap: wrap(inner), reversed(middlewares), handler)
+
+
+def require_token(valid: str) -> Middleware:
+    def wrap(next_: Handler) -> Handler:
+        def handle(req: Req) -> Res:
+            return next_(req) if req.token == valid else Res(401, "connexion requise")
+
+        return handle
+
+    return wrap
+```
+
+En Python, la forme habituelle est une fonction qui **reçoit la suite et renvoie la version enveloppée** : c'est aussi celle des middlewares de Django (`get_response`).
+
+</TabItem>
+</Tabs>
+
+## L'ordre est une décision
+
+Les mêmes middlewares, dans un autre ordre, donnent un autre programme :
+
+```ts title="order.ts"
+// Faux : la première personne connectée remplit le cache,
+// les suivantes reçoivent sa page sans aucune vérification.
+pipeline([cache(), requireToken("secret")], invoices);
+
+// Juste : on vérifie d'abord, on met en cache ensuite.
+pipeline([requireToken("secret"), cache()], invoices);
+```
+
+Ce scénario est vérifié par un test du dépôt. Et même dans le bon ordre, une page **propre à chaque personne** ne peut pas être mise en cache par son seul chemin : la clé doit aussi dépendre de l'utilisateur.
+
+Un ordre courant, de l'extérieur vers l'intérieur : gestion des erreurs, journal et durée, en-têtes de sécurité, authentification, autorisation, cache, puis la route.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : une préoccupation est écrite et testée une fois, appliquée partout ; l'oubli dans une route devient impossible ; l'ordre se lit en un seul endroit.
+- **Payé** : pour comprendre une route, il faut connaître ce qui s'exécute autour d'elle ; les erreurs d'ordre sont silencieuses.
+- **Limite** : un middleware ne voit que la requête et la réponse. Une règle qui demande de connaître la réservation appartient à la route ou au domaine.
+
+## Pièges courants
+
+- **Le cache avant l'authentification.** Des pages privées servies à des inconnus. À tester explicitement.
+- **Le sac de données attaché à la requête.** `req.user`, `req.hotel`, `req.booking` remplis par trois middlewares : la route dépend de l'ordre, sans que rien ne le dise. On limite ces ajouts à l'identité, et on les type.
+- **La logique métier dans un middleware.** « Refuser si la réservation est annulée » appliqué à toutes les routes : la règle est loin du domaine, et coûte une lecture à chaque requête.
+- **Le gestionnaire d'erreurs au mauvais endroit.** Placé à l'intérieur, il ne voit pas les erreurs des couches extérieures. Il enveloppe tout le reste.
+- **Trente couches.** Chaque requête les paie toutes. On applique une partie des middlewares à certains groupes de routes seulement.

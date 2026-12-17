@@ -462,6 +462,18 @@
       "lang": "ts",
       "title": "my-stay-screen.ts",
       "to": "ts/src/snippets/backend-for-frontend/my-stay-screen.ts"
+    },
+    {
+      "fiche": "patterns/modern/middleware",
+      "lang": "ts",
+      "title": "pipeline.ts",
+      "to": "ts/src/snippets/middleware/pipeline.ts"
+    },
+    {
+      "fiche": "patterns/modern/middleware",
+      "lang": "python",
+      "title": "pipeline.py",
+      "to": "python/snippets/middleware/pipeline.py"
     }
   ]
 }
