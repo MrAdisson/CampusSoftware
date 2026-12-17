@@ -1,0 +1,104 @@
+---
+title: Monolith
+description: "An application built, tested and deployed as a single block: all its features run in the same program and usually share the same database."
+aka: [Monolithic application]
+tldr: "One repository, one deployment, function calls instead of network calls, real transactions. It is the simplest and fastest place to start, and it is enough for a long time. “Monolith” does not mean “messy code”: the mess comes from missing internal boundaries, not from deploying everything together."
+signals:
+  - "A new product, and nobody knows yet what it will become"
+  - "A small team that spends more time on infrastructure than on the product"
+  - "Operations that span several domains and must succeed or fail together"
+useWhen:
+  - "You are starting out: the boundaries of the domain are not known yet"
+  - "One to a few teams, able to ship together"
+  - "Load and availability needs are about the same everywhere"
+avoidWhen:
+  - "Many teams must ship without waiting for each other"
+  - "One part has very different needs: heavy computation, another language, security isolation"
+  - "Building and testing the whole already takes too long, despite serious efforts to speed it up"
+seenIn:
+  - where: Web frameworks
+    how: "Rails, Django, Laravel, Spring Boot, ASP.NET: their default shape is a monolith."
+  - where: 37signals (Basecamp)
+    how: "David Heinemeier Hansson argues for the “majestic monolith”: microservices fit the shape of very large organizations, not that of a small team."
+  - where: Martin Fowler (MonolithFirst, 2015)
+    how: "“Almost all the successful microservice stories have started with a monolith that got too big and was broken up”; almost every system he has heard of that was built with microservices from scratch ended up in serious trouble."
+notes:
+  modular-monolith: "the same single deployment, with checked internal boundaries"
+  microservices: "separately deployed services: independence, at the price of the network"
+  big-ball-of-mud: "a monolith without internal structure; one does not have to lead to the other"
+  distributed-monolith: "several services that still have to be deployed together: the drawbacks of both"
+  layered: "the most common internal organization at the start"
+  strangler-fig: "to extract pieces from it later, without rewriting everything"
+translationOf: "4b1d71f8789f"
+---
+import Tradeoffs from '../../../../../components/Tradeoffs.astro';
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: two developers, twelve services
+
+A young company launches a booking tool for small hotels. To “start on solid ground”, it creates twelve services, a message queue and a Kubernetes cluster. Six months later, half the time goes into infrastructure, and changing the booking flow touches five repositories. The product still has not found its customers.
+
+## The solution: a single block
+
+All the features in one program, one database, one deployment.
+
+```mermaid
+flowchart LR
+  U[Users] --> LB[Load balancer]
+  LB --> A1
+  LB --> A2
+  subgraph A1["Instance 1: the whole application"]
+    direction TB
+    R1[Bookings] --- P1[Payments] --- C1[Rooms]
+  end
+  subgraph A2["Instance 2: the same"]
+    direction TB
+    R2[Bookings] --- P2[Payments] --- C2[Rooms]
+  end
+  A1 --> DB[(Database)]
+  A2 --> DB
+```
+
+The gains are concrete:
+
+- **A function call** instead of a network call: fast, with no partial failure to handle.
+- **One transaction** to book, charge and block the room: everything goes through, or nothing does.
+- **A cross-cutting change** in a single commit, checked by the compiler and the tests.
+- **One place** to deploy, monitor and debug.
+
+A monolith is not limited to one machine: you run several identical copies behind a load balancer. What you cannot do is scale a single part of it.
+
+## Why start there
+
+Fowler (2015) gives two reasons:
+
+1. **You do not know yet whether the product will be useful.** Speed of learning matters most, and microservices come with an entry cost that slows it down.
+2. **You do not know the right boundaries yet.** Moving a feature from one service to another is much harder than inside a monolith. Even experienced architects working in familiar domains “have great difficulty getting boundaries right at the beginning”.
+
+## When it is no longer enough
+
+Richardson (*microservices.io*) notes that the drawbacks get worse as the application grows **and as more teams work on it**:
+
+| Symptom | First response |
+|---|---|
+| Nobody understands the whole anymore | modules with checked boundaries: <Ref id="modular-monolith" /> |
+| Teams get in each other's way | one module per team, clear ownership |
+| Building and testing takes an hour | test only what changed, run in parallel, use a merge queue |
+| One part needs far more resources | extract **that** part as a service, not everything else |
+
+None of these responses begins with “move to microservices”.
+
+## Trade-offs
+
+<Tradeoffs />
+
+- **Gained**: the fastest start, transactions, easy changes, simple operations.
+- **Paid**: everything is deployed together; a memory leak in a minor feature brings the whole application down; a single language and a single version of the framework.
+- **Limit**: it is mostly human. Teams end up waiting for each other long before the machines do.
+
+## Common pitfalls
+
+- **Confusing “monolith” with “mess”.** Tidy monoliths exist, and so does a mess spread over twenty services (<Ref id="distributed-monolith" />).
+- **No internal boundaries “since it's a monolith”.** That is exactly what makes it impossible to split later. Arranging code by domain from the start costs almost nothing (<Ref id="package-by-feature" />).
+- **State kept in memory.** One session or one file on the local disk, and you can no longer run two copies.
+- **The complete rewrite into microservices.** Extract one piece, for a precise and measured reason, then reassess.

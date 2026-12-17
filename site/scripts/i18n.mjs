@@ -41,7 +41,7 @@ const blocks = (body) =>
 	[...body.matchAll(/^```([\w-]*)([^\n]*)\n([\s\S]*?)^```/gm)].map(([, lang, meta, code]) => ({ lang, title: meta.match(/title="([^"]+)"/)?.[1] ?? '', code }));
 
 /** Langages sans code à comparer : leur contenu est du texte, il se traduit. */
-const PROSE = new Set(['mermaid', 'pseudo', 'text', '']);
+const PROSE = new Set(['mermaid', 'pseudo', 'text', 'md', '']);
 
 /** Le code sans ses commentaires, ses textes entre guillemets ni ses espaces. */
 function skeleton(code, lang) {

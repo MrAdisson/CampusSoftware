@@ -55,8 +55,10 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * Noms de concepts du catalogue écrits en texte brut dans une fiche, donc pas encore
  * reliés. On cherche le titre exact (et sa forme française), avec la casse, en mot entier.
  * Les titres trop courts ou trop génériques sont ignorés pour limiter le bruit.
+ * En anglais, « State », « Command » ou « Proxy » en début de phrase sont des mots ordinaires :
+ * un titre d'un seul mot ne compte qu'au milieu d'une phrase, où la majuscule désigne le pattern.
  */
-export function plainMentions(body, concepts, selfId) {
+export function plainMentions(body, concepts, selfId, { english = false } = {}) {
 	let prose = proseOf(body);
 	// Le nom de la fiche elle-même d'abord : sur « API Gateway », « Amazon API Gateway » ne cite pas « Gateway ».
 	const self = concepts.find((c) => c.id === selfId);
@@ -69,7 +71,8 @@ export function plainMentions(body, concepts, selfId) {
 		.sort((a, b) => b.name.length - a.name.length);
 	const found = new Map();
 	for (const { id, name } of names) {
-		const re = new RegExp(`(?<![\\w-])${escape(name)}(?![\\w-])`, 'g');
+		const before = english && !name.includes(' ') ? '(?<=[a-z,;:] )' : '(?<![\\w-])';
+		const re = new RegExp(`${before}${escape(name)}(?![\\w-])`, 'g');
 		if (!re.test(prose)) continue;
 		if (!found.has(id)) found.set(id, { id, name });
 		prose = prose.replace(re, ' ');

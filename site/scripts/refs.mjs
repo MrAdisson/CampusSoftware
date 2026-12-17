@@ -56,7 +56,7 @@ let plain = 0;
 for (const f of all) {
 	// Chaque zone se lit seule : un lien dans « Pour aller plus loin » ne dispense pas les autres.
 	const memo = memoText(f.data);
-	const unlinked = (text, linked) => plainMentions(text, f.english ? concepts.map((c) => ({ ...c, fr: undefined })) : concepts, f.concept.id).filter((m) => !linked.includes(m.id));
+	const unlinked = (text, linked) => plainMentions(text, f.english ? concepts.map((c) => ({ ...c, fr: undefined })) : concepts, f.concept.id, { english: f.english }).filter((m) => !linked.includes(m.id));
 	const inMemo = unlinked(memo, refsInMemo(memo));
 	const inBody = unlinked(f.body, refsInBody(f.body));
 	if (inMemo.length + inBody.length === 0) continue;

@@ -1,0 +1,101 @@
+---
+title: Architecture Decision Record (ADR)
+description: "Un court document, rangé avec le code, qui consigne une décision d'architecture : le contexte dans lequel elle a été prise, ce qui a été décidé, et ce que cela entraîne."
+aka: [ADR, Registre de décisions d'architecture, Decision log]
+tldr: "Une décision, un fichier d'une page dans le dépôt : pourquoi on en était là, ce qu'on a choisi, ce que ça coûte. Dans deux ans, quelqu'un se demandera « qu'est-ce qui leur a pris ? », et la réponse sera là. Un ADR accepté ne se réécrit pas : s'il ne tient plus, un nouveau le remplace, et l'ancien reste lisible."
+signals:
+  - "« Pourquoi on utilise ça, déjà ? », et la personne qui savait est partie"
+  - "Le même débat revient tous les six mois, avec les mêmes arguments"
+  - "Personne n'ose toucher à un choix étrange, de peur d'ignorer sa raison"
+useWhen:
+  - "La décision est coûteuse à défaire : base de données, découpage, protocole, framework"
+  - "Elle touche plusieurs équipes, ou surprendra quelqu'un qui arrive"
+  - "Plusieurs options étaient défendables"
+avoidWhen:
+  - "Un choix local et facile à changer : le message de commit suffit"
+  - "Un document d'architecture complet : l'ADR dit **pourquoi**, pas comment tout fonctionne"
+  - "Une décision déjà appliquée par tous et vérifiée par un outil (formatage, règles de style)"
+contexts: [backend, frontend, data, infra, ai]
+seenIn:
+  - where: Michael Nygard (2011)
+    how: "L'article d'origine, lui-même écrit sous forme d'ADR : titre, contexte, décision, statut, conséquences."
+  - where: Thoughtworks Technology Radar
+    how: "Recommande de les garder dans le dépôt de code plutôt que dans un wiki, pour qu'ils restent en phase avec le code."
+  - where: Ce site
+    how: "Ses propres décisions sont dans `docs/adr/`, par exemple le choix d'un site bilingue."
+related:
+  - { id: tradeoff-analysis, rel: combined-with, note: "l'analyse compare les options ; l'ADR garde la conclusion et ses raisons" }
+  - { id: fitness-functions, rel: combined-with, note: "l'ADR énonce la règle, un test automatique vérifie qu'elle tient" }
+  - { id: c4-model, rel: confused-with, note: "C4 montre à quoi ressemble le système ; l'ADR explique pourquoi il est ainsi" }
+  - { id: architecture-characteristics, rel: combined-with, note: "les qualités recherchées forment une bonne partie du contexte" }
+sources: [nygard-2011-adr, radar-lightweight-adr]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : « qu'est-ce qui leur a pris ? »
+
+Une développeuse rejoint l'équipe de l'hôtel. Elle découvre qu'une contrainte étrange de la base de données empêche deux réservations de se chevaucher, alors que le code vérifie déjà la même chose. Est-ce un doublon à supprimer ?
+
+Michael Nygard (2011) décrit les deux réactions possibles quand on ignore la raison d'une décision :
+
+- **l'accepter aveuglément** : à force d'accumuler des choix que personne ne comprend, l'équipe finit par avoir peur de tout changer ;
+- **la changer aveuglément** : et casser quelque chose qu'elle protégeait sans que cela se voie.
+
+## La solution : une page par décision, à côté du code
+
+Un ADR est un petit fichier texte, numéroté, dans le dépôt. Nygard propose cinq parties :
+
+| Partie | Ce qu'on y met |
+|---|---|
+| **Titre** | un numéro et une courte phrase nominale |
+| **Contexte** | les faits et les contraintes en tension, sans jugement |
+| **Décision** | une phrase active : « Nous allons… » |
+| **Statut** | proposé, accepté, remplacé par un autre |
+| **Conséquences** | **toutes** : les bonnes, les mauvaises et les neutres |
+
+Le tout tient en **une ou deux pages**, écrites comme une conversation avec une personne qui arrivera plus tard.
+
+```md title="docs/adr/0012-no-overlapping-bookings.md"
+# 12. Empêcher les réservations qui se chevauchent dans la base
+
+- Statut : accepté
+- Date : 2026-08-03
+
+## Contexte
+
+En juillet, trois chambres ont été vendues deux fois. Le code vérifie la disponibilité
+avant d'enregistrer, mais deux requêtes simultanées peuvent passer la vérification
+ensemble. Options étudiées :
+
+1. verrouiller la chambre pendant toute la réservation ;
+2. une contrainte d'exclusion dans PostgreSQL ;
+3. accepter les doublons et reloger les clients.
+
+## Décision
+
+Nous ajoutons une contrainte d'exclusion sur (chambre, période) dans PostgreSQL.
+
+## Conséquences
+
+- Aucun doublon possible, même en cas de bug ou de script manuel.
+- La seconde requête échoue avec une erreur de base, à traduire en message clair.
+- Nous dépendons un peu plus de PostgreSQL : cette contrainte n'existe pas partout.
+- La vérification dans le code reste, pour répondre vite. Ce n'est pas un doublon.
+```
+
+La dernière ligne répond exactement à la question de la nouvelle développeuse.
+
+## Comment s'y prendre
+
+- **Écrire au moment de décider**, pas trois mois après. La rédaction fait souvent apparaître l'option oubliée.
+- **Le proposer en revue**, comme du code : la discussion se fait sur le fichier, et reste attachée à lui.
+- **Ne jamais réécrire un ADR accepté.** Si la décision change, on en écrit un nouveau et l'on marque l'ancien « remplacé par 27 ». Savoir que c'était la décision reste utile, même si ce n'est plus la bonne.
+- **Le citer là où il sert** : un commentaire `// voir ADR 12` à côté du code surprenant.
+
+## Pièges courants
+
+- **Que des avantages.** Des conséquences sans aucun inconvénient signalent une publicité, pas une décision. Le coût accepté est ce que les lecteurs cherchent.
+- **Pas d'options écartées.** Sans elles, quelqu'un reproposera l'option 1 dans un an. Une ligne chacune suffit.
+- **Le gabarit de dix sections.** Personne ne le remplit. Mieux vaut cinq parties et une page que rien.
+- **Le wiki que personne n'ouvre.** Loin du code, l'ADR se périme. Dans le dépôt, il voyage avec lui.
+- **Un ADR pour tout.** À trois par jour, plus personne ne les lit. On garde les décisions qui ont un effet durable sur la structure, les dépendances, les interfaces ou les qualités du système.

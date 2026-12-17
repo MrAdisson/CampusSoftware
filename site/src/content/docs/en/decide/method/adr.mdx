@@ -1,0 +1,99 @@
+---
+title: Architecture Decision Record (ADR)
+description: "A short document, kept with the code, that records one architecture decision: the context in which it was made, what was decided, and what follows from it."
+aka: [ADR, Architecture decision log]
+tldr: "One decision, one page-long file in the repository: why we were in that situation, what we chose, what it costs. Two years from now someone will ask “What were they thinking?”, and the answer will be there. An accepted ADR is not rewritten: if it no longer holds, a new one replaces it, and the old one stays readable."
+signals:
+  - "“Why do we use this again?”, and the person who knew has left"
+  - "The same debate comes back every six months, with the same arguments"
+  - "Nobody dares touch a strange choice, for fear of missing the reason behind it"
+useWhen:
+  - "The decision is expensive to undo: database, service boundaries, protocol, framework"
+  - "It affects several teams, or will surprise a newcomer"
+  - "Several options were defensible"
+avoidWhen:
+  - "The choice is local and easy to change: the commit message is enough"
+  - "You need full architecture documentation: an ADR says **why**, not how everything works"
+  - "Everyone already applies the decision and a tool checks it (formatting, style rules)"
+seenIn:
+  - where: Michael Nygard (2011)
+    how: "The original article, itself written as an ADR: title, context, decision, status, consequences."
+  - where: Thoughtworks Technology Radar
+    how: "Recommends keeping them in source control rather than in a wiki, so that they stay in sync with the code."
+  - where: This site
+    how: "Its own decisions are in `docs/adr/` (in French), for example the choice of a bilingual site."
+notes:
+  tradeoff-analysis: "the analysis compares the options; the ADR keeps the conclusion and its reasons"
+  fitness-functions: "the ADR states the rule, an automated test checks that it holds"
+  c4-model: "C4 shows what the system looks like; the ADR explains why it is that way"
+  architecture-characteristics: "the qualities you are after make up a good part of the context"
+translationOf: "e6eeb40e696f"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: “What were they thinking?”
+
+A developer joins a hotel's software team. She finds an odd database constraint that prevents two bookings from overlapping, although the code already checks the same thing. Is it a duplicate to remove?
+
+Michael Nygard (2011) describes the two possible reactions when the reason behind a decision is unknown:
+
+- **blindly accept it**: as choices nobody understands pile up, the team becomes afraid to change anything;
+- **blindly change it**: and break something it was quietly protecting.
+
+## The solution: one page per decision, next to the code
+
+An ADR is a small, numbered text file in the repository. Nygard suggests five parts:
+
+| Part | What goes in it |
+|---|---|
+| **Title** | a number and a short noun phrase |
+| **Context** | the facts and the forces in tension, in neutral language |
+| **Decision** | an active sentence: “We will…” |
+| **Status** | proposed, accepted, superseded by another one |
+| **Consequences** | **all** of them: positive, negative and neutral |
+
+The whole thing fits on **one or two pages**, written as if it were “a conversation with a future developer”.
+
+```md title="docs/adr/0012-no-overlapping-bookings.md"
+# 12. Prevent overlapping bookings in the database
+
+- Status: accepted
+- Date: 2026-08-03
+
+## Context
+
+In July, three rooms were sold twice. The code checks availability before saving,
+but two simultaneous requests can both pass the check. Options considered:
+
+1. lock the room for the whole booking process;
+2. an exclusion constraint in PostgreSQL;
+3. accept duplicates and move guests to another hotel.
+
+## Decision
+
+We will add an exclusion constraint on (room, period) in PostgreSQL.
+
+## Consequences
+
+- No duplicate is possible, even with a bug or a manual script.
+- The second request fails with a database error, to be turned into a clear message.
+- We depend a little more on PostgreSQL: this constraint does not exist everywhere.
+- The check in the code stays, to answer quickly. It is not a duplicate.
+```
+
+The last line answers the newcomer's question exactly.
+
+## How to go about it
+
+- **Write it when you decide**, not three months later. Writing often brings out the option you forgot.
+- **Put it up for review**, like code: the discussion happens on the file, and stays attached to it.
+- **Never rewrite an accepted ADR.** If the decision changes, write a new one and mark the old one “superseded by 27”. Knowing that it *was* the decision remains useful, even if it no longer is.
+- **Cite it where it helps**: a `// see ADR 12` comment next to the surprising code.
+
+## Common pitfalls
+
+- **Nothing but benefits.** Consequences without a single drawback are advertising, not a decision. The cost you accepted is what readers are looking for.
+- **No rejected options.** Without them, someone will suggest option 1 again in a year. One line each is enough.
+- **The ten-section template.** Nobody fills it in. Five parts and one page beat nothing.
+- **The wiki nobody opens.** Away from the code, an ADR goes stale. In the repository, it travels with it.
+- **An ADR for everything.** At three a day, nobody reads them anymore. Keep the decisions with a lasting effect on the structure, dependencies, interfaces or qualities of the system.

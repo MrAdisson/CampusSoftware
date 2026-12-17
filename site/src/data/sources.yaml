@@ -359,6 +359,8 @@ fowler-2015-monolith-first:
   year: 2015
   url: https://martinfowler.com/bliki/MonolithFirst.html
   type: article
+  note: "Pourquoi commencer par un monolithe, même si l'on vise les microservices"
+  noteEn: "Why to start with a monolith, even when aiming for microservices"
 fowler-2017-event-driven:
   title: What do you mean by “Event-Driven”?
   author: Martin Fowler
@@ -449,6 +451,8 @@ nygard-2011-adr:
   url: https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions
   type: article
   origin: true
+  note: "L'article qui a lancé le format, lui-même écrit comme un ADR"
+  noteEn: "The article that started the format, itself written as an ADR"
 c4-model:
   title: The C4 model for visualising software architecture
   author: Simon Brown
@@ -2713,3 +2717,25 @@ azure-strangler-fig:
   type: doc
   note: Façade, données partagées, couche anti-corruption pendant la cohabitation
   noteEn: "Facade, shared data, anti-corruption layer while both systems coexist"
+radar-lightweight-adr:
+  title: Lightweight Architecture Decision Records (Technology Radar)
+  author: Thoughtworks
+  url: https://www.thoughtworks.com/radar/techniques/lightweight-architecture-decision-records
+  type: doc
+  note: À garder dans le dépôt de code plutôt que dans un wiki
+  noteEn: "Store them in source control instead of a wiki or website"
+richardson-monolith:
+  title: "Pattern: Monolithic Architecture"
+  author: Chris Richardson (microservices.io)
+  url: https://microservices.io/patterns/monolithic.html
+  type: doc
+  note: Bénéfices, et inconvénients qui s'aggravent avec la taille et le nombre d'équipes
+  noteEn: "Benefits, and drawbacks that become more severe with size and number of teams"
+dhh-majestic-monolith:
+  title: The Majestic Monolith
+  author: David Heinemeier Hansson
+  year: 2016
+  url: https://signalvnoise.com/svn3/the-majestic-monolith/
+  type: article
+  note: Les microservices conviennent à la forme des très grandes organisations
+  noteEn: "Microservices fit “the organizational shape of very large corporations”"

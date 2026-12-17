@@ -1,0 +1,114 @@
+---
+title: Monolith
+description: "Une application construite, testée et déployée d'un seul bloc : toutes ses fonctions tournent dans le même programme et partagent en général la même base de données."
+aka: [Monolithe, Application monolithique]
+tldr: "Un seul dépôt, un seul déploiement, des appels de fonctions au lieu d'appels réseau, de vraies transactions. C'est le point de départ le plus simple et le plus rapide, et il suffit longtemps. « Monolithe » ne veut pas dire « code en désordre » : le désordre vient de l'absence de frontières internes, pas du fait de tout déployer ensemble."
+signals:
+  - "Un nouveau produit, dont on ne sait pas encore ce qu'il deviendra"
+  - "Une petite équipe qui passe plus de temps sur l'infrastructure que sur le produit"
+  - "Des opérations qui touchent plusieurs domaines et doivent réussir ou échouer ensemble"
+useWhen:
+  - "Démarrer : les frontières du domaine ne sont pas encore connues"
+  - "Une à quelques équipes, qui peuvent livrer ensemble"
+  - "Les besoins de charge et de disponibilité sont à peu près les mêmes partout"
+avoidWhen:
+  - "De nombreuses équipes doivent livrer sans s'attendre"
+  - "Une partie a des besoins très différents : calcul intensif, autre langage, isolation de sécurité"
+  - "Construire et tester l'ensemble prend déjà trop de temps, malgré des efforts sérieux pour l'accélérer"
+contexts: [backend]
+seenIn:
+  - where: Frameworks web
+    how: "Rails, Django, Laravel, Spring Boot, ASP.NET : leur forme par défaut est un monolithe."
+  - where: 37signals (Basecamp)
+    how: "David Heinemeier Hansson y défend le « majestic monolith » : les microservices conviennent à la forme des très grandes organisations, pas à celle d'une petite équipe."
+  - where: Martin Fowler (MonolithFirst, 2015)
+    how: "Presque toutes les réussites en microservices qu'il connaît ont commencé par un monolithe devenu trop gros ; presque tous les systèmes construits d'emblée en microservices dont il a entendu parler ont eu de sérieux ennuis."
+tradeoffs:
+  simplicity: 5
+  operational_simplicity: 5
+  cost: 5
+  data_consistency: 5
+  deployability: 1
+  scalability: 2
+  fault_isolation: 1
+  team_autonomy: 2
+related:
+  - { id: modular-monolith, rel: evolves-to, note: "le même déploiement unique, avec des frontières internes vérifiées" }
+  - { id: microservices, rel: alternative, note: "des services déployés séparément : l'indépendance, au prix du réseau" }
+  - { id: big-ball-of-mud, rel: confused-with, note: "un monolithe sans structure interne ; l'un n'entraîne pas forcément l'autre" }
+  - { id: distributed-monolith, rel: confused-with, note: "plusieurs services qu'il faut quand même déployer ensemble : les inconvénients des deux" }
+  - { id: layered, rel: combined-with, note: "l'organisation interne la plus courante au départ" }
+  - { id: strangler-fig, rel: combined-with, note: "pour en extraire des morceaux plus tard, sans tout réécrire" }
+sources: [fowler-2015-monolith-first, richardson-monolith, dhh-majestic-monolith]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : deux développeurs, douze services
+
+Une jeune entreprise lance un outil de réservation pour petits hôtels. Pour « partir sur de bonnes bases », elle crée douze services, une file de messages et un cluster Kubernetes. Six mois plus tard, la moitié du temps passe dans l'infrastructure, et changer le parcours de réservation touche cinq dépôts. Le produit, lui, n'a toujours pas trouvé ses clients.
+
+## La solution : un seul bloc
+
+Toutes les fonctions dans un seul programme, une seule base, un seul déploiement.
+
+```mermaid
+flowchart LR
+  U[Utilisateurs] --> LB[Équilibreur de charge]
+  LB --> A1
+  LB --> A2
+  subgraph A1["Instance 1 : toute l'application"]
+    direction TB
+    R1[Réservations] --- P1[Paiements] --- C1[Chambres]
+  end
+  subgraph A2["Instance 2 : la même"]
+    direction TB
+    R2[Réservations] --- P2[Paiements] --- C2[Chambres]
+  end
+  A1 --> DB[(Base de données)]
+  A2 --> DB
+```
+
+Ce qu'on y gagne est concret :
+
+- **Un appel de fonction** au lieu d'un appel réseau : rapide, sans panne partielle à gérer.
+- **Une transaction** pour réserver, encaisser et bloquer la chambre : tout passe, ou rien.
+- **Un changement transverse** en un seul commit, vérifié par le compilateur et les tests.
+- **Un seul endroit** où déployer, surveiller et déboguer.
+
+Un monolithe n'est pas limité à une machine : on en lance plusieurs copies identiques derrière un équilibreur de charge. Ce qu'on ne peut pas faire, c'est augmenter une seule partie.
+
+## Pourquoi commencer par là
+
+Fowler (2015) avance deux raisons :
+
+1. **On ne sait pas encore si le produit sera utile.** La vitesse d'apprentissage compte plus que tout, et les microservices ont un coût d'entrée qui la freine.
+2. **On ne connaît pas encore les bonnes frontières.** Déplacer une fonction d'un service à l'autre est bien plus difficile que dans un monolithe. Même des architectes expérimentés, dans un domaine familier, ont beaucoup de mal à les trouver du premier coup.
+
+## Quand il ne suffit plus
+
+Richardson (*microservices.io*) note que les inconvénients s'aggravent avec la taille de l'application **et le nombre d'équipes** :
+
+| Symptôme | Première réponse |
+|---|---|
+| Plus personne ne comprend l'ensemble | des modules aux frontières vérifiées : <Ref id="modular-monolith" /> |
+| Les équipes se gênent | un module par équipe, des responsabilités claires |
+| Construire et tester prend une heure | ne tester que ce qui a changé, paralléliser, une file de fusion |
+| Une partie a besoin de bien plus de ressources | extraire **cette** partie en service, pas tout le reste |
+
+Aucune de ces réponses ne commence par « passer aux microservices ».
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : le démarrage le plus rapide, des transactions, des changements faciles, une exploitation simple.
+- **Payé** : tout se déploie ensemble ; une fuite de mémoire dans une fonction secondaire fait tomber l'application entière ; un seul langage et une seule version du framework.
+- **Limite** : elle est surtout humaine. Ce sont les équipes qui s'attendent les unes les autres, bien avant les machines.
+
+## Pièges courants
+
+- **Confondre « monolithe » et « désordre ».** Un monolithe bien rangé existe, et un désordre réparti sur vingt services aussi (<Ref id="distributed-monolith" />).
+- **Aucune frontière interne « puisque c'est un monolithe ».** C'est précisément ce qui le rend impossible à découper plus tard. Ranger le code par domaine dès le début ne coûte presque rien (<Ref id="package-by-feature" />).
+- **L'état gardé en mémoire.** Une session ou un fichier sur le disque local, et on ne peut plus lancer deux copies.
+- **La réécriture complète en microservices.** On extrait un morceau, pour une raison précise et mesurée, puis on réévalue.
