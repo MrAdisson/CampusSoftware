@@ -4,6 +4,7 @@ Une **référence de décision** en architecture logicielle et en design pattern
 
 - Vision et périmètre : [product.md](product.md)
 - Architecture technique : [technical.md](technical.md)
+- **Où on en est** : [docs/progress.md](docs/progress.md), généré par `pnpm progress` (à écrire, à traduire et relire, terminé)
 - Recherche documentaire : [docs/research/references.md](docs/research/references.md)
 - Décisions du projet : [docs/adr/](docs/adr/)
 

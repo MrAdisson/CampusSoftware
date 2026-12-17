@@ -87,6 +87,7 @@ Une nouvelle fiche s'écrit **en français et en anglais**, dans le même commit
 4. Traduire le **sens** : un anglais simple et direct, pas un calque. Une citation reprend le **texte original** de la source, pas la traduction de sa traduction.
 5. Pour les sources de la fiche, ajouter `noteEn` (et `titleEn`, `authorEn` s'ils contiennent du français) dans `sources.yaml`. Un nouveau sigle va dans `acronyms.yaml` **et** `acronyms.en.yaml`.
 6. Relire l'anglais face au français, puis `pnpm --filter site i18n --stamp patterns/modern/plugin`.
+7. `pnpm progress` met à jour [progress.md](progress.md) : ce qui reste à écrire, à traduire et à relire.
 
 **Noms en anglais partout** : dossiers, fichiers, adresses, identifiants, noms de fonctions de test. Le français reste pour les textes et les commentaires.
 

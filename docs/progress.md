@@ -1,0 +1,333 @@
+# Où en est le site
+
+<!-- Fichier généré par `pnpm progress`. Ne pas modifier à la main. -->
+
+| | | |
+|---|---|---|
+| **Écrites en français** | 96 / 275 | `███████░░░░░░░░░░░░░` 35 % |
+| **Terminées (FR + EN, relues)** | 1 / 275 | `░░░░░░░░░░░░░░░░░░░░` 0 % |
+
+**Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
+
+## Par niveau
+
+| Niveau | Concepts | À écrire | À traduire et relire | Terminées |
+|---|---|---|---|---|
+| 0 · Fondamentaux | 19 | 0 | 19 | 0 |
+| 1 · Système | 74 | 59 | 15 | 0 |
+| 2 · Application | 13 | 0 | 13 | 0 |
+| 3 · Code | 101 | 53 | 47 | 1 |
+| 4 · Interface et UX | 41 | 41 | 0 | 0 |
+| 5 · Applications IA | 21 | 21 | 0 | 0 |
+| 6 · Décider et documenter | 6 | 5 | 1 | 0 |
+
+## À traduire et à relire (95)
+
+Relire **avant** de traduire, avec ces questions :
+
+1. Le premier exemple vient-il de la vraie vie, ou la billetterie est-elle forcée ?
+2. Chaque affirmation est-elle encore vraie, et sa source encore en ligne ?
+3. Un mot rare est-il expliqué là où on le rencontre, y compris dans l'encadré du haut ?
+4. La fiche est-elle plus longue que nécessaire ?
+5. Le code est-il testé en CI (`examples/` ou `examples/snippets.json`) ?
+
+### Essentiel (54)
+
+- [ ] [Hexagonal Architecture (Ports & Adapters)](../site/src/content/docs/app/styles/hexagonal.mdx) · cité par 19
+- [ ] [Strategy](../site/src/content/docs/patterns/gof-behavioral/strategy.mdx) · cité par 17
+- [ ] [Dependency Injection](../site/src/content/docs/patterns/modern/dependency-injection.mdx) · cité par 15
+- [ ] [Coupling & Cohesion](../site/src/content/docs/fundamentals/principles/coupling-cohesion.mdx) · cité par 13
+- [ ] [Entity](../site/src/content/docs/patterns/ddd/entity.mdx) · cité par 12
+- [ ] [Microservices](../site/src/content/docs/system/styles/microservices.mdx) · cité par 12
+- [ ] [Bounded Context](../site/src/content/docs/app/organization/bounded-context.mdx) · cité par 11
+- [ ] [Clean Architecture](../site/src/content/docs/app/styles/clean.mdx) · cité par 11
+- [ ] [Idempotency](../site/src/content/docs/fundamentals/distributed/idempotency.mdx) · cité par 11
+- [ ] [Information Hiding](../site/src/content/docs/fundamentals/principles/information-hiding.mdx) · cité par 11
+- [ ] [Dependency Inversion Principle](../site/src/content/docs/fundamentals/principles/solid-dip.mdx) · cité par 11
+- [ ] [Domain Event](../site/src/content/docs/patterns/ddd/domain-event.mdx) · cité par 11
+- [ ] [Facade](../site/src/content/docs/patterns/gof-structural/facade.mdx) · cité par 11
+- [ ] [Module Boundaries (public API vs internal)](../site/src/content/docs/app/organization/module-boundaries.mdx) · cité par 10
+- [ ] [Layered Architecture](../site/src/content/docs/app/styles/layered.mdx) · cité par 10
+- [ ] [Fallacies of Distributed Computing](../site/src/content/docs/fundamentals/distributed/fallacies-of-distributed-computing.mdx) · cité par 10
+- [ ] [Aggregate](../site/src/content/docs/patterns/ddd/aggregate.mdx) · cité par 10
+- [ ] [Value Object](../site/src/content/docs/patterns/ddd/value-object.mdx) · cité par 10
+- [ ] [Data Transfer Object](../site/src/content/docs/patterns/enterprise/dto.mdx) · cité par 10
+- [ ] [Adapter](../site/src/content/docs/patterns/gof-structural/adapter.mdx) · cité par 10
+- [ ] [Decorator](../site/src/content/docs/patterns/gof-structural/decorator.mdx) · cité par 10
+- [ ] [Modular Monolith](../site/src/content/docs/system/styles/modular-monolith.mdx) · cité par 10
+- [ ] [Consistency Models](../site/src/content/docs/fundamentals/distributed/consistency-models.mdx) · cité par 9
+- [ ] [Separation of Concerns](../site/src/content/docs/fundamentals/principles/separation-of-concerns.mdx) · cité par 9
+- [ ] [Single Responsibility Principle](../site/src/content/docs/fundamentals/principles/solid-srp.mdx) · cité par 9
+- [ ] [Conway's Law](../site/src/content/docs/fundamentals/qualities/conways-law.mdx) · cité par 9
+- [ ] [Service Layer](../site/src/content/docs/patterns/enterprise/service-layer.mdx) · cité par 9
+- [ ] [CQRS](../site/src/content/docs/system/data/cqrs.mdx) · cité par 9
+- [ ] [Transactional Outbox](../site/src/content/docs/system/data/transactional-outbox.mdx) · cité par 9
+- [ ] [Open/Closed Principle](../site/src/content/docs/fundamentals/principles/solid-ocp.mdx) · cité par 8
+- [ ] [Repository](../site/src/content/docs/patterns/enterprise/repository.mdx) · cité par 8
+- [ ] [Factory Method](../site/src/content/docs/patterns/gof-creational/factory-method.mdx) · cité par 8
+- [ ] [Composition over Inheritance](../site/src/content/docs/fundamentals/principles/composition-over-inheritance.mdx) · cité par 7
+- [ ] [Domain Model](../site/src/content/docs/patterns/enterprise/domain-model.mdx) · cité par 7
+- [ ] [Saga](../site/src/content/docs/system/data/saga.mdx) · cité par 7
+- [ ] [Retry (backoff & jitter)](../site/src/content/docs/system/resilience/retry.mdx) · cité par 7
+- [ ] [God Object](../site/src/content/docs/patterns/anti-patterns/god-object.mdx) · cité par 6
+- [ ] [Observer](../site/src/content/docs/patterns/gof-behavioral/observer.mdx) · cité par 6
+- [ ] [Circuit Breaker](../site/src/content/docs/system/resilience/circuit-breaker.mdx) · cité par 6
+- [ ] [Package by Feature vs by Layer](../site/src/content/docs/app/organization/package-by-feature.mdx) · cité par 5
+- [ ] [DRY · KISS · YAGNI](../site/src/content/docs/fundamentals/principles/dry-kiss-yagni.mdx) · cité par 5
+- [ ] [Architecture Characteristics](../site/src/content/docs/fundamentals/qualities/architecture-characteristics.mdx) · cité par 5
+- [ ] [Distributed Monolith](../site/src/content/docs/patterns/anti-patterns/distributed-monolith.mdx) · cité par 5
+- [ ] [Optimistic & Pessimistic Lock](../site/src/content/docs/patterns/enterprise/optimistic-pessimistic-lock.mdx) · cité par 5
+- [ ] [Builder](../site/src/content/docs/patterns/gof-creational/builder.mdx) · cité par 5
+- [ ] [Timeout](../site/src/content/docs/system/resilience/timeout.mdx) · cité par 5
+- [ ] [Big Ball of Mud](../site/src/content/docs/patterns/anti-patterns/big-ball-of-mud.mdx) · cité par 4
+- [ ] [Ubiquitous Language](../site/src/content/docs/patterns/ddd/ubiquitous-language.mdx) · cité par 4
+- [ ] [Iterator](../site/src/content/docs/patterns/gof-behavioral/iterator.mdx) · cité par 4
+- [ ] [Cache-Aside](../site/src/content/docs/system/data/cache-aside.mdx) · cité par 4
+- [ ] [Database per Service](../site/src/content/docs/system/data/database-per-service.mdx) · cité par 4
+- [ ] [MVC · MVP · MVVM](../site/src/content/docs/app/styles/mvc.mdx) · cité par 3
+- [ ] [Middleware / Pipeline](../site/src/content/docs/patterns/modern/middleware.mdx) · cité par 3
+- [ ] [Event-Driven Architecture](../site/src/content/docs/system/styles/event-driven.mdx) · cité par 3
+
+### Courant (33)
+
+- [ ] [Anemic Domain Model](../site/src/content/docs/patterns/anti-patterns/anemic-domain-model.mdx) · cité par 12
+- [ ] [Composite](../site/src/content/docs/patterns/gof-structural/composite.mdx) · cité par 10
+- [ ] [Vertical Slice Architecture](../site/src/content/docs/app/styles/vertical-slice.mdx) · cité par 9
+- [ ] [Chain of Responsibility](../site/src/content/docs/patterns/gof-behavioral/chain-of-responsibility.mdx) · cité par 8
+- [ ] [Command](../site/src/content/docs/patterns/gof-behavioral/command.mdx) · cité par 8
+- [ ] [State](../site/src/content/docs/patterns/gof-behavioral/state.mdx) · cité par 7
+- [ ] [Template Method](../site/src/content/docs/patterns/gof-behavioral/template-method.mdx) · cité par 7
+- [ ] [Abstract Factory](../site/src/content/docs/patterns/gof-creational/abstract-factory.mdx) · cité par 7
+- [ ] [Anti-Corruption Layer](../site/src/content/docs/system/communication/anti-corruption-layer.mdx) · cité par 7
+- [ ] [Fitness Functions](../site/src/content/docs/decide/method/fitness-functions.mdx) · cité par 6
+- [ ] [Delivery Semantics](../site/src/content/docs/fundamentals/distributed/delivery-semantics.mdx) · cité par 6
+- [ ] [Interface Segregation Principle](../site/src/content/docs/fundamentals/principles/solid-isp.mdx) · cité par 6
+- [ ] [Liskov Substitution Principle](../site/src/content/docs/fundamentals/principles/solid-lsp.mdx) · cité par 6
+- [ ] [Premature Abstraction](../site/src/content/docs/patterns/anti-patterns/premature-abstraction.mdx) · cité par 6
+- [ ] [Mediator](../site/src/content/docs/patterns/gof-behavioral/mediator.mdx) · cité par 6
+- [ ] [Command / Query Handlers](../site/src/content/docs/patterns/modern/command-handler.mdx) · cité par 6
+- [ ] [Tell, Don't Ask](../site/src/content/docs/fundamentals/principles/tell-dont-ask.mdx) · cité par 5
+- [ ] [Service Locator](../site/src/content/docs/patterns/anti-patterns/service-locator.mdx) · cité par 5
+- [ ] [Domain Service](../site/src/content/docs/patterns/ddd/domain-service.mdx) · cité par 5
+- [ ] [Transaction Script](../site/src/content/docs/patterns/enterprise/transaction-script.mdx) · cité par 5
+- [ ] [Functional Core, Imperative Shell](../site/src/content/docs/app/styles/functional-core-imperative-shell.mdx) · cité par 4
+- [ ] [Unidirectional Data Flow (Flux · Redux · MVU)](../site/src/content/docs/app/styles/unidirectional-data-flow.mdx) · cité par 4
+- [ ] [CAP & PACELC](../site/src/content/docs/fundamentals/distributed/cap-pacelc.mdx) · cité par 4
+- [ ] [Law of Demeter](../site/src/content/docs/fundamentals/principles/law-of-demeter.mdx) · cité par 4
+- [ ] [Unit of Work](../site/src/content/docs/patterns/enterprise/unit-of-work.mdx) · cité par 4
+- [ ] [Proxy](../site/src/content/docs/patterns/gof-structural/proxy.mdx) · cité par 4
+- [ ] [Read Replicas](../site/src/content/docs/system/data/read-replicas.mdx) · cité par 4
+- [ ] [Screaming Architecture](../site/src/content/docs/app/organization/screaming-architecture.mdx) · cité par 3
+- [ ] [Onion Architecture](../site/src/content/docs/app/styles/onion.mdx) · cité par 3
+- [ ] [Specification](../site/src/content/docs/patterns/ddd/specification.mdx) · cité par 3
+- [ ] [Singleton](../site/src/content/docs/patterns/gof-creational/singleton.mdx) · cité par 3
+- [ ] [Protocols (structural typing)](../site/src/content/docs/patterns/idioms-python/protocols.mdx) · cité par 3
+- [ ] [Backend for Frontend (BFF)](../site/src/content/docs/system/communication/backend-for-frontend.mdx) · cité par 3
+
+### Spécialisé (8)
+
+- [ ] [Event Sourcing](../site/src/content/docs/system/data/event-sourcing.mdx) · cité par 7
+- [ ] [Memento](../site/src/content/docs/patterns/gof-behavioral/memento.mdx) · cité par 6
+- [ ] [Bridge](../site/src/content/docs/patterns/gof-structural/bridge.mdx) · cité par 6
+- [ ] [Flyweight](../site/src/content/docs/patterns/gof-structural/flyweight.mdx) · cité par 6
+- [ ] [Visitor](../site/src/content/docs/patterns/gof-behavioral/visitor.mdx) · cité par 5
+- [ ] [Prototype](../site/src/content/docs/patterns/gof-creational/prototype.mdx) · cité par 5
+- [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
+- [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
+
+## À écrire (179)
+
+### Essentiel (58)
+
+- [ ] API Gateway · Système › Communication et intégration · cité par 4
+- [ ] Strangler Fig · Système › Migration et modernisation · cité par 3
+- [ ] Monolith · Système › Styles d'architecture système · cité par 3
+- [ ] Architecture Decision Record (ADR) · Décider et documenter › Méthode · cité par 2
+- [ ] Active Record · Code › Enterprise (PoEAA) · cité par 2
+- [ ] Static Factory Methods · Code › Idiomes Java · cité par 2
+- [ ] Newtype · Code › Idiomes Rust · cité par 2
+- [ ] Discriminated Unions · Code › Idiomes TypeScript · cité par 2
+- [ ] Publish-Subscribe · Système › Communication et intégration · cité par 2
+- [ ] Idempotent Consumer (Inbox) · Système › Données · cité par 2
+- [ ] Observability (logs, metrics, traces) · Système › Déploiement et exploitation · cité par 2
+- [ ] Undo over Confirmation · Interface et UX › Patterns d'interaction · cité par 2
+- [ ] Trade-off Analysis · Décider et documenter › Méthode · cité par 1
+- [ ] From / Into conversions · Code › Idiomes Rust · cité par 1
+- [ ] API Versioning & Compatibility · Système › Styles d'API · cité par 1
+- [ ] REST · Système › Styles d'API · cité par 1
+- [ ] Orchestration vs Choreography · Système › Communication et intégration · cité par 1
+- [ ] External Configuration Store · Système › Déploiement et exploitation · cité par 1
+- [ ] Health Endpoint Monitoring · Système › Résilience · cité par 1
+- [ ] Secrets Management · Système › Sécurité · cité par 1
+- [ ] Autonomous Agents · Applications IA › Workflows et agents · cité par 0
+- [ ] Prompt Chaining · Applications IA › Workflows et agents · cité par 0
+- [ ] Tool Use & MCP · Applications IA › Workflows et agents · cité par 0
+- [ ] Cost & Latency Management · Applications IA › Architecture d'une app LLM · cité par 0
+- [ ] LLM Gateway · Applications IA › Architecture d'une app LLM · cité par 0
+- [ ] LLM Observability · Applications IA › Architecture d'une app LLM · cité par 0
+- [ ] Evals (offline & online) · Applications IA › Qualité et sûreté · cité par 0
+- [ ] Guardrails · Applications IA › Qualité et sûreté · cité par 0
+- [ ] Chunking & Indexing · Applications IA › RAG et connaissance · cité par 0
+- [ ] Retrieval-Augmented Generation · Applications IA › RAG et connaissance · cité par 0
+- [ ] C4 Model · Décider et documenter › Méthode · cité par 0
+- [ ] Futures, Promises & async/await · Code › Concurrence · cité par 0
+- [ ] Producer-Consumer · Code › Concurrence · cité par 0
+- [ ] Thread Pool · Code › Concurrence · cité par 0
+- [ ] Records · Code › Idiomes Java · cité par 0
+- [ ] Try-with-resources · Code › Idiomes Java · cité par 0
+- [ ] Context Managers · Code › Idiomes Python · cité par 0
+- [ ] Dataclasses · Code › Idiomes Python · cité par 0
+- [ ] Decorators (Python) · Code › Idiomes Python · cité par 0
+- [ ] RAII Guards · Code › Idiomes Rust · cité par 0
+- [ ] Result / Either · Code › Modernes et transverses · cité par 0
+- [ ] Feature Flags · Système › Déploiement et exploitation · cité par 0
+- [ ] The Twelve-Factor App · Système › Déploiement et exploitation · cité par 0
+- [ ] Rate Limiting & Throttling · Système › Résilience · cité par 0
+- [ ] Federated Identity (OAuth 2 / OIDC) · Système › Sécurité · cité par 0
+- [ ] Keyboard & Focus Management · Interface et UX › Accessibilité · cité par 0
+- [ ] Semantic HTML first · Interface et UX › Accessibilité · cité par 0
+- [ ] WCAG (POUR) · Interface et UX › Accessibilité · cité par 0
+- [ ] Deceptive Patterns · Interface et UX › Anti-patterns · cité par 0
+- [ ] Design System · Interface et UX › Design systems · cité par 0
+- [ ] Nielsen's 10 Usability Heuristics · Interface et UX › Heuristiques et principes · cité par 0
+- [ ] Affordances, Signifiers & Feedback · Interface et UX › Heuristiques et principes · cité par 0
+- [ ] Inline Form Validation · Interface et UX › Patterns d'interaction · cité par 0
+- [ ] Loading Feedback (spinner, skeleton, progress bar) · Interface et UX › Patterns d'interaction · cité par 0
+- [ ] Progressive Disclosure · Interface et UX › Patterns d'interaction · cité par 0
+- [ ] Cognitive Load · Interface et UX › Lois et perception · cité par 0
+- [ ] Gestalt Principles · Interface et UX › Lois et perception · cité par 0
+- [ ] Jakob's Law · Interface et UX › Lois et perception · cité par 0
+
+### Courant (87)
+
+- [ ] Data Mapper · Code › Enterprise (PoEAA) · cité par 3
+- [ ] In-Process Event Bus · Code › Modernes et transverses · cité par 3
+- [ ] Event-Carried State Transfer · Système › Données · cité par 3
+- [ ] Lazy Load · Code › Enterprise (PoEAA) · cité par 2
+- [ ] Money · Code › Enterprise (PoEAA) · cité par 2
+- [ ] Sealed Interfaces · Code › Idiomes Java · cité par 2
+- [ ] Exhaustiveness Checking (never) · Code › Idiomes TypeScript · cité par 2
+- [ ] Fluent Interface · Code › Modernes et transverses · cité par 2
+- [ ] Lazy Initialization · Code › Modernes et transverses · cité par 2
+- [ ] Memoization · Code › Modernes et transverses · cité par 2
+- [ ] Compensating Transaction · Système › Données · cité par 2
+- [ ] Bulkhead · Système › Résilience · cité par 2
+- [ ] Service-Based Architecture · Système › Styles d'architecture système · cité par 2
+- [ ] Clone to Satisfy the Borrow Checker · Code › Anti-patterns · cité par 1
+- [ ] Enum Singleton · Code › Idiomes Java · cité par 1
+- [ ] Global Object · Code › Idiomes Python · cité par 1
+- [ ] Null Object (Special Case) · Code › Modernes et transverses · cité par 1
+- [ ] GraphQL · Système › Styles d'API · cité par 1
+- [ ] gRPC · Système › Styles d'API · cité par 1
+- [ ] Service Discovery · Système › Communication et intégration · cité par 1
+- [ ] Sidecar · Système › Communication et intégration · cité par 1
+- [ ] Shared Database · Système › Données · cité par 1
+- [ ] SLO & Error Budget · Système › Déploiement et exploitation · cité par 1
+- [ ] Zero Trust · Système › Sécurité · cité par 1
+- [ ] Pipes & Filters · Système › Styles d'architecture système · cité par 1
+- [ ] Evaluator-Optimizer · Applications IA › Workflows et agents · cité par 0
+- [ ] Orchestrator-Workers · Applications IA › Workflows et agents · cité par 0
+- [ ] Parallelization (sectioning, voting) · Applications IA › Workflows et agents · cité par 0
+- [ ] Routing Workflow · Applications IA › Workflows et agents · cité par 0
+- [ ] Long-Running LLM Jobs · Applications IA › Architecture d'une app LLM · cité par 0
+- [ ] Model Routing · Applications IA › Architecture d'une app LLM · cité par 0
+- [ ] Prompt & Semantic Caching · Applications IA › Architecture d'une app LLM · cité par 0
+- [ ] Streaming Responses · Applications IA › Architecture d'une app LLM · cité par 0
+- [ ] Human-in-the-Loop · Applications IA › Qualité et sûreté · cité par 0
+- [ ] Hybrid Search · Applications IA › RAG et connaissance · cité par 0
+- [ ] Reranking · Applications IA › RAG et connaissance · cité par 0
+- [ ] Architecture Review Checklist · Décider et documenter › Méthode · cité par 0
+- [ ] Golden Hammer · Code › Anti-patterns · cité par 0
+- [ ] Actor Model · Code › Concurrence · cité par 0
+- [ ] Backpressure · Code › Concurrence · cité par 0
+- [ ] Fan-out / Fan-in · Code › Concurrence · cité par 0
+- [ ] Gateway · Code › Enterprise (PoEAA) · cité par 0
+- [ ] Optional · Code › Idiomes Java · cité par 0
+- [ ] Sentinel Object · Code › Idiomes Python · cité par 0
+- [ ] Use Borrowed Types for Arguments · Code › Idiomes Rust · cité par 0
+- [ ] The Default Trait · Code › Idiomes Rust · cité par 0
+- [ ] Extension Traits · Code › Idiomes Rust · cité par 0
+- [ ] mem::take / mem::replace · Code › Idiomes Rust · cité par 0
+- [ ] Branded Types · Code › Idiomes TypeScript · cité par 0
+- [ ] Module Pattern · Code › Idiomes TypeScript · cité par 0
+- [ ] Webhooks · Système › Styles d'API · cité par 0
+- [ ] WebSocket & Server-Sent Events · Système › Styles d'API · cité par 0
+- [ ] Asynchronous Request-Reply · Système › Communication et intégration · cité par 0
+- [ ] Competing Consumers · Système › Communication et intégration · cité par 0
+- [ ] Queue-Based Load Leveling · Système › Communication et intégration · cité par 0
+- [ ] Change Data Capture · Système › Données · cité par 0
+- [ ] Materialized View · Système › Données · cité par 0
+- [ ] Polyglot Persistence · Système › Données · cité par 0
+- [ ] Sharding & Partitioning · Système › Données · cité par 0
+- [ ] Branch by Abstraction · Système › Migration et modernisation · cité par 0
+- [ ] Blue-Green Deployment · Système › Déploiement et exploitation · cité par 0
+- [ ] Canary Release · Système › Déploiement et exploitation · cité par 0
+- [ ] Fallback · Système › Résilience · cité par 0
+- [ ] Microkernel (Plugins) · Système › Styles d'architecture système · cité par 0
+- [ ] N-tier · Système › Styles d'architecture système · cité par 0
+- [ ] Serverless / FaaS · Système › Styles d'architecture système · cité par 0
+- [ ] Web-Queue-Worker · Système › Styles d'architecture système · cité par 0
+- [ ] ARIA Authoring Practices (APG) · Interface et UX › Accessibilité · cité par 0
+- [ ] Color Contrast · Interface et UX › Accessibilité · cité par 0
+- [ ] Warning Fatigue · Interface et UX › Anti-patterns · cité par 0
+- [ ] Atomic Design · Interface et UX › Design systems · cité par 0
+- [ ] Design Tokens · Interface et UX › Design systems · cité par 0
+- [ ] Headless Components · Interface et UX › Design systems · cité par 0
+- [ ] Platform Guidelines (Material, HIG) · Interface et UX › Design systems · cité par 0
+- [ ] Heuristic Evaluation · Interface et UX › Heuristiques et principes · cité par 0
+- [ ] Shneiderman's Eight Golden Rules · Interface et UX › Heuristiques et principes · cité par 0
+- [ ] Empty States · Interface et UX › Patterns d'interaction · cité par 0
+- [ ] Modal vs Non-modal Dialog · Interface et UX › Patterns d'interaction · cité par 0
+- [ ] Navigation (tabs, breadcrumbs, sidebar) · Interface et UX › Patterns d'interaction · cité par 0
+- [ ] Notifications (toast, banner, inline) · Interface et UX › Patterns d'interaction · cité par 0
+- [ ] Optimistic UI · Interface et UX › Patterns d'interaction · cité par 0
+- [ ] Pagination vs Infinite Scroll · Interface et UX › Patterns d'interaction · cité par 0
+- [ ] Search & Autocomplete · Interface et UX › Patterns d'interaction · cité par 0
+- [ ] Wizard · Interface et UX › Patterns d'interaction · cité par 0
+- [ ] Fitts's Law · Interface et UX › Lois et perception · cité par 0
+- [ ] Hick's Law · Interface et UX › Lois et perception · cité par 0
+- [ ] Tesler's Law · Interface et UX › Lois et perception · cité par 0
+
+### Spécialisé (31)
+
+- [ ] Query Object · Code › Enterprise (PoEAA) · cité par 3
+- [ ] Identity Map · Code › Enterprise (PoEAA) · cité par 2
+- [ ] Typestate · Code › Modernes et transverses · cité par 2
+- [ ] Deref Polymorphism · Code › Anti-patterns · cité par 1
+- [ ] Fold · Code › Idiomes Rust · cité par 1
+- [ ] Object Pool · Code › Modernes et transverses · cité par 1
+- [ ] Ambassador · Système › Communication et intégration · cité par 1
+- [ ] Claim Check · Système › Communication et intégration · cité par 1
+- [ ] Leader Election · Système › Résilience · cité par 1
+- [ ] Autosave · Interface et UX › Patterns d'interaction · cité par 1
+- [ ] Command Palette · Interface et UX › Patterns d'interaction · cité par 1
+- [ ] Architecture Katas · Décider et documenter › Méthode · cité par 0
+- [ ] Lava Flow · Code › Anti-patterns · cité par 0
+- [ ] Active Object · Code › Concurrence · cité par 0
+- [ ] Reactor · Code › Concurrence · cité par 0
+- [ ] Read-Write Lock · Code › Concurrence · cité par 0
+- [ ] Prebound Method · Code › Idiomes Python · cité par 0
+- [ ] Message-Based APIs (AsyncAPI) · Système › Styles d'API · cité par 0
+- [ ] Priority Queue · Système › Communication et intégration · cité par 0
+- [ ] Service Mesh · Système › Communication et intégration · cité par 0
+- [ ] Parallel Run · Système › Migration et modernisation · cité par 0
+- [ ] Load Shedding · Système › Résilience · cité par 0
+- [ ] Gatekeeper · Système › Sécurité · cité par 0
+- [ ] Valet Key · Système › Sécurité · cité par 0
+- [ ] Cell-Based Architecture · Système › Styles d'architecture système · cité par 0
+- [ ] Micro-Frontends · Système › Styles d'architecture système · cité par 0
+- [ ] Space-Based Architecture · Système › Styles d'architecture système · cité par 0
+- [ ] Aesthetic-Usability Effect · Interface et UX › Lois et perception · cité par 0
+- [ ] Doherty Threshold · Interface et UX › Lois et perception · cité par 0
+- [ ] Peak-End Rule · Interface et UX › Lois et perception · cité par 0
+- [ ] Von Restorff Effect · Interface et UX › Lois et perception · cité par 0
+
+### Historique (3)
+
+- [ ] Table Module · Code › Enterprise (PoEAA) · cité par 1
+- [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
+- [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
+
+## Terminées (1)
+
+- [x] [Plugin](../site/src/content/docs/patterns/modern/plugin.mdx)
