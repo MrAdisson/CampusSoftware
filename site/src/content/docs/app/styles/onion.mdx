@@ -1,0 +1,172 @@
+---
+title: Onion Architecture
+description: Organiser une application en couches concentriques autour du modèle du domaine, où tout couplage est dirigé vers le centre et où la base de données est une couche extérieure.
+aka: [Architecture en oignon]
+tldr: "Le modèle du domaine au centre, entouré des services du domaine puis des services applicatifs. L'interface utilisateur, l'infrastructure (base, fichiers, API) et les tests sont à l'extérieur. Les couches intérieures déclarent les interfaces, les couches extérieures les implémentent."
+signals:
+  - "Dans la solution, le projet métier référence le projet d'accès aux données"
+  - "On veut que le compilateur interdise au métier d'importer l'infrastructure, pas seulement une convention"
+  - Le domaine porte de vraies règles et doit pouvoir se compiler et se tester seul
+useWhen:
+  - Application métier destinée à durer, au comportement riche
+  - "Solution découpée en projets ou modules (.NET, Gradle, Maven, Cargo) : les références entre projets imposent la règle"
+avoidWhen:
+  - "Un petit site ou un CRUD : Palermo lui-même la juge inadaptée aux petits sites"
+  - On n'a pas de modèle du domaine, seulement des tables et des formulaires
+contexts: [backend]
+seenIn:
+  - where: .NET
+    how: "Le terrain d'origine : des projets `Core`, `Infrastructure` et `Web`, où seul `Infrastructure` référence les implémentations de `IRepository`."
+  - where: Java (Gradle, Maven)
+    how: "Un module `domain` sans aucune dépendance, et des modules `infrastructure` et `web` qui en dépendent."
+  - where: Rust
+    how: "Un workspace Cargo : la crate `domain` n'a pas de dépendance vers `infrastructure`, donc l'import est impossible."
+tradeoffs:
+  testability: 5
+  framework_independence: 5
+  evolvability: 5
+  simplicity: 2
+  boilerplate: 2
+  onboarding: 3
+related:
+  - { id: hexagonal, rel: confused-with, note: "même règle, mais l'hexagonale ne décrit que l'intérieur et l'extérieur, sans couches internes" }
+  - { id: clean, rel: confused-with, note: "venue après (2012), elle reprend l'oignon et renomme les couches (entités, cas d'usage)" }
+  - { id: layered, rel: alternative, note: "l'oignon est né en réaction : la base n'est plus en bas de la pile mais à l'extérieur" }
+  - { id: domain-model, rel: part-of, note: "le centre de l'oignon : il faut un vrai modèle du domaine pour qu'elle ait un sens" }
+  - { id: domain-service, rel: part-of, note: "la couche qui entoure directement le modèle" }
+  - { id: repository, rel: combined-with, note: "l'interface est dans le cœur, l'implémentation dans l'infrastructure" }
+  - { id: dependency-injection, rel: combined-with, note: "l'infrastructure est injectée au démarrage dans le cœur" }
+sources: [palermo-2008-onion, palermo-2008-onion-3, graca-2017-chronicles, ms-common-web-architectures, martin-2012-clean]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## D'où ça vient
+
+Jeffrey Palermo la décrit en 2008 en réaction à l'<Ref id="layered" /> classique, où la base de données est tout en bas et où tout finit par en dépendre. Il retourne le schéma : le **modèle du domaine** est au centre, et l'accès aux données devient une couche extérieure parmi d'autres. Sa formule : « tout couplage est dirigé vers le centre ».
+
+```mermaid
+flowchart LR
+  subgraph ext[Couche extérieure]
+    direction TB
+    UI[Interface utilisateur]
+    INF[Infrastructure<br/>base, fichiers, API]
+    T[Tests]
+  end
+  AS[Services applicatifs] --> DS[Services du domaine] --> DM[Modèle du domaine]
+  UI --> AS
+  INF --> DS
+  T --> AS
+```
+
+Les couches, de l'intérieur vers l'extérieur :
+
+1. **Modèle du domaine** : les objets métier, leur état et leurs règles. Ne dépend de rien.
+2. **Services du domaine** : la logique qui ne tient pas dans un seul objet, et les **interfaces** dont le domaine a besoin, comme `IOrderRepository`.
+3. **Services applicatifs** : les opérations offertes par l'application, qui orchestrent le domaine.
+4. **Extérieur** : l'interface utilisateur, l'infrastructure, et les tests, au même niveau.
+
+Palermo résume l'architecture en quatre principes (partie 3) :
+
+- l'application est construite autour d'un modèle objet indépendant ;
+- les couches intérieures définissent les interfaces, les couches extérieures les implémentent ;
+- le couplage est dirigé vers le centre ;
+- tout le code du cœur peut être compilé et exécuté sans l'infrastructure.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+// Cœur : compilable seul
+module Domaine
+    classe Commande : ajouterLigne(…), total()
+    contrat DépôtCommandes : parId(id), enregistrer(commande)
+
+module Application                      // dépend de Domaine
+    service PasserCommande(dépôt : DépôtCommandes)
+
+// Extérieur : dépend du cœur, jamais l'inverse
+module Infrastructure                   // dépend de Domaine
+    classe DépôtSql implémente DépôtCommandes
+
+module Web                              // dépend de Application
+    POST /orders → PasserCommande
+    au démarrage : PasserCommande(DépôtSql)
+```
+
+</div>
+
+## La règle, imposée par le compilateur
+
+Le dernier principe est le plus concret : si le cœur se compile sans l'infrastructure, c'est qu'il ne peut pas l'importer. Dans une solution découpée en projets ou en modules, on l'obtient en déclarant les dépendances dans le bon sens : le projet `domain` n'en déclare **aucune**.
+
+<Tabs>
+<TabItem label="Gradle">
+
+```kotlin title="settings.gradle.kts"
+include("domain", "application", "infrastructure", "web")
+```
+
+```kotlin title="infrastructure/build.gradle.kts"
+dependencies {
+    implementation(project(":domain")) // le seul sens autorisé
+}
+```
+
+Le fichier `domain/build.gradle.kts` ne déclare aucun projet. Un `import` de l'infrastructure dans le domaine ne compile pas.
+
+</TabItem>
+<TabItem label=".NET">
+
+```xml title="Infrastructure/Infrastructure.csproj"
+<ItemGroup>
+  <ProjectReference Include="..\Core\Core.csproj" />
+</ItemGroup>
+```
+
+`Core.csproj` ne contient aucune `ProjectReference`. `Web` référence `Core` et `Infrastructure`, pour tout assembler au démarrage.
+
+</TabItem>
+<TabItem label="Cargo">
+
+```toml title="infrastructure/Cargo.toml"
+[dependencies]
+domain = { path = "../domain" }
+```
+
+La crate `domain` ne liste ni `infrastructure` ni `sqlx` : un `use infrastructure::…` y échoue à la compilation.
+
+</TabItem>
+</Tabs>
+
+En TypeScript ou en Python, sans modules compilés séparément, la même règle se vérifie avec un outil (dependency-cruiser, import-linter), comme dans la fiche <Ref id="hexagonal" />.
+
+## Oignon, hexagonale, Clean : ce qui change vraiment
+
+Microsoft le note : ces noms désignent la même famille d'architectures. Les différences sont de vocabulaire et de détail.
+
+| | <Ref id="hexagonal">Hexagonale</Ref> (2005) | **Oignon** (2008) | <Ref id="clean">Clean</Ref> (2012) |
+|---|---|---|---|
+| Règle | La technique dépend du métier | Le couplage va vers le centre | Les dépendances pointent vers l'intérieur |
+| L'intérieur | Un seul bloc, l'application | Modèle du domaine, services du domaine, services applicatifs | Entités, cas d'usage |
+| L'extérieur | Adaptateurs branchés sur des ports | UI, infrastructure, tests | Adaptateurs d'interface, puis frameworks et drivers |
+| Ce qu'elle met en avant | Ports d'entrée et de sortie, symétrie | Un modèle du domaine riche au centre | Un fichier par cas d'usage, des noms pour chaque cercle |
+
+Dans un projet réel, choisir l'une ou l'autre change surtout les noms de dossiers. Ce qui compte est de tenir la règle de dépendance.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : un cœur testable sans infrastructure, une règle que le compilateur peut faire respecter, et une base de données devenue un détail remplaçable.
+- **Payé** : des projets et des interfaces en plus, du *mapping* entre les objets du domaine et la persistance, et une structure inutile si le domaine est pauvre.
+- **Limite** : l'oignon suppose un vrai modèle du domaine. Sans lui, les couches intérieures sont vides et l'on paie la structure pour rien.
+
+## Pièges courants
+
+- **Des couches intérieures vides.** Pas de règle dans `Domain`, des services du domaine qui délèguent au dépôt : c'est une <Ref id="layered" /> déguisée, avec plus de fichiers.
+- **Mettre l'interface du dépôt à l'extérieur.** Si `IOrderRepository` vit dans `Infrastructure`, le cœur doit référencer l'infrastructure pour l'utiliser, et la règle est rompue. L'interface appartient au cœur.
+- **Faire dépendre les tests de l'infrastructure par défaut.** Les tests sont dans la couche extérieure, au même niveau que l'interface : ils peuvent exercer le cœur avec des faux, sans base.
+- **Croire qu'il faut choisir entre oignon, hexagonale et Clean.** Ce sont trois descriptions de la même idée. Une équipe gagne plus à adopter un vocabulaire commun qu'à débattre du nom.

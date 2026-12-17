@@ -1799,3 +1799,9 @@ android-domain-layer:
   author: Android Developers
   url: https://developer.android.com/topic/architecture/domain-layer
   type: doc
+palermo-2008-onion-3:
+  title: "The Onion Architecture: part 3"
+  author: Jeffrey Palermo
+  year: 2008
+  url: https://jeffreypalermo.com/2008/08/the-onion-architecture-part-3/
+  type: article
