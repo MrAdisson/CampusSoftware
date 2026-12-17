@@ -1,0 +1,101 @@
+---
+title: Context Map
+description: "Une carte des contextes délimités d'un système et des relations entre eux : qui influence qui, qui traduit, qui se conforme, qui partage quoi."
+aka: [Carte des contextes, Context Mapping]
+tldr: "On dessine chaque contexte, puis on qualifie chaque lien avec l'une des relations d'Evans (partenariat, noyau partagé, client-fournisseur, conformiste, couche anticorruption, service ouvert, langage publié, chemins séparés, grosse boule de boue). La carte décrit l'existant, pas l'idéal : elle sert à décider où investir."
+signals:
+  - "Une équipe découvre en production qu'un changement d'API d'une autre équipe la casse"
+  - Personne ne sait dire quels systèmes dépendent de l'ERP, ni dans quel sens
+  - "On s'apprête à découper un monolithe ou à intégrer un nouveau fournisseur (paiement, transporteur)"
+  - "Les tensions entre équipes portent toujours sur les mêmes frontières"
+useWhen:
+  - Plusieurs équipes, plusieurs contextes, et des intégrations avec des systèmes externes
+  - "Avant une décision d'architecture : où mettre une couche de traduction, quel modèle imposer, quoi découpler"
+  - Pour accueillir un nouveau venu ou un nouveau responsable technique
+avoidWhen:
+  - "Une seule équipe, un seul contexte : il n'y a rien à cartographier"
+  - Si la carte doit montrer l'architecture rêvée. Elle perd alors son utilité, qui est de montrer les vraies contraintes.
+contexts: [backend]
+seenIn:
+  - where: Ateliers DDD
+    how: "La carte se dessine à plusieurs, au tableau, souvent après un Event Storming. Le DDD Crew publie une fiche de notation en accès libre."
+  - where: Intégration d'un prestataire (paiement, CRM)
+    how: "Le prestataire est en amont et ne changera pas pour vous. Il reste à choisir : se conformer à son modèle ou l'isoler derrière une couche anticorruption."
+  - where: Découpage d'un monolithe
+    how: "Le monolithe est marqué « grosse boule de boue ». Les nouveaux contextes s'en protègent par des couches de traduction."
+related:
+  - { id: bounded-context, rel: combined-with, note: "la carte relie des contextes ; sans contextes identifiés, il n'y a rien à cartographier" }
+  - { id: anti-corruption-layer, rel: part-of, note: "l'une des relations de la carte, la plus souvent implémentée" }
+  - { id: conways-law, rel: combined-with, note: "les relations de la carte sont autant des relations entre équipes que des liens techniques" }
+  - { id: big-ball-of-mud, rel: part-of, note: "absente du livre, ajoutée dans la DDD Reference : on l'entoure et on s'en protège" }
+  - { id: ubiquitous-language, rel: combined-with, note: "les noms des contextes entrent dans le langage commun" }
+  - { id: microservices, rel: combined-with, note: "la carte montre les dépendances réelles entre services et leurs équipes" }
+sources: [evans-ddd-book, evans-2015-ddd-reference, ddd-crew-context-mapping, fowler-2014-bounded-context]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le problème
+
+Le système est découpé en <Ref id="bounded-context">contextes délimités</Ref>. Il reste à savoir comment ils tiennent ensemble. Evans décrit ce qui arrive sans vue d'ensemble : les autres équipes ignorent les frontières et les brouillent sans le savoir, les contextes connectés « déteignent » l'un sur l'autre, et les contraintes réelles passent par des canaux non techniques (planning, priorités, politique), difficiles à relier aux décisions de conception.
+
+## La carte
+
+Evans (*DDD Reference*, 2015) demande :
+
+- d'identifier **chaque modèle** en jeu, y compris les modèles implicites des systèmes non orientés objet, et de lui donner un contexte ;
+- de **nommer** chaque contexte, et de faire entrer ces noms dans le langage commun ;
+- de décrire les **points de contact** : traductions, partages, isolations, et rapports d'influence ;
+- de **cartographier le terrain existant**, et de remettre les transformations à plus tard.
+
+Voici une boutique en ligne, avec la notation abrégée habituelle (U pour amont, D pour aval) :
+
+```mermaid
+flowchart LR
+  CAT[Catalogue] -- "U · OHS / PL → D" --> ORD[Commandes]
+  ORD -- "U → D · ACL" --> WH[Entrepôt]
+  PAY[Prestataire de paiement<br/>externe] -- "U → D · CF" --> ORD
+  ERP[ERP historique<br/>grosse boule de boue] -- "U → D · ACL" --> BILL[Facturation]
+  ORD <-->|"SK · Money, Address"| BILL
+  REC[Recommandations] ~~~ CAT
+```
+
+Ce qu'on y lit : les commandes **se conforment** (CF) au modèle du prestataire de paiement, qui ne changera pas pour elles. La facturation **s'isole** de l'ERP par une couche anticorruption (ACL). Le catalogue expose une API ouverte et documentée (OHS, PL). Commandes et facturation **partagent un petit noyau** (SK) de types communs. Les recommandations n'ont aucun lien : chemins séparés.
+
+## Amont et aval
+
+La plupart des relations sont orientées. Evans définit l'**amont** (*upstream*) et l'**aval** (*downstream*) par l'influence : les actions du groupe amont affectent la réussite du groupe aval, mais celles de l'aval n'affectent pas sensiblement l'amont. Son image : deux villes sur une même rivière, où la pollution de la ville en amont atteint celle d'en aval.
+
+Ce n'est **pas** le sens des données. L'entrepôt peut envoyer des événements aux commandes tout en restant en aval, si c'est l'équipe des commandes qui fixe le format et le calendrier.
+
+## Les relations
+
+Les définitions sont celles de la *DDD Reference* d'Evans (2015). Deux sont signalées comme absentes du livre d'origine.
+
+| Relation | Ce qu'elle dit | Quand on la choisit |
+|---|---|---|
+| **Partenariat** (*Partnership*, nouvelle) | Deux équipes qui réussissent ou échouent ensemble coordonnent leur planning et font évoluer leurs interfaces ensemble. | Deux contextes livrés pour la même échéance, par des équipes proches. |
+| **Noyau partagé** (*Shared Kernel*, SK) | Un petit sous-ensemble du modèle, avec son code ou son schéma, explicitement partagé. On ne le modifie pas sans consulter l'autre équipe. | Quelques types communs stables (`Money`, `Address`), entre équipes qui se parlent. À garder petit. |
+| **Client-fournisseur** (*Customer/Supplier*) | Les priorités de l'aval entrent dans le planning de l'amont. Des tests d'acceptation communs peuvent valider l'interface. | L'amont est une équipe interne prête à prendre en compte les besoins de l'aval. |
+| **Conformiste** (*Conformist*, CF) | L'aval adopte tel quel le modèle de l'amont. Moins idéal pour l'aval, mais l'intégration devient beaucoup plus simple. | L'amont ne bougera pas, et son modèle est acceptable. Souvent le cas avec un SaaS bien conçu. |
+| **Couche anticorruption** (*Anticorruption Layer*, ACL) | L'aval crée une couche d'isolation qui lui fournit les fonctions de l'amont **dans ses propres termes**, en traduisant entre les deux modèles. | Le modèle de l'amont est mauvais, instable, ou trop différent du vôtre (<Ref id="anti-corruption-layer" />). |
+| **Service hôte ouvert** (*Open-host Service*, OHS) | L'amont définit un protocole d'accès ouvert à tous ceux qui veulent s'intégrer, et le fait évoluer pour les besoins communs. | Un contexte consommé par de nombreux autres : une API publique plutôt qu'une intégration par client. |
+| **Langage publié** (*Published Language*, PL) | Un langage partagé et bien documenté sert de support d'échange, et chacun traduit vers et depuis ce langage. | Souvent combiné à un service hôte ouvert : un schéma d'API ou d'événements versionné, une norme d'échange du secteur. |
+| **Chemins séparés** (*Separate Ways*) | Un contexte n'a aucun lien avec les autres, ce qui permet des solutions simples et spécialisées. | L'intégration coûte plus cher que la duplication de quelques fonctions. |
+| **Grosse boule de boue** (*Big Ball of Mud*, nouvelle) | On trace une frontière autour de tout le désordre, et l'on renonce à y appliquer une modélisation fine. On surveille qu'il ne s'étende pas. | Un système historique où les modèles sont mélangés (<Ref id="big-ball-of-mud" />). |
+
+Le DDD Crew complète ces relations par trois types de relations entre **équipes** : **mutuellement dépendantes**, **amont-aval**, et **libres**.
+
+## Comment s'en servir
+
+- **Dessiner l'existant, à plusieurs.** Avec les équipes concernées, au tableau. Les désaccords sur une flèche sont précisément ce que la carte doit faire apparaître.
+- **Repérer les relations subies.** Une équipe conformiste par défaut, parce que personne n'a choisi, est un signal : est-ce acceptable, ou faut-il une couche anticorruption ?
+- **Décider où investir.** Une ACL coûte du code à maintenir ; un noyau partagé coûte de la coordination ; un partenariat coûte des réunions. La carte montre où chaque coût se justifie.
+- **La tenir à jour.** Une carte sert tant qu'elle reflète la réalité. On la revoit quand une équipe, un fournisseur ou une frontière change.
+
+## Pièges courants
+
+- **Dessiner la cible plutôt que l'existant.** Evans insiste : on cartographie le terrain tel qu'il est, et l'on transforme ensuite. Une carte idéale cache les vraies contraintes.
+- **Confondre amont-aval et sens des appels.** L'amont est celui qui influence, pas forcément celui qui envoie les données.
+- **Un noyau partagé qui grossit.** Il commence par `Money` et finit par contenir la moitié du modèle. C'est le modèle unique qui revient. Le garder petit, ou passer à un langage publié.
+- **Une ACL partout, par principe.** Devant un modèle amont clair et stable, se conformer est souvent plus simple et moins cher. La traduction se réserve aux modèles qui feraient du tort au vôtre.
+- **Une carte purement technique.** Les relations sont d'abord des relations entre **équipes** : qui négocie, qui attend, qui subit. Sans cette dimension, la carte ressemble à un schéma d'architecture et n'aide pas à décider (<Ref id="conways-law" />).
