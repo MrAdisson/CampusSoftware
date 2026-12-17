@@ -1,0 +1,183 @@
+---
+title: Optimistic & Pessimistic Lock
+description: "Deux façons d'empêcher deux opérations concurrentes de s'écraser : détecter le conflit au moment d'écrire et refuser la seconde (optimiste), ou réserver la donnée pour qu'une seule opération y accède à la fois (pessimiste)."
+aka: [Verrou optimiste, Verrou pessimiste, Optimistic Offline Lock, Pessimistic Offline Lock, Verrouillage optimiste]
+tldr: "Optimiste : on lit avec un numéro de version, on écrit `WHERE version = :lue`, et si personne n'a été modifié, c'est qu'un autre est passé avant : on prévient l'utilisateur. Pessimiste : on verrouille la ligne (`SELECT … FOR UPDATE`) le temps de l'opération. Optimiste quand les conflits sont rares, pessimiste quand ils sont fréquents et coûteux."
+signals:
+  - "Deux personnes modifient le même dossier, et les changements de la première disparaissent sans message (mise à jour perdue)"
+  - "Un stock ou un quota qui devient négatif quand deux requêtes arrivent en même temps"
+  - "Un formulaire ouvert longtemps, puis enregistré par-dessus les modifications d'un collègue"
+useWhen:
+  - "Optimiste : des modifications concurrentes possibles mais rares, des formulaires édités longtemps, des API (ETag et `If-Match`)"
+  - "Pessimiste : une ressource très disputée (dernières places, compteur, file de tâches), où recommencer coûte cher"
+  - "Avec les agrégats : un numéro de version sur la racine protège tout l'agrégat"
+avoidWhen:
+  - "Une opération atomique en une requête (`UPDATE stock SET n = n - 1 WHERE n > 0`) : la base garantit déjà la cohérence, sans verrou applicatif"
+  - "Pessimiste pendant une saisie humaine : une ligne verrouillée pendant que quelqu'un réfléchit bloque tous les autres"
+contexts: [backend, data]
+seenIn:
+  - where: JPA, Hibernate
+    how: "`@Version` sur un champ : l'écriture échoue avec une `OptimisticLockException` si la version a changé. `LockModeType.PESSIMISTIC_WRITE` pour un verrou en base."
+  - where: PostgreSQL, MySQL
+    how: "`SELECT … FOR UPDATE` verrouille les lignes lues jusqu'à la fin de la transaction ; `SKIP LOCKED` sert aux files de tâches."
+  - where: HTTP
+    how: "L'ETag d'une ressource, renvoyé dans `If-Match` lors d'un `PUT` : le serveur répond `412 Precondition Failed` si elle a changé. La RFC 9110 le présente comme la parade à la mise à jour perdue."
+tradeoffs:
+  data_consistency: 5
+  scalability: 3
+  simplicity: 3
+  performance: 3
+related:
+  - { id: aggregate, rel: combined-with, note: "la version est portée par la racine : toute modification de l'agrégat l'incrémente" }
+  - { id: unit-of-work, rel: combined-with, note: "c'est à la validation de l'unité de travail que le conflit est détecté" }
+  - { id: idempotency, rel: combined-with, note: "rejouer une requête refusée pour conflit doit être sans danger" }
+  - { id: consistency-models, rel: part-of, note: "le verrou garantit la cohérence d'une donnée face aux écritures concurrentes" }
+  - { id: retry, rel: combined-with, note: "un conflit optimiste peut se résoudre en relisant puis en réessayant, quand c'est automatique" }
+sources: [fowler-optimistic-offline-lock, fowler-pessimistic-offline-lock, fowler-2002-peaa, jakarta-persistence-version, jakarta-lock-mode-type, postgres-select-for-update, rfc-9110-conditional]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : la mise à jour perdue
+
+Deux réceptionnistes ouvrent la même réservation. La première corrige les dates d'arrivée, la seconde ajoute un lit d'appoint. Chacune enregistre l'objet entier qu'elle a chargé :
+
+<div class="pseudo">
+
+```pseudo
+10:00  Alice lit la résa      { dates: 14→17, lit: non }
+10:01  Bruno lit la résa      { dates: 14→17, lit: non }
+10:02  Alice enregistre       { dates: 15→18, lit: non }
+10:03  Bruno enregistre       { dates: 14→17, lit: oui }
+       → les nouvelles dates d'Alice ont disparu, sans message
+```
+
+</div>
+
+Personne n'a fait d'erreur ; c'est la concurrence. Il faut soit **détecter** que la donnée a changé entre la lecture et l'écriture, soit **empêcher** la seconde lecture tant que la première n'a pas fini.
+
+## Les deux réponses
+
+Fowler (*PoEAA*) décrit les deux :
+
+- **Verrou optimiste** : il empêche les conflits entre transactions métier concurrentes **en détectant le conflit et en annulant la transaction**.
+- **Verrou pessimiste** : il les empêche **en n'autorisant qu'une transaction métier à la fois** à accéder à la donnée.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+// optimiste : un numéro de version, vérifié à l'écriture
+lire résa                     // version = 7
+UPDATE … SET …, version = 8
+    WHERE id = :id ET version = 7
+si 0 ligne modifiée : conflit → recharger, prévenir
+
+// pessimiste : verrouiller pendant l'opération
+BEGIN
+SELECT … FOR UPDATE           // les autres attendent
+modifier, écrire
+COMMIT                        // libère le verrou
+```
+
+</div>
+
+## Code
+
+Le verrou optimiste à la main, contre une vraie base :
+
+<Tabs syncKey="lang">
+<TabItem label="Python (SQLite)">
+
+```python title="optimistic_update.py"
+import sqlite3
+
+
+class ConcurrentModification(Exception):
+    """La réservation a été modifiée depuis qu'on l'a lue."""
+
+
+def update_dates(
+    conn: sqlite3.Connection, booking_id: str, check_in: str, check_out: str, read_version: int
+) -> int:
+    cur = conn.execute(
+        "UPDATE bookings SET check_in = ?, check_out = ?, version = version + 1 "
+        "WHERE id = ? AND version = ?",
+        (check_in, check_out, booking_id, read_version),
+    )
+    if cur.rowcount == 0:
+        raise ConcurrentModification(booking_id)
+    return read_version + 1
+```
+
+Tout tient dans la clause `WHERE … AND version = ?` : la vérification et l'écriture sont une seule requête, donc atomiques. Aucune ligne modifiée signifie qu'un autre est passé avant.
+
+</TabItem>
+<TabItem label="Java (JPA)">
+
+```java title="Booking.java"
+@Entity
+public class Booking {
+    @Id private UUID id;
+    @Version private long version; // vérifié et incrémenté par JPA à chaque écriture
+    // ...
+}
+```
+
+```java title="RoomInventoryRepository.java"
+public interface RoomInventoryRepository extends Repository<RoomInventory, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE) // SELECT … FOR UPDATE
+    Optional<RoomInventory> findByRoomTypeAndNight(String roomType, LocalDate night);
+}
+```
+
+`@Version` suffit pour l'optimiste : une écriture sur une version périmée lève une `OptimisticLockException`. Pour le pessimiste, `PESSIMISTIC_WRITE` pose un verrou en base sur la ligne lue, jusqu'à la fin de la transaction.
+
+</TabItem>
+<TabItem label="SQL (pessimiste)">
+
+```sql title="last-room.sql"
+BEGIN;
+SELECT available FROM room_inventory
+WHERE room_type = 'double' AND night = '2026-07-14'
+FOR UPDATE;               -- la seconde requête attend ici
+-- si available > 0 :
+UPDATE room_inventory SET available = available - 1
+WHERE room_type = 'double' AND night = '2026-07-14';
+COMMIT;                   -- le verrou est libéré
+```
+
+Pour un simple décompte, une seule requête conditionnelle (`UPDATE … SET available = available - 1 WHERE … AND available > 0`) évite même le verrou explicite.
+
+</TabItem>
+</Tabs>
+
+## Choisir
+
+| | Optimiste | Pessimiste |
+|---|---|---|
+| Principe | détecter à l'écriture | empêcher dès la lecture |
+| Coût quand il n'y a pas de conflit | presque nul (une colonne) | un verrou, de l'attente |
+| Coût quand il y a conflit | recommencer, ou demander à l'utilisateur | les autres attendent |
+| Convient à | conflits rares, saisies longues, API web | ressources très disputées, opérations courtes |
+| Risque | l'utilisateur perd sa saisie s'il faut recommencer | blocages, interblocages, verrous oubliés |
+
+Pour une API, la forme web du verrou optimiste est l'ETag : le client renvoie la version qu'il a lue dans `If-Match`, et le serveur répond `412 Precondition Failed` si elle a changé.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : plus de mise à jour perdue ni de stock négatif ; les conflits deviennent visibles au lieu d'écraser silencieusement.
+- **Payé** : l'optimiste demande de gérer le conflit (message, fusion, nouvel essai) ; le pessimiste réduit le parallélisme et peut bloquer.
+- **Limite** : ces verrous protègent une base. Entre plusieurs services ou bases, il n'y a pas de verrou commun ; on passe à d'autres outils (idempotence, sagas, réservations temporaires).
+
+## Pièges courants
+
+- **Oublier la version côté client.** Le formulaire ne renvoie pas la version lue ; le serveur relit la ligne et utilise la version courante : le contrôle ne sert plus à rien. La version (ou l'ETag) fait l'aller-retour.
+- **Vérifier puis écrire en deux requêtes.** `SELECT version`, comparaison dans le code, puis `UPDATE` : un autre peut passer entre les deux. La condition va dans le `WHERE` de l'écriture.
+- **Un verrou pessimiste pendant une saisie.** `SELECT … FOR UPDATE` à l'ouverture du formulaire, `COMMIT` à l'enregistrement : la ligne reste verrouillée pendant que la personne prend un café. Le pessimiste se limite aux opérations courtes, sans attente humaine.
+- **Réessayer aveuglément.** Un conflit optimiste sur une saisie humaine ne se résout pas en réessayant : on écraserait l'autre modification. On recharge et on montre le conflit. Le nouvel essai automatique ne convient qu'aux calculs qu'on peut refaire.
+- **L'interblocage.** Deux transactions verrouillent A puis B, et B puis A. On verrouille toujours dans le même ordre, et on garde les transactions courtes.

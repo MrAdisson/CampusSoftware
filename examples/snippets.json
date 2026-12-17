@@ -365,6 +365,12 @@
       "title": "unit_of_work.py",
       "to": "python/snippets/unit_of_work/unit_of_work.py",
       "prepend": "from repository.booking_repository import SqliteBookingRepository"
+    },
+    {
+      "fiche": "patterns/enterprise/optimistic-pessimistic-lock",
+      "lang": "python",
+      "title": "optimistic_update.py",
+      "to": "python/snippets/locking/optimistic_update.py"
     }
   ]
 }

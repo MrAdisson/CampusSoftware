@@ -2290,3 +2290,36 @@ fowler-domain-model:
   type: doc
   origin: true
   note: « An object model of the domain that incorporates both behavior and data »
+fowler-optimistic-offline-lock:
+  title: Optimistic Offline Lock
+  author: David Rice (dans PoEAA, Martin Fowler)
+  year: 2002
+  url: https://martinfowler.com/eaaCatalog/optimisticOfflineLock.html
+  type: doc
+  origin: true
+  note: « Prevents conflicts… by detecting a conflict and rolling back the transaction »
+fowler-pessimistic-offline-lock:
+  title: Pessimistic Offline Lock
+  author: David Rice (dans PoEAA, Martin Fowler)
+  year: 2002
+  url: https://martinfowler.com/eaaCatalog/pessimisticOfflineLock.html
+  type: doc
+  note: « …by allowing only one business transaction at a time to access data »
+jakarta-lock-mode-type:
+  title: "Enum LockModeType (Jakarta Persistence 3.2 API)"
+  author: Eclipse Foundation
+  url: https://jakarta.ee/specifications/persistence/3.2/apidocs/jakarta.persistence/jakarta/persistence/LockModeType.html
+  type: doc
+postgres-select-for-update:
+  title: "SELECT : The Locking Clause (PostgreSQL)"
+  author: PostgreSQL Global Development Group
+  url: https://www.postgresql.org/docs/current/sql-select.html#SQL-FOR-UPDATE-SHARE
+  type: doc
+  note: « FOR UPDATE causes the rows retrieved by the SELECT statement to be locked as though for update »
+rfc-9110-conditional:
+  title: "RFC 9110 : HTTP Semantics, Conditional Requests"
+  author: Fielding, Nottingham, Reschke (IETF)
+  year: 2022
+  url: https://www.rfc-editor.org/rfc/rfc9110.html#name-conditional-requests
+  type: doc
+  note: Les conditions (If-Match) préviennent la « lost update »
