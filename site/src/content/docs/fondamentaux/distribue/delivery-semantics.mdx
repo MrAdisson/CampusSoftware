@@ -1,6 +1,6 @@
 ---
 title: Delivery Semantics
-description: Au plus une fois, au moins une fois, exactement une fois. Ce qu'un système de messages peut promettre, et ce qu'il faut ajouter pour qu'un effet n'ait lieu qu'une fois.
+description: "Ce qu'un système de messages garantit sur le nombre de fois où un message est traité : au plus une fois, au moins une fois, ou exactement une fois."
 aka: [Sémantiques de livraison, At-most-once, At-least-once, Exactly-once, Effectively-once]
 tldr: "Quand un message ou sa confirmation peut se perdre, il faut choisir : ne jamais renvoyer (**au plus une fois**, on peut perdre) ou renvoyer jusqu'à confirmation (**au moins une fois**, on peut doubler). « Exactement une fois » n'est pas une propriété du réseau : c'est un **effet** qu'on obtient avec au moins une fois **plus** un traitement idempotent, ou un effet et sa confirmation écrits dans la même transaction. Le choix se fait surtout en plaçant l'**accusé de réception** avant ou après l'effet."
 signals:

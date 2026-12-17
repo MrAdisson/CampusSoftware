@@ -1,6 +1,6 @@
 ---
 title: CAP & PACELC
-description: "Pendant une coupure réseau, un système réparti doit choisir entre répondre partout et rester linéarisable. Hors coupure, PACELC ajoute le choix entre latence et cohérence."
+description: "Pendant une coupure réseau, un système réparti doit choisir entre répondre partout et rester cohérent. PACELC ajoute, hors coupure, le choix entre latence et cohérence."
 aka: [Théorème CAP, Conjecture de Brewer, PACELC]
 tldr: "**CAP** (Brewer, 2000 ; prouvé par Gilbert et Lynch, 2002) : quand le réseau coupe le système en deux, on ne peut pas à la fois répondre sur tout nœud en état de marche (**A**) et rester **linéarisable** (**C**). Le C n'est pas celui d'ACID. « Choisir 2 sur 3 » est trompeur : on ne choisit qu'**au moment d'une coupure**, et opération par opération. **PACELC** (Abadi) complète : s'il y a coupure, A ou C ; **sinon**, latence (L) ou cohérence (C), un choix qui se paie tous les jours."
 signals:

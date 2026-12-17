@@ -7,6 +7,7 @@ interface Props {
 	concept: Concept;
 	data: {
 		title: string;
+		description?: string;
 		aka: string[];
 		tldr?: string;
 		signals: string[];
@@ -26,6 +27,7 @@ const aka = [concept.fr, ...data.aka].filter((a, i, all) => a && all.indexOf(a) 
 		<a href={familyHref(concept.level.id, concept.family.id)}><Inline text={concept.family.label} /></a>
 	</nav>
 	<h1 id="_top">{data.title}</h1>
+	{data.description && <p class="definition"><Inline text={data.description} /></p>}
 	{aka.length > 0 && <p class="aka">{aka.join(' · ')}</p>}
 	<div class="badges">
 		<span class={`usage usage-${concept.usage}`}>{USAGE_LABEL[concept.usage]}</span>

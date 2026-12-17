@@ -92,6 +92,7 @@
 	margin: 0.6rem 0 0; font-size: var(--sl-text-h1); line-height: 1.15;
 	font-weight: 700; color: var(--sl-color-white); letter-spacing: -0.01em;
 }
+.fiche-header .definition { margin: 0.5rem 0 0; max-width: 46rem; font-size: var(--sl-text-xl); line-height: 1.45; color: var(--sl-color-gray-1); text-wrap: pretty; }
 .fiche-header .aka { margin: 0.25rem 0 0; color: var(--sl-color-gray-3); font-size: var(--sl-text-base); }
 .badges { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.75rem; }
 .badges span {

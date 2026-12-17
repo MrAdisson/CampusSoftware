@@ -1,6 +1,6 @@
 ---
 title: Idempotency
-description: Une opération idempotente peut être répétée sans produire plus d'effet qu'une seule fois. C'est ce qui rend un nouvel essai sans danger.
+description: "Une opération est idempotente quand la répéter produit le même effet que l'exécuter une seule fois."
 aka: [Idempotence, Clé d'idempotence, Idempotency key]
 tldr: "Sur un réseau, l'appelant qui n'a pas reçu de réponse ne sait pas si l'opération a eu lieu. Pour pouvoir réessayer, il faut que la répéter ne change rien. Certaines opérations le sont par nature (`PUT`, `DELETE`, « mettre le statut à payée »). Les autres le deviennent avec une **clé d'idempotence** : le client la choisit, le serveur la garde avec le résultat et rejoue ce résultat au lieu de refaire l'effet."
 signals:

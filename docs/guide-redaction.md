@@ -46,6 +46,8 @@ Pour toute personne, ou tout agent, qui écrit une fiche. Le gabarit est décrit
 
 ## 4. Le texte
 
+**La définition d'abord.** Le champ `description` est affiché sous le titre : c'est **une** phrase qui dit ce qu'est le concept, comme dans un dictionnaire. Pas une accroche, pas un exemple. Le `tldr` vient ensuite, pour dire comment ça marche et quand s'en servir.
+
 **La structure sert la pédagogie, elle ne s'impose pas.** Le gabarit est un point de départ commun pour qu'on s'y retrouve d'une fiche à l'autre. Une section qui n'apporte rien à **cette** fiche est retirée : pas de code pour un théorème, pas de schéma qui répète le texte, pas d'« Avant » artificiel. Une fiche peut aussi prendre une autre forme (tableau comparatif, cas successifs) si elle explique mieux ainsi. Seuls restent obligatoires : la carte mémo du haut, les sources, et des affirmations justes.
 
 - Français simple, phrases courtes, voix active. Pas de jargon inutile, pas de superlatif.

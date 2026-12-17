@@ -1,6 +1,6 @@
 ---
 title: Singleton
-description: Garantir qu'une classe n'a qu'une instance et y donner un accès global. Le pattern le plus connu, et le plus déconseillé sous sa forme d'origine.
+description: "Garantir qu'une classe n'a qu'une seule instance, et donner un accès global à celle-ci."
 tldr: "Avoir une seule instance est souvent légitime (configuration, pool, registre). L'imposer dans la classe et y accéder de partout l'est rarement : on crée l'instance une fois, à l'assemblage, et on l'injecte."
 signals:
   - Une ressource coûteuse ou partagée ne doit exister qu'une fois (pool de connexions, cache, registre)

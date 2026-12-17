@@ -1,6 +1,6 @@
 ---
 title: Consistency Models
-description: Ce qu'un lecteur a le droit de voir quand les données ont plusieurs copies. De la linéarisabilité à la cohérence éventuelle, avec les garanties de session entre les deux.
+description: "Les garanties sur ce qu'un lecteur peut voir quand une donnée existe en plusieurs copies, de la plus forte (linéarisabilité) à la plus faible (cohérence éventuelle)."
 aka: [Modèles de cohérence, Cohérence forte ou éventuelle, Linéarisabilité, Read your writes, Eventual consistency]
 tldr: "Dès que les données sont copiées (réplicas, caches, régions), un lecteur peut voir une valeur **périmée**. Un modèle de cohérence dit précisément lesquelles il a le droit de voir. **Linéarisable** : tout se passe comme s'il n'y avait qu'une copie. **Éventuel** : les copies finissent par converger. Entre les deux, des garanties moins chères suffisent souvent : **lire ses propres écritures**, **ne jamais revenir en arrière**. Le bon modèle se choisit **par donnée** : le stock de places n'a pas les besoins du compteur de vues."
 signals:

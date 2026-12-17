@@ -1,6 +1,6 @@
 ---
 title: Factory Method
-description: Ne plus écrire `new PostgresClient()` partout. Un seul endroit décide quelle classe créer ; le reste du code ne connaît que l'interface.
+description: "Confier la création d'un objet à une fonction ou une méthode dédiée, pour que le code qui l'utilise ne dépende pas de sa classe concrète."
 aka: [Fabrique, Virtual Constructor]
 tldr: "Le code ne fait plus `new UneClasse()` lui-même : il demande l'objet à une **fabrique**. Changer de base de données, de prestataire ou de format ne touche plus qu'elle. Deux formes : une **fonction de fabrique** qui choisit selon la configuration (la plus courante), et le **Factory Method** du GoF, où une sous-classe décide."
 signals:

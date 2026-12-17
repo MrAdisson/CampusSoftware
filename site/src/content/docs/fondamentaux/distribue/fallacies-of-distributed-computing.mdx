@@ -1,6 +1,6 @@
 ---
 title: Fallacies of Distributed Computing
-description: Les huit hypothèses fausses que l'on fait en écrivant une première application répartie, d'où elles viennent, et ce que chacune coûte dans la billetterie.
+description: "Huit hypothèses fausses sur le réseau, que l'on fait en écrivant une première application répartie (liste née chez Sun au début des années 1990)."
 aka: [Les 8 illusions du distribué, Fallacies de Deutsch, Eight Fallacies]
 tldr: "Huit hypothèses que l'on fait sans y penser quand un appel passe par le réseau : le réseau est fiable, la latence est nulle, la bande passante infinie, le réseau sûr, la topologie fixe, il y a un seul administrateur, le transport ne coûte rien, le réseau est homogène. Toutes sont fausses. Chacune a une parade connue ([[timeout]], [[retry|nouvel essai]], [[idempotency|idempotence]], [[zero-trust]]…) qu'il faut choisir **avant** la panne. La liste est associée à Peter Deutsch, chez Sun, au début des années 1990 ; qui a écrit quel point varie selon les récits."
 signals:
