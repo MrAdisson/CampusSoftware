@@ -2813,3 +2813,82 @@ python-typing-exhaustiveness:
   type: doc
   note: Never et assert_never
   noteEn: "Never and assert_never"
+hohpe-publish-subscribe:
+  title: "Publish-Subscribe Channel (Enterprise Integration Patterns)"
+  author: Gregor Hohpe, Bobby Woolf
+  year: 2003
+  url: https://www.enterpriseintegrationpatterns.com/patterns/messaging/PublishSubscribeChannel.html
+  type: book
+  origin: true
+  note: Un canal d'entrée, un canal de sortie par abonné
+  noteEn: "One input channel, one output channel per subscriber"
+azure-publisher-subscriber:
+  title: Publisher-Subscriber pattern
+  author: Microsoft (Azure Architecture Center)
+  url: https://learn.microsoft.com/en-us/azure/architecture/patterns/publisher-subscriber
+  type: doc
+  note: Ordre, doublons, filtrage, évolution des messages
+  noteEn: "Ordering, duplicates, filtering, message evolution"
+gcp-pubsub-subscriptions:
+  title: Subscription overview
+  author: Google Cloud Pub/Sub
+  url: https://docs.cloud.google.com/pubsub/docs/subscription-overview
+  type: doc
+  note: Seuls les messages publiés après la création de l'abonnement sont disponibles
+  noteEn: "Only messages published after the subscription is created are available"
+kafka-introduction:
+  title: Introduction (Apache Kafka 4.4)
+  author: Apache Kafka
+  url: https://kafka.apache.org/44/getting-started/introduction/
+  type: doc
+  note: Topics à plusieurs abonnés, événements conservés après lecture
+  noteEn: "Multi-subscriber topics, events kept after being read"
+rabbitmq-tutorial-pubsub:
+  title: "RabbitMQ tutorial: Publish/Subscribe"
+  author: RabbitMQ
+  url: https://www.rabbitmq.com/tutorials/tutorial-three-python
+  type: doc
+  note: L'exchange de type fanout et ses files
+  noteEn: "The fanout exchange and its queues"
+redis-pubsub:
+  title: Redis Pub/Sub
+  author: Redis
+  url: https://redis.io/docs/latest/develop/pubsub/
+  type: doc
+  note: Au plus une fois, sans conservation des messages
+  noteEn: "At most once, messages are not kept"
+aws-sns-sqs-fanout:
+  title: Fanout Amazon SNS notifications to Amazon SQS queues
+  author: Amazon Web Services
+  url: https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html
+  type: doc
+hohpe-idempotent-receiver:
+  title: "Idempotent Receiver (Enterprise Integration Patterns)"
+  author: Gregor Hohpe, Bobby Woolf
+  year: 2003
+  url: https://www.enterpriseintegrationpatterns.com/patterns/messaging/IdempotentReceiver.html
+  type: book
+  origin: true
+  note: Écarter les doublons, ou donner au message un sens qui les supporte
+  noteEn: "Remove duplicates, or define messages that tolerate them"
+richardson-idempotent-consumer:
+  title: "Pattern: Idempotent Consumer"
+  author: Chris Richardson
+  url: https://microservices.io/patterns/communication-style/idempotent-consumer.html
+  type: article
+  note: La table des messages traités, clé (abonné, message)
+  noteEn: "The table of processed messages, keyed by (subscriber, message)"
+azure-idempotent-consumer:
+  title: Idempotent Consumer pattern
+  author: Microsoft (Azure Architecture Center)
+  url: https://learn.microsoft.com/en-us/azure/architecture/patterns/idempotent-consumer
+  type: doc
+  note: Choix de la clé, transaction, effets extérieurs, durée de conservation
+  noteEn: "Choosing the key, the transaction, external effects, retention"
+stripe-webhooks:
+  title: "Receive Stripe events in your webhook endpoint"
+  author: Stripe
+  url: https://docs.stripe.com/webhooks
+  type: doc
+  note: Doublons possibles, ordre non garanti
+  noteEn: "Possible duplicates, no guaranteed order"

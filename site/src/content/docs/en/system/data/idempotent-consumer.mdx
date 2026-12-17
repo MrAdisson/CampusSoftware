@@ -1,0 +1,136 @@
+---
+title: Idempotent Consumer (Inbox)
+description: "A message consumer designed so that receiving the same message twice has the same effect as receiving it once, usually by keeping a record of the messages already processed."
+aka: [Inbox, Inbox Pattern, Idempotent Receiver]
+tldr: "Most message brokers deliver “at least once”: sooner or later, a message arrives twice. The consumer records the identifier of each processed message in an `inbox` table, **in the same transaction** as the effect. If the identifier is already there, it ignores the message. Before adding this table, check whether the operation can be repeated safely: “the status becomes paid” does not need it, “add 120 points” does."
+signals:
+  - "Duplicate points, e-mails or charges, rarely, and never in testing"
+  - "A webhook (the HTTP call a provider makes to notify you) sometimes handles the same event twice"
+  - "After a restart, the last messages are processed a second time"
+useWhen:
+  - "Messages come from a broker or a webhook that may deliver them several times"
+  - "Processing twice would have a real effect: an amount added, a row created, something sent"
+  - "Several instances read the same queue"
+avoidWhen:
+  - "The operation can already be repeated safely: it writes a final value rather than adding to one"
+  - "A rare duplicate does not matter, and costs less than the table"
+seenIn:
+  - where: Stripe
+    how: "A webhook endpoint may receive the same event more than once. The documentation suggests logging processed event IDs and skipping those already logged."
+  - where: Amazon SQS
+    how: "Standard queues: a message may be delivered again, and the application must be idempotent."
+  - where: NServiceBus, MassTransit
+    how: "These .NET messaging libraries remember the identifiers they received and discard duplicates."
+notes:
+  idempotency: "the same idea, applied to messages; the key comes from the sender, and there is no response to replay"
+  transactional-outbox: "its counterpart on the sending side: the outbox may publish twice, the inbox absorbs the duplicate"
+  delivery-semantics: "at least once, plus an idempotent consumer: the effect happens only once"
+  publish-subscribe: "each subscriber keeps its own record: one must not prevent another from processing"
+  competing-consumers: "two instances may receive the same message at the same time"
+translationOf: "d01be77f2ede"
+---
+import Tradeoffs from '../../../../../components/Tradeoffs.astro';
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: loyalty points added twice
+
+At the end of a stay, the booking service publishes `StayCompleted`. The loyalty program adds 120 points to the guest's account, then confirms to the broker that the message has been processed.
+
+One day, the machine restarts **after** adding the points and **before** confirming. The broker does not know the work is done: it delivers the message again. The guest has 240 points.
+
+```mermaid
+sequenceDiagram
+  participant B as Broker
+  participant F as Loyalty
+  participant D as Database
+  B->>F: StayCompleted, id 7f3a
+  F->>D: +120 points
+  Note over F: restart, before the confirmation
+  B->>F: StayCompleted, id 7f3a (again)
+  F->>D: +120 points, again
+```
+
+This is not a flaw in the broker: it is the “at least once” promise (<Ref id="delivery-semantics" />). It would rather deliver twice than lose a message. A sender that got no answer and sends its message again leads to the same result.
+
+## First: can you do without it?
+
+Hohpe and Woolf give two ways to be idempotent: removing duplicates, or **giving the message a meaning that tolerates repetition**. The second is the simplest when it is possible.
+
+| Message | Received twice | Need a table? |
+|---|---|---|
+| “the booking status is *paid*” | same result | no |
+| “the guest's address is now…” | same result, if the order is respected | no, but compare a version |
+| “create the invoice for booking 42” | rejected by a uniqueness constraint on the booking | no |
+| “add 120 points” | 240 points | **yes** |
+| “send the welcome e-mail” | two e-mails | **yes**, and it is not enough (see below) |
+
+## The solution: a record, in the same transaction
+
+```sql title="inbox.sql"
+CREATE TABLE inbox (
+    consumer     TEXT NOT NULL,  -- who processed it: another service has its own record
+    message_id   TEXT NOT NULL,  -- chosen by the sender, the same on every delivery
+    processed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (consumer, message_id)
+);
+```
+
+```python title="loyalty.py"
+import sqlite3
+
+
+def on_stay_completed(
+    conn: sqlite3.Connection, message_id: str, customer_id: str, points: int
+) -> bool:
+    """Returns False if this message had already been processed."""
+    with conn:  # a single transaction: the record and the effect, or neither
+        is_new = conn.execute(
+            "INSERT INTO inbox (consumer, message_id) VALUES ('loyalty', ?) ON CONFLICT DO NOTHING",
+            (message_id,),
+        ).rowcount
+        if not is_new:
+            return False  # duplicate: nothing to do, but still confirm to the broker
+        conn.execute("UPDATE customers SET points = points + ? WHERE id = ?", (points, customer_id))
+    return True
+```
+
+Three details carry the whole pattern:
+
+- **A single transaction.** If adding the points fails, the record disappears with it, and the next delivery starts cleanly.
+- **Insert, do not check first.** “Look up the identifier, then add it” lets through two instances that look at the same time. The primary key lets the database decide.
+- **Confirm afterwards.** The message is acknowledged only once the transaction is committed. A duplicate is acknowledged too, otherwise it would keep coming back.
+
+## Which identifier?
+
+It must be **the same on every delivery** of the same message.
+
+| Identifier | Suitable? |
+|---|---|
+| The one the sender put in the message (the `id` from its <Ref id="transactional-outbox">outbox</Ref> table) | yes |
+| A business identifier: “stay 42 completed” | yes, and it also recognizes a message published twice by mistake |
+| The one the broker assigns when the message is sent | no: a message sent again gets a new one |
+| The time of receipt, the attempt number | no: they change on every delivery |
+| The correlation ID | no: several messages share it |
+
+## When the effect leaves the database
+
+An e-mail or a payment cannot be part of the transaction. The table alone no longer protects you: if a failure hits between sending and committing, the e-mail goes out again.
+
+- **Pass the identifier on** to the service you call, if it accepts an <Ref id="idempotency">idempotency key</Ref>: it will discard the duplicate.
+- Otherwise, record “in progress” before the call and “completed” after it. When a message comes back while still “in progress”, **you do not know** whether the call happened: check with the service, or alert someone.
+
+## Trade-offs
+
+<Tradeoffs />
+
+- **Gained**: a duplicate becomes a normal case, with no consequence. You can rerun a job or replay messages without fear.
+- **Paid**: one more write per message, and a table to clean up.
+- **Limit**: the table removes duplicates, it does not put messages back **in order**. If order matters, the sender adds a version number and the consumer ignores what is out of date.
+
+## Common pitfalls
+
+- **Recording the identifier afterwards**, in a second transaction: a failure between the two, and the duplicate gets through. Recording it **before**, separately, is worse: the failure loses the message.
+- **Keeping the record in a cache.** Redis and the database do not share a transaction: the failure window is back.
+- **A key without the consumer's name**, in a shared table. The first service to process the message prevents all the others from doing so.
+- **Cleaning up too early.** Keep identifiers longer than the broker may redeliver, counting the rejected messages that a person resubmits days later.
+- **Relying on the broker.** SQS FIFO queues and Azure Service Bus filter out repeated **sends**, within a limited time window. Azure is explicit: this does not prevent a consumer from processing a redelivered message twice.

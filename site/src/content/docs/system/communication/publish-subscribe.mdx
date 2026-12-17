@@ -1,0 +1,140 @@
+---
+title: Publish-Subscribe
+description: "Une façon d'échanger des messages où l'émetteur publie sur un sujet (topic) sans désigner de destinataire, et où chaque abonné reçoit sa propre copie."
+aka: [Pub/Sub, Publisher-Subscriber, Publication-abonnement, Publish-Subscribe Channel]
+tldr: "Le service des photos publie `PhotoUploaded` sur un sujet. Un courtier de messages (le serveur qui reçoit et redistribue les messages) en dépose une copie par abonnement : vignettes, modération, recherche. Ajouter un abonné ne touche pas à l'émetteur. Le point à retenir : une copie par **abonnement**, pas par machine ; dix machines derrière le même abonnement se partagent les messages."
+signals:
+  - "Après une action, un service en appelle trois autres à la suite, et la liste s'allonge"
+  - "Une autre équipe demande : « vous pouvez aussi nous prévenir quand… ? »"
+  - "Le même message est recopié à la main dans plusieurs files"
+useWhen:
+  - "Un même événement intéresse plusieurs services indépendants"
+  - "L'émetteur n'a pas besoin de réponse"
+  - "Les abonnés n'ont ni le même rythme, ni les mêmes heures de disponibilité que l'émetteur"
+avoidWhen:
+  - "Un seul destinataire, toujours le même : une simple file de messages suffit"
+  - "L'émetteur attend un résultat pour continuer : un appel direct est plus clair"
+  - "Les messages doivent être traités dans un ordre strict par tous les abonnés"
+contexts: [backend, infra]
+seenIn:
+  - where: Google Cloud Pub/Sub
+    how: "On publie sur un *topic* ; chaque *subscription* donne accès aux messages publiés après sa création."
+  - where: Amazon SNS et SQS
+    how: "Un sujet SNS recopie chaque message dans les files SQS abonnées : le montage s'appelle *fanout* (distribution en éventail)."
+  - where: Apache Kafka
+    how: "Un topic accepte plusieurs abonnés. Les événements ne sont pas effacés après lecture : on règle leur durée de conservation."
+  - where: Redis
+    how: "`PUBLISH` et `SUBSCRIBE` : très simple, mais un abonné déconnecté perd les messages."
+tradeoffs:
+  evolvability: 5
+  fault_isolation: 4
+  scalability: 4
+  team_autonomy: 4
+  simplicity: 3
+  operational_simplicity: 2
+related:
+  - { id: event-driven, rel: part-of, note: "le style d'architecture bâti sur ce mécanisme ; on peut utiliser l'un sans adopter l'autre partout" }
+  - { id: observer, rel: confused-with, note: "la même idée dans un seul programme : pas de courtier, et l'émetteur tient lui-même la liste des abonnés" }
+  - { id: competing-consumers, rel: combined-with, note: "plusieurs machines se partagent les messages d'un même abonnement" }
+  - { id: delivery-semantics, rel: combined-with, note: "ce que le courtier promet : perdre un message, ou le livrer deux fois" }
+  - { id: idempotent-consumer, rel: combined-with, note: "chaque abonné doit supporter de recevoir deux fois le même message" }
+  - { id: transactional-outbox, rel: combined-with, note: "pour publier si, et seulement si, la donnée a bien été enregistrée" }
+sources: [hohpe-publish-subscribe, azure-publisher-subscriber, gcp-pubsub-subscriptions, kafka-introduction, rabbitmq-tutorial-pubsub, redis-pubsub, aws-sns-sqs-fanout]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : une photo est publiée
+
+Un utilisateur ajoute une photo. Il faut fabriquer les vignettes, vérifier que l'image est acceptable, et l'ajouter à la recherche. Première version : le service des photos appelle les trois autres, l'un après l'autre.
+
+- Si la modération est en panne, l'ajout échoue, ou il faut écrire de quoi réessayer.
+- L'utilisateur attend la somme des trois.
+- Pour prévenir aussi les abonnés de l'auteur, il faut modifier **le service des photos**.
+
+Une file de messages règle l'attente, mais pas la liste : une file ordinaire livre chaque message à **un seul** lecteur. Il en faudrait une par destinataire, et l'émetteur devrait toutes les connaître.
+
+## La solution : un sujet, une copie par abonnement
+
+L'émetteur publie **un** message sur un **sujet** (*topic*). Le courtier en dépose une copie dans la file de chaque abonnement.
+
+```mermaid
+flowchart LR
+  P[Service des photos] -->|PhotoUploaded| T{{"sujet photos"}}
+  T -->|copie| A[["abonnement vignettes"]]
+  T -->|copie| B[["abonnement modération"]]
+  T -->|copie| C[["abonnement recherche"]]
+  A --> A1[Machine 1]
+  A --> A2[Machine 2]
+  B --> B1[Machine 3]
+  C --> C1[Machine 4]
+```
+
+C'est la définition qu'en donnent Gregor Hohpe et Bobby Woolf : un canal d'entrée qui se divise en plusieurs canaux de sortie, **un par abonné**. L'émetteur ne connaît que le sujet.
+
+## Une copie par abonnement, pas par machine
+
+C'est le point qui surprend le plus. Sur le schéma, les machines 1 et 2 fabriquent toutes deux des vignettes : elles partagent **un** abonnement, donc chaque photo n'est traitée que par l'une des deux. Ce courtier miniature le montre :
+
+```ts title="topic.ts"
+/** Un sujet : chaque abonnement a sa propre file, avec sa copie des messages. */
+export class Topic<M> {
+  private readonly queues = new Map<string, M[]>();
+
+  subscribe(subscription: string): void {
+    if (!this.queues.has(subscription)) this.queues.set(subscription, []);
+  }
+
+  publish(message: M): void {
+    for (const queue of this.queues.values()) queue.push(message);
+  }
+
+  /** Prend le prochain message de CET abonnement. Les autres gardent leur copie. */
+  pull(subscription: string): M | undefined {
+    return this.queues.get(subscription)?.shift();
+  }
+}
+```
+
+Deux conséquences, visibles dans ce code :
+
+- deux machines qui lisent `"thumbnails"` **se partagent** les photos (<Ref id="competing-consumers" />) ; pour que chacune reçoive tout, il faut deux abonnements ;
+- un abonnement créé **après** une publication ne voit pas les messages d'avant.
+
+Chaque outil a ses mots pour la même idée :
+
+| Outil | On publie sur | Une copie par | Les machines se partagent |
+|---|---|---|---|
+| Google Cloud Pub/Sub | un *topic* | *subscription* | les messages de la *subscription* |
+| Kafka | un *topic* | groupe de consommateurs | les partitions (les tranches) du *topic* |
+| RabbitMQ | un *exchange* de type *fanout* | file reliée à l'*exchange* | les messages de la file |
+| Amazon | un sujet SNS | file SQS abonnée | les messages de la file |
+| Redis Pub/Sub | un canal | client connecté | rien : chaque client reçoit tout |
+
+## Et si un abonné est absent ?
+
+La réponse change d'un outil à l'autre, et elle décide de ce qu'on peut lui confier.
+
+| | L'abonné est arrêté | Pour |
+|---|---|---|
+| **Abonnement durable** (Pub/Sub, SNS vers SQS, Kafka) | ses messages l'attendent, pendant une durée limitée | tout ce qui ne doit pas être perdu |
+| **Diffusion en direct** (Redis Pub/Sub) | les messages sont perdus pour lui | rafraîchir un écran, vider un cache, signaler « en train d'écrire… » |
+
+La documentation de Redis le dit nettement : un message que l'abonné n'a pas pu traiter est **perdu pour toujours** ; si c'est un problème, elle renvoie vers Redis Streams.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : l'émetteur publie et reprend son travail ; on ajoute un abonné sans le modifier ; la panne d'un abonné ne gêne ni l'émetteur, ni les autres.
+- **Payé** : un courtier à exploiter et à surveiller ; des doublons possibles ; un ordre d'arrivée qui n'est en général pas garanti ; un parcours plus difficile à suivre de bout en bout.
+- **Limite** : la communication est à sens unique. Si l'émetteur a besoin d'une réponse, il lui faut un second canal (<Ref id="async-request-reply" />) ou, plus simplement, un appel direct.
+
+## Pièges courants
+
+- **Un abonnement différent par machine.** Chaque serveur démarre avec un nom d'abonnement au hasard : tous reçoivent tout, et chaque photo est traitée dix fois. Le nom désigne un **rôle** (`thumbnails`), pas une machine.
+- **Le même abonnement pour deux rôles.** L'erreur inverse : la modération et les vignettes partagent un nom, et chacune ne voit qu'une partie des photos.
+- **Supposer un message unique et dans l'ordre.** Azure conseille de concevoir des abonnés qui ne dépendent pas de l'ordre d'arrivée, et qui supportent les doublons (<Ref id="idempotent-consumer" />).
+- **Le message qui bloque tout.** Un message illisible fait échouer l'abonné, revient, échoue encore. Après quelques essais, il doit partir dans une file à part, la file des messages rejetés (*dead letter queue*), que quelqu'un surveille.
+- **Changer le message sans prévenir.** On ne sait pas qui écoute, mais ils existent. Ajouter des champs facultatifs ne casse rien ; pour le reste, Azure propose une nouvelle version du sujet (`orders.v2`).
+- **Ne pas pouvoir suivre un message.** Mettre un identifiant de corrélation (le même numéro recopié dans tous les messages et journaux d'une même action) dès le premier jour.

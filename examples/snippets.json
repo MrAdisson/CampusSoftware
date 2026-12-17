@@ -558,6 +558,24 @@
       "lang": "rust",
       "title": "room_search.rs",
       "to": "rust/src/snippets/discriminated_unions.rs"
+    },
+    {
+      "fiche": "system/communication/publish-subscribe",
+      "lang": "ts",
+      "title": "topic.ts",
+      "to": "ts/src/snippets/publish-subscribe/topic.ts"
+    },
+    {
+      "fiche": "system/data/idempotent-consumer",
+      "lang": "python",
+      "title": "loyalty.py",
+      "to": "python/snippets/idempotent_consumer/loyalty.py"
+    },
+    {
+      "fiche": "system/data/idempotent-consumer",
+      "lang": "sql",
+      "title": "inbox.sql",
+      "to": "python/snippets/idempotent_consumer/inbox.sql"
     }
   ]
 }

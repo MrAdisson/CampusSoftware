@@ -1,0 +1,143 @@
+---
+title: Idempotent Consumer (Inbox)
+description: "Un consommateur de messages conçu pour que recevoir deux fois le même message ait le même effet que le recevoir une fois, en général en gardant la trace des messages déjà traités."
+aka: [Inbox, Inbox Pattern, Idempotent Receiver, Consommateur idempotent, Boîte de réception]
+tldr: "Un courtier de messages livre le plus souvent « au moins une fois » : tôt ou tard, un message arrive en double. Le consommateur note l'identifiant de chaque message traité dans une table `inbox`, **dans la même transaction** que l'effet. Si l'identifiant y est déjà, il ignore le message. Avant d'ajouter cette table, regarder si l'opération peut se répéter sans danger : « le statut devient payé » n'en a pas besoin, « ajouter 120 points » si."
+signals:
+  - "Des points, des e-mails ou des débits en double, rarement, et jamais en test"
+  - "Un webhook (l'appel HTTP par lequel un prestataire vous prévient) traite parfois deux fois le même événement"
+  - "Après un redémarrage, les derniers messages sont traités une seconde fois"
+useWhen:
+  - "Les messages viennent d'un courtier ou d'un webhook qui peut les livrer plusieurs fois"
+  - "Traiter deux fois aurait un effet réel : un montant ajouté, une ligne créée, un envoi"
+  - "Plusieurs instances lisent la même file"
+avoidWhen:
+  - "L'opération est déjà répétable sans danger : écrire une valeur finale plutôt qu'un ajout"
+  - "Un doublon rare est sans importance, et coûte moins cher que la table"
+contexts: [backend, data]
+seenIn:
+  - where: Stripe
+    how: "Un webhook peut recevoir le même événement plusieurs fois. La documentation conseille d'enregistrer les identifiants traités et d'ignorer ceux déjà vus."
+  - where: Amazon SQS
+    how: "Files standard : un message peut être livré de nouveau, et l'application doit être idempotente."
+  - where: NServiceBus, MassTransit
+    how: "Ces bibliothèques .NET de messagerie retiennent les identifiants reçus et écartent les doublons."
+tradeoffs:
+  data_consistency: 5
+  fault_isolation: 4
+  simplicity: 3
+  performance: 3
+  operational_simplicity: 3
+related:
+  - { id: idempotency, rel: specializes, note: "la même idée, appliquée aux messages ; la clé vient de l'émetteur, et il n'y a pas de réponse à rejouer" }
+  - { id: transactional-outbox, rel: combined-with, note: "son pendant chez l'émetteur : l'outbox peut publier deux fois, l'inbox absorbe le doublon" }
+  - { id: delivery-semantics, rel: combined-with, note: "au moins une fois, plus un consommateur idempotent : l'effet n'a lieu qu'une fois" }
+  - { id: publish-subscribe, rel: combined-with, note: "chaque abonné garde sa propre trace : l'un ne doit pas empêcher l'autre de traiter" }
+  - { id: competing-consumers, rel: combined-with, note: "deux instances peuvent recevoir le même message au même moment" }
+sources: [hohpe-idempotent-receiver, richardson-idempotent-consumer, azure-idempotent-consumer, stripe-webhooks, aws-sqs-at-least-once]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : les points de fidélité en double
+
+À la fin d'un séjour, le service des réservations publie `StayCompleted`. Le programme de fidélité ajoute 120 points au client, puis confirme au courtier que le message est traité.
+
+Un jour, la machine redémarre **après** l'ajout et **avant** la confirmation. Le courtier ne sait pas que le travail est fait : il livre le message de nouveau. Le client a 240 points.
+
+```mermaid
+sequenceDiagram
+  participant B as Courtier
+  participant F as Fidélité
+  participant D as Base
+  B->>F: StayCompleted, id 7f3a
+  F->>D: +120 points
+  Note over F: redémarrage, avant la confirmation
+  B->>F: StayCompleted, id 7f3a (de nouveau)
+  F->>D: +120 points, encore
+```
+
+Ce n'est pas un défaut du courtier : c'est la promesse « au moins une fois » (<Ref id="delivery-semantics" />). Il préfère livrer deux fois plutôt que perdre. Un émetteur qui n'a pas reçu de réponse et renvoie son message produit le même résultat.
+
+## D'abord : peut-on s'en passer ?
+
+Hohpe et Woolf donnent deux moyens d'être idempotent : écarter les doublons, ou **donner au message un sens qui supporte la répétition**. Le second est le plus simple quand il est possible.
+
+| Message | Reçu deux fois | Il faut une table ? |
+|---|---|---|
+| « le statut de la réservation est *payée* » | même résultat | non |
+| « l'adresse du client est maintenant… » | même résultat, si l'ordre est respecté | non, mais comparer une version |
+| « créer la facture de la réservation 42 » | refusé par une contrainte d'unicité sur la réservation | non |
+| « ajouter 120 points » | 240 points | **oui** |
+| « envoyer l'e-mail de bienvenue » | deux e-mails | **oui**, et cela ne suffit pas (voir plus bas) |
+
+## La solution : une trace, dans la même transaction
+
+```sql title="inbox.sql"
+CREATE TABLE inbox (
+    consumer     TEXT NOT NULL,  -- qui a traité : un autre service a sa propre trace
+    message_id   TEXT NOT NULL,  -- choisi par l'émetteur, le même à chaque livraison
+    processed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (consumer, message_id)
+);
+```
+
+```python title="loyalty.py"
+import sqlite3
+
+
+def on_stay_completed(
+    conn: sqlite3.Connection, message_id: str, customer_id: str, points: int
+) -> bool:
+    """Renvoie False si ce message avait déjà été traité."""
+    with conn:  # une seule transaction : la trace et l'effet, ou aucun des deux
+        is_new = conn.execute(
+            "INSERT INTO inbox (consumer, message_id) VALUES ('loyalty', ?) ON CONFLICT DO NOTHING",
+            (message_id,),
+        ).rowcount
+        if not is_new:
+            return False  # doublon : rien à faire, mais on confirme quand même au courtier
+        conn.execute("UPDATE customers SET points = points + ? WHERE id = ?", (points, customer_id))
+    return True
+```
+
+Trois détails portent tout le pattern :
+
+- **Une seule transaction.** Si l'ajout des points échoue, la trace disparaît avec lui, et la prochaine livraison recommence proprement.
+- **On insère, on ne vérifie pas d'abord.** « Chercher l'identifiant, puis l'ajouter » laisse passer deux instances qui cherchent en même temps. La clé primaire laisse la base trancher.
+- **On confirme après.** Le message n'est acquitté qu'une fois la transaction validée. Un doublon est acquitté aussi, sinon il reviendrait sans fin.
+
+## Quel identifiant ?
+
+Il doit être **le même à chaque livraison** du même message.
+
+| Identifiant | Convient ? |
+|---|---|
+| Celui que l'émetteur a mis dans le message (l'`id` de sa table <Ref id="transactional-outbox">outbox</Ref>) | oui |
+| Un identifiant métier : « séjour 42 terminé » | oui, et il reconnaît aussi un message publié deux fois par erreur |
+| Celui que le courtier attribue à l'envoi | non : un renvoi par l'émetteur en reçoit un nouveau |
+| L'heure de réception, le numéro d'essai | non : ils changent à chaque livraison |
+| L'identifiant de corrélation | non : plusieurs messages le partagent |
+
+## Quand l'effet sort de la base
+
+Un e-mail ou un paiement ne peut pas entrer dans la transaction. La table seule ne protège plus : une panne entre l'envoi et la validation, et l'e-mail repart.
+
+- **Transmettre l'identifiant** au service appelé, s'il accepte une <Ref id="idempotency">clé d'idempotence</Ref> : c'est lui qui écarte le doublon.
+- Sinon, noter « en cours » avant l'appel et « terminé » après. Au retour d'un message resté « en cours », **on ne sait pas** si l'appel a eu lieu : il faut le vérifier auprès du service, ou prévenir quelqu'un.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : le doublon devient un cas normal, sans conséquence. On peut relancer un traitement ou rejouer des messages sans crainte.
+- **Payé** : une écriture de plus par message, et une table à purger.
+- **Limite** : la table écarte les doublons, elle ne remet pas les messages **dans l'ordre**. Si l'ordre compte, l'émetteur ajoute un numéro de version et le consommateur ignore ce qui est dépassé.
+
+## Pièges courants
+
+- **Noter l'identifiant après coup**, dans une seconde transaction : une panne entre les deux, et le doublon passe. Le noter **avant**, à part, est pire : la panne fait perdre le message.
+- **Garder la trace dans un cache.** Redis et la base ne partagent pas de transaction : la fenêtre de panne revient.
+- **Une clé sans le nom du consommateur**, dans une table partagée. Le premier service qui traite le message empêche tous les autres de le faire.
+- **Purger trop tôt.** Garder les identifiants plus longtemps que le courtier ne peut relivrer, en comptant les messages rejetés qu'un humain relance des jours plus tard.
+- **Se reposer sur le courtier.** Les files SQS FIFO ou Azure Service Bus filtrent les **envois** répétés, dans une fenêtre de temps limitée. Azure le précise : cela n'empêche pas un consommateur de traiter deux fois un message relivré.

@@ -20,7 +20,7 @@ const manifest = JSON.parse(readFileSync(join(root, 'examples/snippets.json'), '
 const check = process.argv.includes('--check');
 const adopt = process.argv.includes('--adopt');
 
-const COMMENT = { ts: '//', java: '//', rust: '//', python: '#', kotlin: '//' };
+const COMMENT = { ts: '//', java: '//', rust: '//', python: '#', kotlin: '//', sql: '--' };
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function extract(fiche, lang, title, nth = 0) {
@@ -78,6 +78,7 @@ if (adopt) {
 const stale = [];
 for (const s of manifest.snippets) {
 	const c = COMMENT[s.lang];
+	if (!c) throw new Error(`Langage sans commentaire connu : « ${s.lang} » (${s.fiche}, ${s.title})`);
 	const header = `${c} Généré depuis la fiche ${s.fiche} (bloc « ${s.title} »).\n${c} Ne pas modifier ici : corriger la fiche, puis lancer \`pnpm snippets\`.\n`;
 	const body = extract(s.fiche, s.lang, s.title, s.nth);
 	const content = header + withPrepend(s.lang, body, s.prepend);

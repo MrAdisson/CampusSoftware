@@ -1,0 +1,132 @@
+---
+title: Publish-Subscribe
+description: "A way to exchange messages in which the sender publishes to a topic without naming a recipient, and each subscriber receives its own copy."
+aka: [Pub/Sub, Publisher-Subscriber, Publish-Subscribe Channel]
+tldr: "The photo service publishes `PhotoUploaded` to a topic. A message broker (the server that receives messages and passes them on) puts one copy in each subscription: thumbnails, moderation, search. Adding a subscriber does not touch the sender. The point to remember: one copy per **subscription**, not per machine; ten machines behind the same subscription share the messages."
+signals:
+  - "After an action, a service calls three others in a row, and the list keeps growing"
+  - "Another team asks: “could you also let us know when…?”"
+  - "The same message is copied by hand into several queues"
+useWhen:
+  - "The same event matters to several independent services"
+  - "The sender does not need an answer"
+  - "Subscribers do not work at the same pace, or at the same hours, as the sender"
+avoidWhen:
+  - "There is a single recipient, always the same: a plain message queue is enough"
+  - "The sender needs a result before it can continue: a direct call is clearer"
+  - "Messages must be handled in a strict order by every subscriber"
+seenIn:
+  - where: Google Cloud Pub/Sub
+    how: "You publish to a *topic*; each *subscription* gives access to the messages published after it was created."
+  - where: Amazon SNS and SQS
+    how: "An SNS topic copies each message into the SQS queues subscribed to it: this setup is called *fanout*."
+  - where: Apache Kafka
+    how: "A topic can have many subscribers. Events are not deleted once read: you configure how long they are kept."
+  - where: Redis
+    how: "`PUBLISH` and `SUBSCRIBE`: very simple, but a disconnected subscriber loses the messages."
+notes:
+  event-driven: "the architecture style built on this mechanism; you can use one without adopting the other everywhere"
+  observer: "the same idea inside a single program: no broker, and the sender keeps the list of subscribers itself"
+  competing-consumers: "several machines share the messages of one subscription"
+  delivery-semantics: "what the broker promises: losing a message, or delivering it twice"
+  idempotent-consumer: "each subscriber must cope with receiving the same message twice"
+  transactional-outbox: "to publish if, and only if, the data was actually saved"
+translationOf: "fbf19143992e"
+---
+import Tradeoffs from '../../../../../components/Tradeoffs.astro';
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: a photo is posted
+
+A user adds a photo. Thumbnails have to be made, the picture has to be checked, and it must be added to search. First version: the photo service calls the three others, one after the other.
+
+- If moderation is down, the upload fails, or you have to write the code that tries again.
+- The user waits for the sum of the three.
+- To also notify the author's followers, you have to change **the photo service**.
+
+A message queue solves the waiting, but not the list: an ordinary queue delivers each message to **a single** reader. You would need one per recipient, and the sender would have to know them all.
+
+## The solution: one topic, one copy per subscription
+
+The sender publishes **one** message to a **topic**. The broker puts a copy in the queue of each subscription.
+
+```mermaid
+flowchart LR
+  P[Photo service] -->|PhotoUploaded| T{{"photos topic"}}
+  T -->|copy| A[["thumbnails subscription"]]
+  T -->|copy| B[["moderation subscription"]]
+  T -->|copy| C[["search subscription"]]
+  A --> A1[Machine 1]
+  A --> A2[Machine 2]
+  B --> B1[Machine 3]
+  C --> C1[Machine 4]
+```
+
+This is how Gregor Hohpe and Bobby Woolf define it: one input channel that splits into multiple output channels, **one for each subscriber**. The sender only knows the topic.
+
+## One copy per subscription, not per machine
+
+This is the part that surprises people most. In the diagram, machines 1 and 2 both make thumbnails: they share **one** subscription, so each photo is handled by only one of them. This miniature broker shows it:
+
+```ts title="topic.ts"
+/** A topic: each subscription has its own queue, with its own copy of the messages. */
+export class Topic<M> {
+  private readonly queues = new Map<string, M[]>();
+
+  subscribe(subscription: string): void {
+    if (!this.queues.has(subscription)) this.queues.set(subscription, []);
+  }
+
+  publish(message: M): void {
+    for (const queue of this.queues.values()) queue.push(message);
+  }
+
+  /** Takes the next message of THIS subscription. The others keep their copy. */
+  pull(subscription: string): M | undefined {
+    return this.queues.get(subscription)?.shift();
+  }
+}
+```
+
+Two consequences, visible in this code:
+
+- two machines reading `"thumbnails"` **share** the photos (<Ref id="competing-consumers" />); for each of them to receive everything, you need two subscriptions;
+- a subscription created **after** a message was published does not see it.
+
+Each tool has its own words for the same idea:
+
+| Tool | You publish to | One copy per | The machines share |
+|---|---|---|---|
+| Google Cloud Pub/Sub | a topic | subscription | the messages of the subscription |
+| Kafka | a topic | consumer group | the partitions (the slices) of the topic |
+| RabbitMQ | a *fanout* exchange | queue bound to the exchange | the messages of the queue |
+| Amazon | an SNS topic | subscribed SQS queue | the messages of the queue |
+| Redis Pub/Sub | a channel | connected client | nothing: every client receives everything |
+
+## What if a subscriber is away?
+
+The answer changes from one tool to the next, and it decides what you can entrust to it.
+
+| | The subscriber is stopped | Good for |
+|---|---|---|
+| **Durable subscription** (Pub/Sub, SNS to SQS, Kafka) | its messages wait for it, for a limited time | anything that must not be lost |
+| **Live broadcast** (Redis Pub/Sub) | the messages are lost for it | refreshing a screen, clearing a cache, showing “typing…” |
+
+The Redis documentation is blunt: a message the subscriber could not handle is **forever lost**; if that is a problem, it points to Redis Streams.
+
+## Trade-offs
+
+<Tradeoffs />
+
+- **Gained**: the sender publishes and gets back to work; you add a subscriber without changing it; one subscriber's outage affects neither the sender nor the others.
+- **Paid**: a broker to run and monitor; possible duplicates; an arrival order that is generally not guaranteed; a path that is harder to follow from end to end.
+- **Limit**: communication goes one way. If the sender needs an answer, it needs a second channel (<Ref id="async-request-reply" />) or, more simply, a direct call.
+
+## Common pitfalls
+
+- **A different subscription for each machine.** Each server starts with a random subscription name: all of them receive everything, and each photo is processed ten times. The name refers to a **role** (`thumbnails`), not a machine.
+- **The same subscription for two roles.** The opposite mistake: moderation and thumbnails share a name, and each sees only some of the photos.
+- **Assuming messages are unique and in order.** Azure recommends designing subscribers that do not depend on arrival order and that cope with duplicates (<Ref id="idempotent-consumer" />).
+- **The message that blocks everything.** An unreadable message makes the subscriber fail, comes back, and fails again. After a few attempts, it must move to a separate queue for rejected messages (a *dead letter queue*) that someone watches.
+- **Changing the message without warning.** You do not know who is listening, but they exist. Adding optional fields breaks nothing; for anything else, Azure suggests a new version of the topic (`orders.v2`).
+- **Not being able to follow a message.** Add a correlation ID (the same number copied into every message and log line of one action) from day one.
