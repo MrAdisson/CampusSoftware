@@ -1,0 +1,204 @@
+---
+title: Package by Feature vs by Layer
+description: "Le choix du premier niveau de l'arborescence : regrouper le code par fonctionnalité métier (commandes, factures, catalogue) ou par type technique (contrôleurs, services, composants)."
+aka: [Package by feature, Package by layer, Feature folders, Organisation par fonctionnalité]
+tldr: "Par couche, on range ensemble ce qui se ressemble techniquement ; par fonctionnalité, ce qui change ensemble. Dès que l'application dépasse quelques fonctionnalités, la seconde gagne : une modification tient dans un dossier, et ce qui est interne peut être caché."
+signals:
+  - "Ajouter un champ à une commande touche `controllers/`, `services/`, `repositories/` et `dto/`"
+  - "Des dossiers `components/` ou `services/` de plusieurs dizaines de fichiers sans lien entre eux"
+  - "Tout est `public` (ou exporté) parce que les classes d'une même fonctionnalité vivent dans des packages différents"
+  - Impossible de supprimer une fonctionnalité sans fouiller tout le projet
+useWhen:
+  - Dès que l'application a plusieurs fonctionnalités qui évoluent à des rythmes différents
+  - On veut des frontières internes, préparer un [[modular-monolith|monolithe modulaire]] ou un futur découpage en services
+  - "Plusieurs équipes travaillent dans le même dépôt : chacune possède ses dossiers"
+avoidWhen:
+  - "Une petite application ou une bibliothèque technique : une seule « fonctionnalité », les couches suffisent"
+  - Un découpage par fonctionnalité qui ne correspond à rien de stable dans le métier (on réorganise tous les trois mois)
+contexts: [backend, frontend, mobile]
+seenIn:
+  - where: Angular
+    how: "Le guide de style demande d'organiser le projet par fonctionnalité et d'éviter les dossiers `components`, `directives` et `services`."
+  - where: Spring Modulith
+    how: "Chaque sous-package direct du package principal est un module, et ses sous-packages sont internes. Un test vérifie qu'aucun autre module n'y accède."
+  - where: React (feature folders)
+    how: "`features/cart/`, `features/checkout/`, chacun avec ses composants, hooks et appels API, et un `index.ts` qui expose l'API publique."
+  - where: Rails (Packwerk)
+    how: "Shopify découpe son monolithe en packages par domaine, avec des dépendances déclarées et vérifiées."
+tradeoffs:
+  evolvability: 5
+  onboarding: 4
+  simplicity: 4
+  testability: 4
+  team_autonomy: 4
+related:
+  - { id: layered, rel: combined-with, note: "les couches restent, mais à l'intérieur de chaque fonctionnalité" }
+  - { id: screaming-architecture, rel: combined-with, note: "l'arborescence par fonctionnalité dit ce que fait l'application" }
+  - { id: vertical-slice, rel: evolves-to, note: "on pousse plus loin : une tranche par requête plutôt qu'un dossier par fonctionnalité" }
+  - { id: module-boundaries, rel: evolves-to, note: "l'étape suivante : décider ce que chaque fonctionnalité expose et le faire respecter" }
+  - { id: modular-monolith, rel: evolves-to, note: "des fonctionnalités devenues modules, avec leurs données et leurs frontières" }
+  - { id: coupling-cohesion, rel: specializes, note: "on regroupe ce qui change ensemble : cohésion forte, couplage faible entre dossiers" }
+  - { id: bounded-context, rel: combined-with, note: "à grande échelle, le premier niveau suit les contextes du domaine" }
+sources: [fowler-2015-presentation-domain-data, martin-2011-screaming, angular-style-guide, spring-modulith-fundamentals, shopify-packwerk]
+---
+import { FileTree, TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Les deux arborescences
+
+C'est la décision la plus visible d'un projet : ce que l'on voit en ouvrant `src/`.
+
+<Tabs syncKey="pbf-stack">
+<TabItem label="React">
+
+<FileTree>
+- src/ **par type**
+  - components/
+    - CartItem.tsx
+    - CheckoutForm.tsx
+    - OrderList.tsx
+    - ProductCard.tsx
+    - …
+  - hooks/
+    - useCart.ts
+    - useOrders.ts
+    - …
+  - services/
+    - cartApi.ts
+    - ordersApi.ts
+    - …
+</FileTree>
+
+<FileTree>
+- src/ **par fonctionnalité**
+  - features/
+    - cart/
+      - CartItem.tsx
+      - useCart.ts
+      - cartApi.ts
+      - index.ts l'API publique de la fonctionnalité
+    - checkout/
+      - …
+    - orders/
+      - …
+  - shared/ ce qui sert vraiment partout (boutons, client HTTP)
+    - ui/Button.tsx
+</FileTree>
+
+</TabItem>
+<TabItem label="Spring">
+
+<FileTree>
+- com/shop/ **par couche**
+  - controller/
+    - CartController.java
+    - OrderController.java
+  - service/
+    - CartService.java
+    - OrderService.java
+  - repository/
+    - …
+  - dto/
+    - …
+</FileTree>
+
+<FileTree>
+- com/shop/ **par fonctionnalité**
+  - cart/
+    - CartController.java
+    - CartService.java
+    - CartRepository.java
+  - orders/
+    - OrderController.java
+    - OrderService.java
+    - OrderRepository.java
+  - Application.java
+</FileTree>
+
+</TabItem>
+</Tabs>
+
+Les deux contiennent exactement les mêmes fichiers. Ce qui change, c'est ce que l'on regroupe :
+
+- **par couche** (ou par type), on range ensemble ce qui **se ressemble** : tous les contrôleurs, tous les hooks ;
+- **par fonctionnalité**, on range ensemble ce qui **change ensemble** : tout ce qui concerne le panier.
+
+## Pourquoi la fonctionnalité gagne quand l'application grandit
+
+**Une modification tient dans un dossier.** Les demandes arrivent par fonctionnalité (« ajouter un code promo au panier »), rarement par couche (« modifier tous les contrôleurs »). Par fonctionnalité, on ouvre `cart/` et l'on a tout sous la main. C'est la <Ref id="coupling-cohesion">cohésion</Ref> appliquée aux dossiers.
+
+**Ce qui est interne peut être caché.** Par couche, `OrderController` (dans `controller/`) appelle `OrderService` (dans `service/`) : le service doit être public, donc visible de tout le projet. Par fonctionnalité, ils partagent le même package, et le service peut rester privé à ce package :
+
+<Tabs syncKey="lang">
+<TabItem label="Java">
+
+```java title="orders/OrderController.java"
+package com.shop.orders;
+
+@RestController
+public class OrderController {
+    private final OrderService service; // même package : pas besoin de public
+
+    OrderController(OrderService service) { this.service = service; }
+}
+```
+
+```java title="orders/OrderService.java"
+package com.shop.orders;
+
+@Service
+class OrderService { // package-private : invisible depuis com.shop.cart
+    // …
+}
+```
+
+Spring détecte et injecte les classes package-private sans problème. Spring Modulith s'appuie sur ce mécanisme pour cacher l'intérieur d'un module.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="features/orders/index.ts"
+// L'API publique de la fonctionnalité : le reste du dossier est interne
+export { OrderList } from './OrderList';
+export { useOrders } from './useOrders';
+export type { Order } from './order';
+```
+
+TypeScript n'a pas de visibilité par dossier. La convention « on n'importe qu'à travers `index.ts` » se fait respecter avec une règle de lint (voir <Ref id="module-boundaries" />).
+
+</TabItem>
+</Tabs>
+
+**Une fonctionnalité se supprime ou se déplace d'un bloc.** Retirer la liste de souhaits, c'est supprimer `wishlist/` et ses quelques imports. L'extraire en service ou la confier à une autre équipe, c'est déplacer un dossier.
+
+**L'arborescence dit ce que fait l'application.** Robert C. Martin en fait un principe (<Ref id="screaming-architecture" />) : en ouvrant le projet, on doit lire « boutique », pas « Spring ».
+
+## Les couches ne disparaissent pas
+
+Par fonctionnalité ne veut pas dire sans couches. Fowler conseille de réserver le découpage présentation, domaine, données à une granularité fine, et de ne pas en faire le premier niveau d'une grosse application. Les deux se combinent donc : la fonctionnalité au premier niveau, les couches (ou des fichiers séparés) à l'intérieur.
+
+<FileTree>
+- orders/
+  - api/ contrôleurs, DTO
+  - domain/ règles
+  - persistence/ dépôts
+  - index.ts ou package-info.java : ce qui est exposé
+</FileTree>
+
+Pour une petite fonctionnalité, trois fichiers à plat suffisent. On ajoute des sous-dossiers quand elle grossit.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : des modifications localisées, de vraies frontières internes (visibilité, API publique), des fonctionnalités que l'on peut supprimer, déplacer ou confier à une équipe.
+- **Payé** : il faut décider de ce qu'est une fonctionnalité, et gérer les dépendances entre elles (les commandes ont besoin des clients). Le code partagé demande un endroit et des règles.
+- **Limite** : sur une petite application, les deux se valent. L'écart se creuse avec le nombre de fonctionnalités et de développeurs.
+
+## Pièges courants
+
+- **Le dossier `shared/` fourre-tout.** Tout ce qu'on ne sait pas classer y finit, et il redevient un dossier « par type » géant. N'y mettre que ce qui sert à plusieurs fonctionnalités **et** ne connaît aucune d'elles (bouton, client HTTP, formatage de dates).
+- **Des fonctionnalités qui s'importent dans tous les sens.** `cart` importe `orders` qui importe `cart` : les dossiers existent mais ne protègent rien. On passe par l'API publique de chaque fonctionnalité et l'on vérifie l'absence de cycles en CI.
+- **Découper trop fin.** Un dossier par écran ou par endpoint produit des dizaines de dossiers de deux fichiers. Une fonctionnalité correspond à un sujet métier stable (panier, commandes, facturation), pas à une page.
+- **Confondre avec <Ref id="vertical-slice" />.** Par fonctionnalité, on regroupe tout ce qui concerne un sujet, et les requêtes peuvent partager un service. En tranches verticales, chaque requête est une unité autonome, qui choisit seule comment elle accède aux données.

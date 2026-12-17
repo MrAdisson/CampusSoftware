@@ -1858,3 +1858,13 @@ django-faq-mtv:
   author: Django
   url: https://docs.djangoproject.com/en/stable/faq/general/
   type: doc
+angular-style-guide:
+  title: Angular coding style guide
+  author: Angular
+  url: https://angular.dev/style-guide
+  type: doc
+spring-modulith-fundamentals:
+  title: Spring Modulith Fundamentals
+  author: Spring
+  url: https://docs.spring.io/spring-modulith/reference/fundamentals.html
+  type: doc
