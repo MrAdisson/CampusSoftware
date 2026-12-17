@@ -1,0 +1,102 @@
+---
+title: Service Locator
+description: "Un registre global auquel le code demande ses dépendances au moment où il en a besoin (`locator.get(Mailer)`), au lieu de les recevoir : les dépendances disparaissent de la signature des classes."
+aka: [Localisateur de services, Registre de services]
+tldr: "C'est l'autre façon de séparer la configuration de l'utilisation, décrite par Fowler en 2004 à côté de l'injection. Elle a un défaut de fond : on ne voit plus, en lisant une classe, de quoi elle dépend, et un oubli de configuration ne se découvre qu'à l'exécution. Seemann la classe parmi les anti-patterns ; la documentation de Spring demande de ne jamais appeler `getBean()` depuis le code applicatif."
+signals:
+  - "`container.get(...)`, `ApplicationContext.getBean(...)`, `injector.get(...)` ou `ServiceLocator.resolve(...)` au milieu du code métier"
+  - "Une classe dont le constructeur est vide mais qui utilise cinq services"
+  - "Un test qui doit d'abord remplir un registre global pour que la classe fonctionne"
+  - "Une erreur « service non enregistré » découverte en production, sur un chemin rarement emprunté"
+useWhen:
+  - "Reconnaître le pattern dans du code existant, pour le remplacer par de l'injection"
+  - "Dans la racine de composition ou le cœur d'un framework, qui doit bien aller chercher les objets quelque part"
+  - "Quand un framework impose une classe sans constructeur paramétrable (certains points d'extension anciens) : un seul appel au registre, à la frontière"
+avoidWhen:
+  - "Dans le code applicatif et métier : on reçoit ses dépendances par le constructeur"
+  - "Pour éviter de passer un paramètre : c'est une variable globale déguisée"
+contexts: [backend, frontend]
+seenIn:
+  - where: Spring
+    how: "`ApplicationContext.getBean(...)` existe, mais la documentation précise qu'idéalement le code applicatif ne devrait jamais l'appeler, et ne dépendre d'aucune API Spring."
+  - where: NestJS
+    how: "`ModuleRef.get(...)` renvoie un fournisseur à partir de son jeton : utile dans des cas dynamiques, un localisateur s'il remplace l'injection par constructeur."
+  - where: Angular
+    how: "`Injector.get(token)` récupère une instance de l'injecteur ; appelé partout, il cache les dépendances comme un localisateur."
+tradeoffs:
+  simplicity: 4
+  testability: 2
+  readability: 2
+  flexibility: 3
+related:
+  - { id: dependency-injection, rel: alternative, note: "la forme recommandée : les dépendances arrivent par le constructeur, visibles" }
+  - { id: singleton, rel: confused-with, note: "même défaut : un accès global qui cache ce dont la classe dépend" }
+  - { id: solid-dip, rel: confused-with, note: "on peut dépendre d'abstractions et les chercher dans un registre : le DIP ne suffit pas à rendre les dépendances visibles" }
+  - { id: abstract-factory, rel: alternative, note: "une fabrique injectée, typée, quand il faut créer des objets à la demande" }
+  - { id: plugin, rel: combined-with, note: "un registre de plugins à la frontière est légitime ; c'est son usage au cœur du code qui pose problème" }
+sources: [fowler-2004-injection, seemann-2010-service-locator, spring-beans-basics, nestjs-module-ref, angular-injector]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Ref from '../../../../components/Ref.astro';
+
+## À quoi ça ressemble
+
+Un service d'annulation qui va chercher ce dont il a besoin :
+
+```ts title="cancel-subscription.ts"
+export class CancelSubscription {
+  async run(id: string): Promise<void> {
+    const subscriptions = ServiceLocator.get<Subscriptions>("subscriptions");
+    const mailer = ServiceLocator.get<Mailer>("mailer");
+    const sub = await subscriptions.find(id);
+    await subscriptions.save({ ...sub, status: "cancelled" });
+    await mailer.send(sub.email, "subscription-cancelled");
+  }
+}
+```
+
+Le constructeur est vide : rien ne dit que cette classe écrit en base et envoie des e-mails. Pour la tester, il faut remplir le registre global avant, et le vider après. Et si `"mailer"` n'a pas été enregistré, on ne le découvre qu'en exécutant ce chemin.
+
+## D'où il vient, et pourquoi on le déconseille
+
+Fowler (2004) présente le Service Locator comme **l'alternative à l'injection de dépendances** : les deux séparent la configuration des services de leur utilisation. Sa conclusion : le choix entre les deux compte moins que **ce principe de séparation**. À l'époque, c'est une avancée par rapport au `new SmtpMailer()` codé en dur.
+
+Mark Seemann (2010) va plus loin et le range parmi les **anti-patterns** : un localisateur **cache les dépendances d'une classe**, et transforme des erreurs de compilation en **erreurs à l'exécution**. La documentation de Spring donne la même consigne pour son propre conteneur : le code applicatif ne devrait **jamais** appeler `getBean()`, et ne dépendre d'aucune API de Spring.
+
+| | Service Locator | Injection |
+|---|---|---|
+| Dépendances visibles dans la signature | non | oui |
+| Dépendance oubliée | erreur à l'exécution, sur le chemin concerné | erreur au démarrage, ou à la compilation |
+| Test | remplir puis vider un registre global | passer des doublures au constructeur |
+| Dépendance au framework | partout où l'on appelle le registre | seulement à la racine de composition |
+
+## Le remède
+
+On remplace chaque appel au registre par un paramètre du constructeur, et on fait l'assemblage une fois, à la racine de composition :
+
+```ts title="cancel-subscription.ts"
+export class CancelSubscription {
+  constructor(
+    private readonly subscriptions: Subscriptions,
+    private readonly mailer: Mailer,
+  ) {}
+  // run() est inchangé, sans ServiceLocator
+}
+```
+
+C'est la forme décrite dans <Ref id="dependency-injection" />. On peut migrer classe par classe : le registre peut subsister à la racine pendant la transition.
+
+## Où un registre reste légitime
+
+- **À la racine de composition** : l'endroit qui assemble l'application doit bien obtenir les objets. Un conteneur d'injection est, à cet endroit précis, un registre.
+- **Dans un framework** : le routeur qui instancie le bon contrôleur pour une requête interroge son conteneur.
+- **Pour des plugins** découverts à l'exécution (<Ref id="plugin" />) : un registre à la frontière, dont le résultat est ensuite injecté.
+
+La règle : le registre est appelé **aux frontières**, jamais au cœur du code métier.
+
+## Pièges courants
+
+- **L'injection du conteneur lui-même.** `constructor(private ctx: ApplicationContext)` ou `constructor(private moduleRef: ModuleRef)` pour faire `get(...)` ensuite : c'est un localisateur, même s'il arrive par le constructeur.
+- **Le localisateur « pour éviter de modifier les constructeurs ».** Ajouter une dépendance par `ServiceLocator.get` parce que changer la signature casserait des appels : on cache le problème au lieu de le traiter.
+- **Le registre réinitialisé entre les tests.** Un test oublie de le vider, le suivant hérite de ses doublures : des tests qui passent ou échouent selon leur ordre.
+- **Confondre avec une fabrique.** Une <Ref id="abstract-factory" /> injectée, qui crée un type précis à la demande, est visible et typée. Un localisateur générique qui sait tout fournir ne l'est pas.

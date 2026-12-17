@@ -2346,3 +2346,19 @@ python-sqlite3:
   author: Python Software Foundation
   url: https://docs.python.org/3/library/sqlite3.html
   type: doc
+spring-beans-basics:
+  title: Container Overview (Spring Framework Reference)
+  author: Spring
+  url: https://docs.spring.io/spring-framework/reference/core/beans/basics.html
+  type: doc
+  note: « Your application code should have no calls to the getBean() method at all »
+nestjs-module-ref:
+  title: Module reference (NestJS documentation)
+  author: NestJS
+  url: https://docs.nestjs.com/fundamentals/module-ref
+  type: doc
+angular-injector:
+  title: Injector (Angular API)
+  author: Angular
+  url: https://angular.dev/api/core/Injector
+  type: doc
