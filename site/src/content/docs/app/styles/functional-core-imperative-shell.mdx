@@ -1,0 +1,195 @@
+---
+title: Functional Core, Imperative Shell
+description: "Séparer un programme en un cœur de fonctions pures, qui prend toutes les décisions à partir de valeurs, et une fine coquille impérative, qui lit le monde extérieur, appelle le cœur et exécute ses décisions."
+aka: [Cœur fonctionnel, coquille impérative, FCIS, Impureim sandwich]
+tldr: "La coquille lit (base, horloge, réseau), passe des valeurs au cœur, puis applique ce qu'il renvoie (écrire, envoyer). Le cœur ne fait aucune entrée-sortie : il se teste avec des valeurs, sans mock. La coquille, presque sans condition, n'a presque rien à tester."
+signals:
+  - "Les tests ont besoin de trois mocks et d'une horloge figée pour vérifier une règle de calcul"
+  - "Un `if` métier se trouve entre un appel à la base et l'envoi d'un e-mail"
+  - "`datetime.now()`, `Date.now()` ou `random()` au milieu de la logique"
+  - "Une tâche planifiée (relances, facturation, synchronisation) qu'on n'ose pas modifier"
+useWhen:
+  - "Toute logique de décision coincée entre des entrées-sorties : tâches planifiées, traitements de fichiers, règles de tarification, synchronisations"
+  - "On veut des tests rapides et nombreux sans infrastructure de mocks"
+  - "En complément d'une [[hexagonal|architecture hexagonale]] : c'est la même idée à l'échelle d'une fonction"
+avoidWhen:
+  - "Le traitement est surtout de l'entrée-sortie (copier un fichier, relayer une requête) : il n'y a pas de décision à extraire"
+  - "La décision dépend d'une lecture qui dépend elle-même d'une décision, en boucle serrée : la coquille se remplit de conditions, et il faut d'autres outils (étapes successives, effets décrits comme valeurs)"
+contexts: [backend, frontend, data, library]
+seenIn:
+  - where: Elm, Redux
+    how: "La fonction `update` (ou le reducer) est le cœur pur ; le runtime est la coquille qui exécute les effets et redessine l'écran."
+  - where: Tâches planifiées
+    how: "« Quelles relances envoyer aujourd'hui ? » calculé par une fonction pure ; la tâche lit la base, appelle la fonction, envoie les e-mails."
+  - where: Moteurs de règles, tarification
+    how: "Le calcul de prix ou d'éligibilité reçoit toutes ses données en paramètre, y compris la date du jour."
+  - where: Haskell
+    how: "Le système de types sépare les deux : une fonction qui fait des entrées-sorties a le type `IO`, et le code pur ne peut pas l'appeler."
+related:
+  - { id: hexagonal, rel: combined-with, note: "Seemann montre qu'une architecture fonctionnelle aboutit naturellement à des ports et adaptateurs" }
+  - { id: unidirectional-data-flow, rel: combined-with, note: "le reducer ou l'update d'Elm est un cœur fonctionnel, le runtime sa coquille" }
+  - { id: separation-of-concerns, rel: specializes, note: "on sépare décider et agir" }
+  - { id: command, rel: combined-with, note: "le cœur renvoie des décisions sous forme de valeurs, que la coquille exécute" }
+  - { id: clean, rel: alternative, note: "même but (un métier testable sans infrastructure), atteint par des valeurs plutôt que par des interfaces" }
+  - { id: dependency-injection, rel: alternative, note: "au lieu d'injecter une horloge ou un dépôt, on passe directement les valeurs lues" }
+sources: [bernhardt-2012-fcis, bernhardt-2012-boundaries, seemann-2020-impureim, seemann-2016-functional-ports-adapters]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : relancer les factures impayées
+
+Chaque matin, une tâche envoie des relances : une première 7 jours après l'échéance, une deuxième à 14 jours, une troisième à 21, puis plus rien. Première version, celle qu'on écrit naturellement :
+
+```python title="reminders.py"
+def send_reminders(db, mailer):
+    for invoice in db.unpaid_invoices():
+        if invoice.reminders_sent >= 3:
+            continue
+        overdue = (date.today() - invoice.due).days
+        if overdue >= 7 * (invoice.reminders_sent + 1):
+            level = invoice.reminders_sent + 1
+            mailer.send(invoice.customer_email, template=f"relance-{level}")
+            db.mark_reminded(invoice.id, level)
+```
+
+La règle (« 7 jours par relance, 3 au plus ») est noyée entre une lecture en base, l'horloge système et un envoi d'e-mail. Pour la tester, il faut un faux `db`, un faux `mailer` et une date figée, puis vérifier les appels faits aux mocks.
+
+## La solution : décider avec des valeurs, agir dans la coquille
+
+Gary Bernhardt (2012) décrit un client Twitter dont le cœur est purement fonctionnel, entouré d'une **coquille impérative** qui manipule l'entrée, la sortie, la base et le réseau, à partir des valeurs produites par le cœur. Il en tire deux effets : le cœur se teste très facilement, souvent sans aucune doublure, et la coquille contient peu de conditions.
+
+Mark Seemann (2020) en donne la forme la plus simple, le « sandwich impur-pur-impur » :
+
+1. **Lire** les données depuis les sources impures.
+2. **Appeler** une fonction pure avec ces données.
+3. **Modifier** l'état (base, interface, messages) selon ce que la fonction a renvoyé.
+
+<Tabs>
+<TabItem label="Le cœur">
+
+```python title="reminders/core.py"
+from dataclasses import dataclass
+from datetime import date
+
+
+@dataclass(frozen=True)
+class Invoice:
+    id: str
+    customer_email: str
+    due: date
+    reminders_sent: int
+
+
+@dataclass(frozen=True)
+class SendReminder:
+    invoice_id: str
+    to: str
+    level: int
+
+
+def reminders_to_send(invoices: list[Invoice], today: date) -> list[SendReminder]:
+    """Des valeurs en entrée, des décisions en sortie. Aucune entrée-sortie."""
+    actions = []
+    for invoice in invoices:
+        if invoice.reminders_sent >= 3:
+            continue
+        if (today - invoice.due).days >= 7 * (invoice.reminders_sent + 1):
+            level = invoice.reminders_sent + 1
+            actions.append(SendReminder(invoice.id, invoice.customer_email, level))
+    return actions
+```
+
+La date du jour est un **paramètre**. Le résultat n'est pas « envoyer un e-mail », c'est une liste de décisions.
+
+</TabItem>
+<TabItem label="La coquille">
+
+```python title="reminders/shell.py"
+from datetime import date
+
+from reminders.core import reminders_to_send
+
+
+def run(db, mailer) -> None:
+    invoices = db.unpaid_invoices()                    # 1. lire
+    actions = reminders_to_send(invoices, date.today())  # 2. décider
+    for action in actions:                             # 3. agir
+        mailer.send(action.to, template=f"relance-{action.level}")
+        db.mark_reminded(action.invoice_id, action.level)
+```
+
+Aucune condition métier : la coquille lit, transmet et exécute.
+
+</TabItem>
+<TabItem label="Le test">
+
+```python title="test_core.py"
+from datetime import date
+
+from reminders.core import Invoice, SendReminder, reminders_to_send
+
+
+def test_deuxieme_relance_a_14_jours():
+    invoice = Invoice("F1", "ada@example.com", due=date(2027, 1, 1), reminders_sent=1)
+
+    assert reminders_to_send([invoice], today=date(2027, 1, 15)) == [
+        SendReminder("F1", "ada@example.com", level=2)
+    ]
+
+
+def test_plus_rien_apres_trois_relances():
+    invoice = Invoice("F1", "ada@example.com", due=date(2026, 1, 1), reminders_sent=3)
+
+    assert reminders_to_send([invoice], today=date(2027, 1, 1)) == []
+```
+
+Pas de mock, pas d'horloge figée : on compare des valeurs.
+
+</TabItem>
+</Tabs>
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+// Cœur : pur, testé avec des valeurs
+fonction décider(données, maintenant) → décisions
+    // ni base, ni réseau, ni horloge : tout arrive en paramètre
+
+// Coquille : lit, délègue, exécute
+fonction exécuter()
+    données ← lire depuis la base
+    pour chaque décision dans décider(données, horloge.maintenant())
+        appliquer(décision)     // écrire, envoyer, afficher
+```
+
+</div>
+
+## Dans les autres langages
+
+La forme reste la même partout. Ce qui change, c'est ce que le langage garantit.
+
+- **TypeScript, Java** : rien n'empêche le cœur d'appeler `Date.now()` ou la base. C'est une discipline, que l'on peut aider en plaçant le cœur dans un module qui n'importe aucun client technique (voir <Ref id="module-boundaries" />). Les `record` Java et les types `readonly` en TypeScript rendent les valeurs immuables.
+- **Rust** : une fonction qui reçoit `&[Invoice]` et renvoie un `Vec<SendReminder>` ne peut rien modifier de ce qu'on lui prête. Le compilateur garantit une partie de la pureté.
+- **Haskell** : la séparation est dans le type. Une fonction qui fait des entrées-sorties renvoie un `IO`, et le code pur ne peut pas l'exécuter.
+
+## Le lien avec les architectures en couches
+
+Seemann (2016) observe qu'une architecture fonctionnelle tend naturellement vers les ports et adaptateurs : le code pur ne peut pas appeler le code impur, donc les dépendances vont d'elles-mêmes de l'extérieur vers le cœur. C'est la règle de l'<Ref id="hexagonal" />, obtenue sans interface ni injection : on passe directement les **valeurs** lues, au lieu d'injecter un dépôt ou une horloge.
+
+Les deux se combinent bien : un cas d'usage hexagonal peut lui-même être un petit sandwich (lire par les ports, décider avec une fonction pure, écrire par les ports).
+
+## Compromis
+
+- **Gagné** : une logique testable avec des valeurs, rapide et lisible, sans maintenance de mocks. Une coquille si simple qu'elle se vérifie à la lecture, ou par quelques tests d'intégration.
+- **Payé** : il faut tout lire **avant** de décider. Si la décision a besoin d'une donnée qu'on ne connaît qu'après une première décision, il faut plusieurs sandwichs successifs.
+- **Limite** : quand les allers-retours entre lecture et décision se multiplient, la coquille se remplit de conditions. On découpe alors en étapes, ou l'on décrit les effets comme des valeurs, à la manière d'Elm et de Redux.
+
+## Pièges courants
+
+- **L'horloge cachée.** Un `date.today()` dans le cœur, et il redevient impur : le test passe aujourd'hui et échoue demain. Le temps, le hasard et les identifiants générés sont des entrées, passées par la coquille.
+- **Une coquille qui décide.** « Si le client est premium, ne pas relancer » ajouté dans la boucle de la coquille. La règle échappe aux tests. Toute condition métier va dans le cœur.
+- **Tout charger pour tout décider.** Lire toutes les factures de l'entreprise pour en relancer dix. La coquille peut filtrer côté base (factures impayées, échues), tant que la règle elle-même reste dans le cœur.
+- **Confondre avec « tout en fonctionnel ».** Le pattern n'exige pas un langage fonctionnel, ni d'abandonner les objets. Il demande seulement que les décisions ne fassent pas d'entrées-sorties.

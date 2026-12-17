@@ -1912,3 +1912,28 @@ ddd-crew-context-mapping:
   author: DDD Crew
   url: https://github.com/ddd-crew/context-mapping
   type: doc
+bernhardt-2012-fcis:
+  title: "Functional Core, Imperative Shell (screencast)"
+  author: Gary Bernhardt
+  year: 2012
+  url: https://www.destroyallsoftware.com/screencasts/catalog/functional-core-imperative-shell
+  type: talk
+  origin: true
+bernhardt-2012-boundaries:
+  title: Boundaries (SCNA 2012)
+  author: Gary Bernhardt
+  year: 2012
+  url: https://www.destroyallsoftware.com/talks/boundaries
+  type: talk
+seemann-2020-impureim:
+  title: Impureim sandwich
+  author: Mark Seemann
+  year: 2020
+  url: https://blog.ploeh.dk/2020/03/02/impureim-sandwich/
+  type: article
+seemann-2016-functional-ports-adapters:
+  title: Functional architecture is Ports and Adapters
+  author: Mark Seemann
+  year: 2016
+  url: https://blog.ploeh.dk/2016/03/18/functional-architecture-is-ports-and-adapters/
+  type: article
