@@ -2403,3 +2403,11 @@ azure-event-sourcing:
   url: https://learn.microsoft.com/en-us/azure/architecture/patterns/event-sourcing
   type: doc
   note: Stockage en ajout seul, événements immuables, instantanés tous les N événements
+brooker-2015-backoff-jitter:
+  title: Exponential Backoff And Jitter
+  author: Marc Brooker (AWS Architecture Blog)
+  year: 2015
+  url: https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
+  type: article
+  origin: true
+  note: Full, Equal et Decorrelated Jitter comparés ; « The solution isn't to remove backoff. It's to add jitter »

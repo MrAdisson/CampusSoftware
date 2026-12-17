@@ -413,6 +413,18 @@
       "lang": "python",
       "title": "booking_events.py",
       "to": "python/snippets/event_sourcing/booking_events.py"
+    },
+    {
+      "fiche": "system/resilience/retry",
+      "lang": "ts",
+      "title": "retry.ts",
+      "to": "ts/src/snippets/retry/retry.ts"
+    },
+    {
+      "fiche": "system/resilience/retry",
+      "lang": "python",
+      "title": "retry.py",
+      "to": "python/snippets/retry/retry.py"
     }
   ]
 }

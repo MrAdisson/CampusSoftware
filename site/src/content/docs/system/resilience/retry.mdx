@@ -1,0 +1,187 @@
+---
+title: Retry (backoff & jitter)
+description: "Réessayer automatiquement un appel qui a échoué pour une raison passagère, en attendant de plus en plus longtemps entre les tentatives (backoff) et en ajoutant du hasard à cette attente (jitter), avec un nombre de tentatives limité."
+aka: [Nouvelles tentatives, Retry, Backoff exponentiel, Jitter]
+tldr: "Une erreur réseau ou un 503 passent souvent d'eux-mêmes : on réessaie. Mais pas tout de suite, ni tous en même temps : on double l'attente à chaque essai, on la tire au hasard sous ce plafond, et on s'arrête après quelques tentatives. On ne réessaie que ce qui peut réussir la fois suivante, et ce qu'on peut rejouer sans danger."
+signals:
+  - "Des erreurs passagères (délai dépassé, 503, connexion coupée) font échouer des opérations qui auraient réussi une seconde plus tard"
+  - "Après une panne du fournisseur, tous les clients réessaient en même temps et le font retomber"
+  - "Une boucle de nouvelles tentatives sans attente ni limite"
+useWhen:
+  - "Appels réseau vers un service ou une base qui connaît des erreurs passagères"
+  - "Opérations idempotentes, ou rendues idempotentes (clé d'idempotence)"
+  - "En complément d'un délai d'expiration sur chaque tentative"
+avoidWhen:
+  - "Les erreurs définitives : 400, 401, 404, règle métier refusée. Réessayer ne changera rien"
+  - "Une opération non idempotente sans clé d'idempotence : la réessayer peut la faire deux fois (double paiement)"
+  - "À chaque couche de la pile en même temps : les tentatives se multiplient entre elles"
+contexts: [backend, frontend, mobile]
+seenIn:
+  - where: AWS
+    how: "Marc Brooker (2015) compare plusieurs façons d'ajouter du hasard ; le « Full Jitter » sert depuis de base aux bibliothèques clientes d'Amazon, selon la mise à jour de 2023 de l'article."
+  - where: Bibliothèques de résilience
+    how: "Resilience4j (Java), Polly (.NET), tenacity (Python), p-retry (Node) fournissent backoff, jitter et filtres d'erreurs."
+  - where: SDK des clouds
+    how: "Les SDK clients intègrent des nouvelles tentatives avec backoff exponentiel pour les erreurs passagères."
+tradeoffs:
+  fault_isolation: 3
+  data_consistency: 3
+  simplicity: 4
+  performance: 3
+related:
+  - { id: idempotency, rel: combined-with, note: "sans idempotence, une nouvelle tentative peut répéter un effet (double paiement)" }
+  - { id: circuit-breaker, rel: combined-with, note: "quand le service est vraiment en panne, on arrête de réessayer pendant un temps" }
+  - { id: timeout, rel: combined-with, note: "chaque tentative a son délai, et l'ensemble aussi" }
+  - { id: fallacies-of-distributed-computing, rel: part-of, note: "le réseau n'est pas fiable : il faut prévoir l'échec et la répétition" }
+  - { id: decorator, rel: combined-with, note: "la logique de nouvelle tentative s'enroule autour de l'appel sans le modifier" }
+  - { id: delivery-semantics, rel: combined-with, note: "réessayer fait passer de « au plus une fois » à « au moins une fois »" }
+sources: [brooker-2015-backoff-jitter, aws-builders-timeouts-retries, aws-builders-idempotent-apis]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : l'erreur qui passe toute seule
+
+L'hôtel prélève les acomptes chez un prestataire de paiement. Quelques fois par jour, l'API répond `503 Service Unavailable` ou la connexion expire ; une seconde plus tard, le même appel réussit. Sans nouvelle tentative, la réservation échoue pour rien.
+
+La première correction naïve aggrave les choses :
+
+```ts title="naive-retry.ts"
+while (true) {
+  try { return await payments.charge(bookingId, amount); }
+  catch { /* on réessaie tout de suite, indéfiniment */ }
+}
+```
+
+Le jour où le prestataire tombe vraiment, chaque client le bombarde en boucle ; quand il redémarre, tous les clients reviennent à la même milliseconde et le refont tomber.
+
+## La solution : attendre de plus en plus, au hasard, et pas indéfiniment
+
+Quatre règles :
+
+1. **Ne réessayer que l'erreur passagère** : délai dépassé, connexion coupée, `429`, `503`. Pas un `400` ni un refus métier.
+2. **Backoff exponentiel** : l'attente double à chaque tentative (100 ms, 200 ms, 400 ms…), avec un plafond.
+3. **Jitter** : on tire l'attente au hasard sous ce plafond, pour que les clients ne réessaient pas tous en même temps. Marc Brooker (AWS, 2015) : la solution n'est pas de supprimer le backoff, c'est d'**ajouter du hasard**. Il compare plusieurs variantes et retient le « Full Jitter » : une attente tirée uniformément entre 0 et le plafond exponentiel.
+4. **Un nombre limité de tentatives**, puis on abandonne et on remonte l'erreur.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+pour tentative de 0 à max - 1
+    essayer : retourner appel()
+    sur erreur
+        si erreur définitive ou dernière tentative : relancer
+        plafond ← min(attenteMax, base × 2^tentative)
+        attendre(hasard entre 0 et plafond)   // Full Jitter
+```
+
+</div>
+
+## Code
+
+L'horloge et le hasard sont injectés : le test vérifie les attentes sans attendre vraiment.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="retry.ts"
+export type RetryOptions = {
+  maxAttempts: number;
+  baseMs: number;
+  maxDelayMs: number;
+  isRetryable: (error: unknown) => boolean;
+  sleep?: (ms: number) => Promise<void>;
+  random?: () => number;
+};
+
+export async function retry<T>(call: () => Promise<T>, o: RetryOptions): Promise<T> {
+  const sleep = o.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const random = o.random ?? Math.random;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await call();
+    } catch (error) {
+      if (!o.isRetryable(error) || attempt + 1 >= o.maxAttempts) throw error;
+      const cap = Math.min(o.maxDelayMs, o.baseMs * 2 ** attempt);
+      await sleep(Math.floor(random() * cap)); // Full Jitter : entre 0 et le plafond
+    }
+  }
+}
+```
+
+```ts title="charge-deposit.ts"
+const TRANSIENT = new Set([408, 429, 502, 503, 504]);
+
+await retry(() => payments.charge(bookingId, amountCents, { idempotencyKey: bookingId }), {
+  maxAttempts: 4,
+  baseMs: 100,
+  maxDelayMs: 2_000,
+  isRetryable: (e) => e instanceof HttpError && TRANSIENT.has(e.status),
+});
+```
+
+La clé d'idempotence (`idempotencyKey`) permet au prestataire de reconnaître une tentative répétée : la deuxième requête ne prélève pas une seconde fois.
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="retry.py"
+import random
+import time
+from collections.abc import Callable
+
+
+def retry[T](
+    call: Callable[[], T],
+    *,
+    max_attempts: int,
+    base_s: float,
+    max_delay_s: float,
+    is_retryable: Callable[[Exception], bool],
+    sleep: Callable[[float], None] = time.sleep,
+    rand: Callable[[], float] = random.random,
+) -> T:
+    attempt = 0
+    while True:
+        try:
+            return call()
+        except Exception as error:
+            if not is_retryable(error) or attempt + 1 >= max_attempts:
+                raise
+            cap = min(max_delay_s, base_s * 2**attempt)
+            sleep(rand() * cap)  # Full Jitter
+            attempt += 1
+```
+
+En production, une bibliothèque comme tenacity fournit la même chose, avec plus d'options ; l'important est de savoir ce qu'on lui demande.
+
+</TabItem>
+</Tabs>
+
+## Les limites que rappelle AWS
+
+La Builders' Library d'Amazon (*Timeouts, retries, and backoff with jitter*) ajoute des règles d'exploitation :
+
+- **Les nouvelles tentatives sont égoïstes** : elles demandent plus de ressources à un service peut-être déjà en difficulté.
+- **Réessayer à un seul endroit de la pile.** Si le client, la passerelle et le service réessaient chacun trois fois, une requête peut en produire 27 sur la base.
+- **Limiter localement** le volume de nouvelles tentatives, par exemple avec un seau à jetons : quand trop d'appels échouent, on arrête de réessayer.
+- **Des API idempotentes** quand l'effet d'un appel répété est indésirable : les lectures le sont en général, les créations pas toujours.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : les erreurs passagères disparaissent pour l'utilisateur ; le service en difficulté n'est pas achevé par une avalanche de tentatives synchronisées.
+- **Payé** : des latences plus longues dans les cas d'erreur ; une charge supplémentaire sur le service appelé ; l'obligation de rendre les opérations idempotentes.
+- **Limite** : la nouvelle tentative traite les pannes courtes. Une panne longue demande d'arrêter d'essayer (<Ref id="circuit-breaker" />) et un comportement dégradé.
+
+## Pièges courants
+
+- **Réessayer un paiement sans clé d'idempotence.** Le premier appel a abouti mais la réponse s'est perdue ; la nouvelle tentative prélève une seconde fois. Voir <Ref id="idempotency" />.
+- **Le backoff sans jitter.** Tous les clients attendent exactement 100, 200, 400 ms : ils reviennent ensemble, par vagues. Le hasard étale la charge.
+- **Des tentatives à chaque couche.** Le SDK réessaie déjà, la bibliothèque HTTP aussi, et le code métier ajoute sa boucle. On choisit un seul endroit.
+- **Pas de délai sur chaque tentative.** Une tentative qui pend deux minutes bloque tout ; chaque essai a son délai (<Ref id="timeout" />), et l'ensemble a une limite de temps.
+- **Réessayer les erreurs définitives.** Un `400 Bad Request` réessayé quatre fois reste un `400`, après quelques secondes perdues.
