@@ -1,0 +1,292 @@
+---
+title: Specification
+description: "Un objet qui encapsule une règle métier sous forme de prédicat (« ce candidat satisfait-il le critère ? »), nommé dans la langue du domaine et combinable avec et, ou, non."
+aka: [Spécification, Specification pattern]
+tldr: "On sort la règle (« une réservation est annulable gratuitement si… ») de l'endroit qui l'utilise, on lui donne un nom, et on la réutilise pour valider un objet, filtrer une liste ou construire une requête. Les règles se composent : `confirmée et tarifFlexible et arrivéeDansPlusDe48h`."
+signals:
+  - "La même condition à rallonge recopiée dans un contrôleur, un traitement planifié et une requête SQL"
+  - "Un `if` de cinq conditions que personne n'ose modifier, sans nom pour dire ce qu'il vérifie"
+  - "Les experts du métier parlent d'un critère (« client éligible », « réservation remboursable ») qui n'existe nulle part dans le code"
+  - "Des écrans de recherche où l'utilisateur combine des filtres"
+useWhen:
+  - "Une règle de sélection ou d'éligibilité sert à plusieurs endroits : valider, filtrer, interroger la base"
+  - "Les règles se combinent et varient (offres, éligibilité, segments de clients, filtres de recherche)"
+  - "On veut nommer et tester une règle à part, avec des exemples"
+avoidWhen:
+  - "Une condition simple utilisée une seule fois : un `if` lisible ou une méthode de l'entité (`booking.isRefundable()`) suffit"
+  - "Construire un mini-framework de spécifications (une classe par critère, un visiteur pour le SQL) pour trois filtres"
+  - "Filtrer en mémoire des milliers de lignes qu'on aurait pu sélectionner en base"
+contexts: [backend, frontend]
+seenIn:
+  - where: Spring Data JPA
+    how: "`Specification<T>` : un prédicat de la Criteria API, combinable avec `and` et `or`, passé à un dépôt qui étend `JpaSpecificationExecutor`. La documentation cite Evans comme origine."
+  - where: Java
+    how: "`java.util.function.Predicate` a déjà `and`, `or`, `negate` et `Predicate.not` : c'est la forme minimale du pattern."
+  - where: Python
+    how: "Les opérateurs `&`, `|` et `~` se redéfinissent (`__and__`, `__or__`, `__invert__`) pour écrire `confirmed & flexible_rate`."
+  - where: Moteurs de règles, segments marketing
+    how: "Des critères nommés et combinés pour décider qui reçoit une offre ou un traitement."
+tradeoffs:
+  readability: 4
+  testability: 5
+  flexibility: 4
+  simplicity: 3
+  performance: 3
+related:
+  - { id: composite, rel: specializes, note: "« et », « ou », « non » forment un arbre de spécifications : un composite" }
+  - { id: interpreter, rel: confused-with, note: "un arbre de spécifications est une petite grammaire booléenne ; l'Interpreter en est la forme générale" }
+  - { id: repository, rel: combined-with, note: "le dépôt reçoit une spécification et la traduit en requête" }
+  - { id: query-object, rel: alternative, note: "un objet qui représente une requête de base, sans prétention d'être une règle métier" }
+  - { id: strategy, rel: confused-with, note: "une stratégie fait un calcul interchangeable ; une spécification répond oui ou non" }
+  - { id: value-object, rel: combined-with, note: "une spécification est immuable et sans identité : c'est une valeur" }
+sources: [evans-fowler-1998-specifications, evans-ddd-book, spring-data-jpa-specifications, java-predicate, python-datamodel-operators]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : une règle recopiée trois fois
+
+Un hôtel offre l'annulation gratuite si la réservation est confirmée, à tarif flexible, et que l'arrivée est dans plus de 48 heures. Cette règle sert à trois endroits :
+
+- le bouton « Annuler gratuitement » (faut-il l'afficher ?) ;
+- le remboursement, au moment de l'annulation (a-t-on le droit ?) ;
+- le tableau de bord de l'équipe, qui liste les réservations encore remboursables.
+
+Elle finit écrite trois fois : un `if` dans le contrôleur, un autre dans le service de remboursement, une clause `WHERE` dans la requête du tableau de bord. Le jour où le délai passe à 72 heures, on en modifie deux.
+
+## La solution : nommer la règle, et la réutiliser
+
+Evans et Fowler (*Specifications*, 1998) : séparer **l'énoncé de ce qui correspond** de l'objet qu'on teste. Une spécification sait dire si un candidat satisfait ses critères, avec une méthode `isSatisfiedBy(candidat)` qui renvoie vrai ou faux. Ils lui donnent trois usages :
+
+| Usage | La question | Dans l'exemple |
+|---|---|---|
+| **Validation** | cet objet convient-il ? | peut-on rembourser cette réservation ? |
+| **Sélection** | lesquels conviennent ? | les réservations encore remboursables |
+| **Construction sur mesure** | que faut-il construire pour convenir ? | (plus rare) une offre qui répond à une demande |
+
+Les spécifications se **composent** : une règle complexe est un assemblage de règles simples, chacune nommée.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+spécification Confirmée(r)       = r.statut = confirmée
+spécification TarifFlexible(r)   = r.tarif = flexible
+spécification ArrivéeAprès(d)(r) = r.arrivée ≥ d
+
+annulationGratuite(maintenant) =
+    Confirmée et TarifFlexible
+    et ArrivéeAprès(maintenant + 48 h)
+
+// validation
+si non annulationGratuite(maintenant)(résa) : refuser
+// sélection
+réservations.filtrer(annulationGratuite(maintenant))
+```
+
+</div>
+
+## Code
+
+La forme la plus simple est un **prédicat** : une fonction qui prend un candidat et renvoie un booléen, plus de quoi les combiner. Chaque langage a son idiome.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="booking-specs.ts"
+export type Spec<T> = (candidate: T) => boolean;
+
+export const and = <T>(...specs: Spec<T>[]): Spec<T> => (c) => specs.every((s) => s(c));
+export const or = <T>(...specs: Spec<T>[]): Spec<T> => (c) => specs.some((s) => s(c));
+export const not = <T>(spec: Spec<T>): Spec<T> => (c) => !spec(c);
+
+export type Booking = {
+  status: "confirmed" | "cancelled";
+  rate: "flexible" | "non-refundable";
+  checkIn: Date;
+};
+
+const HOUR_MS = 3_600_000;
+
+export const isConfirmed: Spec<Booking> = (b) => b.status === "confirmed";
+export const hasFlexibleRate: Spec<Booking> = (b) => b.rate === "flexible";
+export const arrivesAfter = (limit: Date): Spec<Booking> => (b) => b.checkIn >= limit;
+
+export const freeCancellation = (now: Date): Spec<Booking> =>
+  and(isConfirmed, hasFlexibleRate, arrivesAfter(new Date(now.getTime() + 48 * HOUR_MS)));
+```
+
+Usage : `freeCancellation(now)(booking)` pour valider, `bookings.filter(freeCancellation(now))` pour sélectionner.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="Booking.java"
+public record Booking(Status status, Rate rate, Instant checkIn) {
+    public enum Status { CONFIRMED, CANCELLED }
+
+    public enum Rate { FLEXIBLE, NON_REFUNDABLE }
+}
+```
+
+```java title="BookingSpecs.java"
+public final class BookingSpecs {
+    private BookingSpecs() {}
+
+    public static Predicate<Booking> confirmed() {
+        return b -> b.status() == Booking.Status.CONFIRMED;
+    }
+
+    public static Predicate<Booking> flexibleRate() {
+        return b -> b.rate() == Booking.Rate.FLEXIBLE;
+    }
+
+    public static Predicate<Booking> arrivesAfter(Instant limit) {
+        return b -> !b.checkIn().isBefore(limit);
+    }
+
+    public static Predicate<Booking> freeCancellation(Instant now) {
+        return confirmed().and(flexibleRate()).and(arrivesAfter(now.plus(Duration.ofHours(48))));
+    }
+}
+```
+
+`java.util.function.Predicate` fournit déjà `and`, `or` et `negate` : inutile d'écrire une interface `Specification` à la main.
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="booking_specs.py"
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+
+class Spec[T]:
+    def __init__(self, test: Callable[[T], bool]) -> None:
+        self._test = test
+
+    def __call__(self, candidate: T) -> bool:
+        return self._test(candidate)
+
+    def __and__(self, other: "Spec[T]") -> "Spec[T]":
+        return Spec(lambda c: self(c) and other(c))
+
+    def __or__(self, other: "Spec[T]") -> "Spec[T]":
+        return Spec(lambda c: self(c) or other(c))
+
+    def __invert__(self) -> "Spec[T]":
+        return Spec(lambda c: not self(c))
+
+
+@dataclass(frozen=True)
+class Booking:
+    status: str
+    rate: str
+    check_in: datetime
+
+
+confirmed = Spec[Booking](lambda b: b.status == "confirmed")
+flexible_rate = Spec[Booking](lambda b: b.rate == "flexible")
+
+
+def arrives_after(limit: datetime) -> Spec[Booking]:
+    return Spec(lambda b: b.check_in >= limit)
+
+
+def free_cancellation(now: datetime) -> Spec[Booking]:
+    return confirmed & flexible_rate & arrives_after(now + timedelta(hours=48))
+```
+
+Les opérateurs `&`, `|` et `~` redéfinis donnent une écriture proche de la règle : `confirmed & flexible_rate`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="booking_specs.rs"
+use std::time::{Duration, SystemTime};
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Status {
+    Confirmed,
+    Cancelled,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Rate {
+    Flexible,
+    NonRefundable,
+}
+
+pub struct Booking {
+    pub status: Status,
+    pub rate: Rate,
+    pub check_in: SystemTime,
+}
+
+pub fn and<T>(a: impl Fn(&T) -> bool, b: impl Fn(&T) -> bool) -> impl Fn(&T) -> bool {
+    move |c| a(c) && b(c)
+}
+
+pub fn confirmed(b: &Booking) -> bool {
+    b.status == Status::Confirmed
+}
+
+pub fn flexible_rate(b: &Booking) -> bool {
+    b.rate == Rate::Flexible
+}
+
+pub fn arrives_after(limit: SystemTime) -> impl Fn(&Booking) -> bool {
+    move |b| b.check_in >= limit
+}
+
+pub fn free_cancellation(now: SystemTime) -> impl Fn(&Booking) -> bool {
+    let limit = now + Duration::from_secs(48 * 3600);
+    and(and(confirmed, flexible_rate), arrives_after(limit))
+}
+```
+
+Des fonctions et des fermetures : `and` renvoie une nouvelle fermeture, sans allocation ni appel dynamique. `bookings.iter().filter(|b| spec(b))` sélectionne.
+
+</TabItem>
+</Tabs>
+
+## La même règle en base
+
+Filtrer en mémoire suppose d'avoir tout chargé. Pour sélectionner en base, la spécification doit se traduire en requête. Spring Data JPA propose exactement cela, et sa documentation cite le livre d'Evans comme origine :
+
+```java title="BookingQueries.java"
+public interface BookingRepository
+        extends JpaRepository<BookingEntity, UUID>, JpaSpecificationExecutor<BookingEntity> {}
+
+public final class BookingQueries {
+    public static Specification<BookingEntity> freeCancellation(Instant now) {
+        return (root, query, cb) -> cb.and(
+            cb.equal(root.get("status"), Status.CONFIRMED),
+            cb.equal(root.get("rate"), Rate.FLEXIBLE),
+            cb.greaterThanOrEqualTo(root.<Instant>get("checkIn"), now.plus(Duration.ofHours(48))));
+    }
+}
+
+// bookingRepository.findAll(BookingQueries.freeCancellation(Instant.now()));
+```
+
+Le prix : la règle existe alors **deux fois**, en Java pour la mémoire et en Criteria API pour la base. On garde les deux côte à côte, et un même jeu de cas de test vérifie les deux.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : la règle a un nom dans la langue du métier ; elle est écrite une fois, testée seule, et réutilisée pour valider et pour sélectionner ; les combinaisons se lisent comme la phrase du métier.
+- **Payé** : une abstraction de plus pour une condition ; et, dès qu'il faut interroger la base, une traduction de la règle à maintenir à côté.
+- **Limite** : Evans et Fowler décrivent aussi la **subsomption** (savoir si une spécification en implique une autre). C'est puissant, mais rarement nécessaire : on commence par de simples prédicats combinables.
+
+## Pièges courants
+
+- **Le framework de spécifications.** Une classe `AndSpecification`, `OrSpecification`, `NotSpecification`, une classe par critère, un visiteur pour générer le SQL, pour trois filtres. Un prédicat et trois fonctions de combinaison suffisent longtemps.
+- **Tout filtrer en mémoire.** `findAll().filter(spec)` charge la table entière. Dès que le volume compte, la sélection se fait en base (requête, `Specification` JPA).
+- **Deux versions qui divergent.** La règle en mémoire et la requête SQL évoluent séparément, et le bouton « Annuler gratuitement » s'affiche pour une réservation que le tableau de bord ne liste pas. Un test commun les garde alignées.
+- **L'ORM dans le domaine.** Une `Specification` JPA dépend de la Criteria API : elle a sa place dans l'infrastructure ou derrière le dépôt, pas au cœur du modèle.
+- **Confondre avec une <Ref id="strategy" />.** Une stratégie calcule quelque chose de différent selon la variante ; une spécification ne fait que répondre oui ou non.

@@ -2153,3 +2153,27 @@ spring-service-annotation:
   url: https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/stereotype/Service.html
   type: doc
   note: Cite la définition d'Evans ; peut aussi désigner une façade métier
+evans-fowler-1998-specifications:
+  title: Specifications
+  author: Eric Evans, Martin Fowler
+  year: 1998
+  url: https://martinfowler.com/apsupp/spec.pdf
+  type: article
+  origin: true
+  note: isSatisfiedBy ; trois usages (sélection, validation, construction sur mesure) ; subsomption, spécifications composites
+spring-data-jpa-specifications:
+  title: Specifications (Spring Data JPA)
+  author: Spring
+  url: https://docs.spring.io/spring-data/jpa/reference/jpa/specifications.html
+  type: doc
+  note: Prédicat de la Criteria API, JpaSpecificationExecutor ; « based on the concept of a specification from Eric Evans' book »
+java-predicate:
+  title: "Interface Predicate<T> (Java SE 21)"
+  author: Oracle
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/function/Predicate.html
+  type: doc
+python-datamodel-operators:
+  title: "Data model : Emulating numeric types (Python)"
+  author: Python Software Foundation
+  url: https://docs.python.org/3/reference/datamodel.html#emulating-numeric-types
+  type: doc

@@ -95,3 +95,21 @@ fn domain_service_devis() {
         1_800
     );
 }
+
+#[test]
+fn specification_annulation_gratuite() {
+    use super::specification::{Booking, Rate, Status, free_cancellation};
+    use std::time::Duration;
+    let now = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
+    let at = |h: u64| now + Duration::from_secs(h * 3600);
+    let b = |status, rate, h| Booking {
+        status,
+        rate,
+        check_in: at(h),
+    };
+    let spec = free_cancellation(now);
+    assert!(spec(&b(Status::Confirmed, Rate::Flexible, 48)));
+    assert!(!spec(&b(Status::Confirmed, Rate::Flexible, 47)));
+    assert!(!spec(&b(Status::Confirmed, Rate::NonRefundable, 100)));
+    assert!(!spec(&b(Status::Cancelled, Rate::Flexible, 100)));
+}
