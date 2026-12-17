@@ -389,6 +389,18 @@
       "lang": "python",
       "title": "outbox.py",
       "to": "python/snippets/outbox/outbox.py"
+    },
+    {
+      "fiche": "system/data/saga",
+      "lang": "ts",
+      "title": "saga.ts",
+      "to": "ts/src/snippets/saga/saga.ts"
+    },
+    {
+      "fiche": "system/data/saga",
+      "lang": "python",
+      "title": "saga.py",
+      "to": "python/snippets/saga/saga.py"
     }
   ]
 }

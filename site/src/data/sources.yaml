@@ -2362,3 +2362,22 @@ angular-injector:
   author: Angular
   url: https://angular.dev/api/core/Injector
   type: doc
+garcia-molina-salem-1987-sagas:
+  title: Sagas
+  author: Hector Garcia-Molina, Kenneth Salem (SIGMOD '87)
+  year: 1987
+  url: https://www.cs.cornell.edu/andru/cs711/2002fa/reading/sagas.pdf
+  type: article
+  origin: true
+  note: Une transaction longue écrite comme une suite de transactions, avec transactions de compensation
+richardson-saga:
+  title: "Pattern: Saga"
+  author: Chris Richardson (microservices.io)
+  url: https://microservices.io/patterns/data/saga.html
+  type: doc
+  note: Chorégraphie ou orchestration ; pas de rollback automatique ; pas d'isolation, contre-mesures
+temporal-saga:
+  title: Saga Pattern Made Easy
+  author: Temporal
+  url: https://temporal.io/blog/saga-pattern-made-easy
+  type: article

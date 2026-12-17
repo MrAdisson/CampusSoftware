@@ -1,0 +1,216 @@
+---
+title: Saga
+description: "Une opération qui s'étend sur plusieurs services, découpée en une suite de transactions locales : si une étape échoue, des transactions de compensation annulent les effets des étapes déjà faites."
+aka: [Saga pattern, Transaction longue compensée]
+tldr: "Pas de transaction commune entre trois services. On enchaîne trois transactions locales (bloquer la chambre, prélever l'acompte, créditer les points), chacune avec son « annulation » métier. Si le paiement échoue, on libère la chambre. Coordination par un orchestrateur, ou par des événements (chorégraphie). Il n'y a pas d'isolation : les états intermédiaires sont visibles."
+signals:
+  - "Une opération métier écrit dans plusieurs services ou plusieurs bases"
+  - "Un échec au milieu laisse des données incohérentes (chambre bloquée sans paiement, paiement sans réservation)"
+  - "On cherche une « transaction distribuée » entre microservices"
+useWhen:
+  - "Une opération métier qui traverse plusieurs services, chacun avec sa base"
+  - "Chaque étape a une annulation métier possible (libérer, rembourser, débiter)"
+  - "Un délai d'incohérence de quelques secondes est acceptable pour le métier"
+avoidWhen:
+  - "Tout est dans une seule base : une transaction ordinaire est plus simple et isolée"
+  - "Une étape ne peut pas être compensée (un e-mail envoyé, une marchandise expédiée) et doit pourtant pouvoir être annulée : il faut la placer en dernier, ou revoir le découpage"
+  - "Le découpage en services est récent et les sagas se multiplient : c'est peut-être le signe que les frontières sont mal placées"
+contexts: [backend]
+seenIn:
+  - where: Garcia-Molina et Salem (1987)
+    how: "L'article d'origine : une transaction longue découpée en une suite de transactions, avec des transactions de compensation pour réparer une exécution partielle."
+  - where: Moteurs de workflow
+    how: "Temporal présente la saga comme un de ses cas d'usage : le workflow enregistre son avancement et exécute les compensations après un échec."
+  - where: microservices.io
+    how: "Chris Richardson en fait le pattern de référence pour garder la cohérence entre services sans transaction distribuée."
+tradeoffs:
+  fault_isolation: 4
+  data_consistency: 3
+  simplicity: 1
+  team_autonomy: 4
+related:
+  - { id: transactional-outbox, rel: combined-with, note: "chaque étape publie son événement ou sa commande par une outbox, pour ne rien perdre" }
+  - { id: idempotency, rel: combined-with, note: "les messages peuvent arriver deux fois : chaque étape et chaque compensation doivent le supporter" }
+  - { id: compensating-transaction, rel: part-of, note: "l'annulation métier de chaque étape" }
+  - { id: domain-event, rel: combined-with, note: "en chorégraphie, les étapes s'enchaînent par des événements" }
+  - { id: aggregate, rel: combined-with, note: "une transaction locale modifie un agrégat ; la saga coordonne plusieurs agrégats" }
+  - { id: microservices, rel: part-of, note: "le prix de bases séparées : la cohérence se gère par sagas" }
+  - { id: consistency-models, rel: part-of, note: "une saga donne une cohérence à terme, sans isolation" }
+sources: [garcia-molina-salem-1987-sagas, richardson-saga, temporal-saga]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : une réservation, trois services
+
+Réserver un séjour touche trois services, chacun avec sa base : l'**inventaire** bloque la chambre, les **paiements** prélèvent l'acompte, la **fidélité** crédite les points. Il n'y a pas de transaction commune. Si le paiement est refusé après que la chambre a été bloquée, la chambre reste bloquée pour rien.
+
+## La solution : des transactions locales, et leur annulation
+
+Garcia-Molina et Salem (1987) proposent la notion de **saga** pour les transactions longues : une saga s'écrit comme **une suite de transactions**, et le système garantit que soit toutes réussissent, soit des **transactions de compensation** sont exécutées pour réparer l'exécution partielle.
+
+Richardson l'applique aux microservices : une suite de transactions locales coordonnée de façon fiable ; si une étape échoue à cause d'une règle métier, les changements des étapes déjà faites sont **annulés par des transactions de compensation**.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+étapes :
+    bloquer la chambre      | annuler : libérer la chambre
+    prélever l'acompte      | annuler : rembourser
+    créditer les points     | annuler : débiter les points
+
+exécuter
+    pour chaque étape : faire
+    si une étape échoue
+        annuler les étapes faites, en ordre inverse
+```
+
+</div>
+
+Une compensation n'efface pas le passé : elle **ajoute** une opération métier qui en neutralise l'effet. Le remboursement apparaît dans l'historique du client.
+
+## Orchestration ou chorégraphie
+
+Richardson décrit deux façons de coordonner :
+
+| | Orchestration | Chorégraphie |
+|---|---|---|
+| Principe | un orchestrateur dit à chaque service quoi faire | chaque transaction locale publie un événement qui déclenche la suivante |
+| Le flux est lisible | oui, en un endroit | non, réparti entre les services |
+| Couplage | les services dépendent de l'orchestrateur | les services dépendent des événements des autres |
+| Convient à | flux de plus de deux ou trois étapes, avec des compensations | flux courts, peu d'étapes |
+
+```mermaid
+flowchart LR
+  subgraph O["Orchestration"]
+    direction TB
+    SO[Orchestrateur] -->|bloquer| I1[Inventaire]
+    SO -->|prélever| P1[Paiements]
+    SO -->|créditer| F1[Fidélité]
+  end
+  subgraph C["Chorégraphie"]
+    direction TB
+    I2[Inventaire] -->|ChambreBloquée| P2[Paiements]
+    P2 -->|AcomptePrélevé| F2[Fidélité]
+  end
+```
+
+## Code
+
+Un orchestrateur minimal : chaque étape fournit son action et sa compensation. En production, l'état de la saga est enregistré à chaque étape pour reprendre après une panne ; c'est ce qu'apportent les moteurs de workflow.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="saga.ts"
+export type Step = {
+  name: string;
+  run: () => Promise<void>;
+  compensate: () => Promise<void>;
+};
+
+export class SagaFailed extends Error {
+  constructor(
+    readonly failedStep: string,
+    readonly cause: unknown,
+  ) {
+    super(`étape « ${failedStep} » en échec`);
+  }
+}
+
+export async function runSaga(steps: Step[]): Promise<void> {
+  const done: Step[] = [];
+  for (const step of steps) {
+    try {
+      await step.run();
+      done.push(step);
+    } catch (cause) {
+      for (const previous of done.reverse()) await previous.compensate();
+      throw new SagaFailed(step.name, cause);
+    }
+  }
+}
+```
+
+```ts title="book-stay.ts"
+export const bookStay = (s: Services, req: StayRequest) =>
+  runSaga([
+    {
+      name: "bloquer la chambre",
+      run: () => s.inventory.hold(req.roomId, req.nights),
+      compensate: () => s.inventory.release(req.roomId, req.nights),
+    },
+    {
+      name: "prélever l'acompte",
+      run: () => s.payments.charge(req.bookingId, req.depositCents),
+      compensate: () => s.payments.refund(req.bookingId),
+    },
+    {
+      name: "créditer les points",
+      run: () => s.loyalty.credit(req.guestId, req.points),
+      compensate: () => s.loyalty.debit(req.guestId, req.points),
+    },
+  ]);
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="saga.py"
+from collections.abc import Callable
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Step:
+    name: str
+    run: Callable[[], None]
+    compensate: Callable[[], None]
+
+
+class SagaFailed(Exception):
+    def __init__(self, failed_step: str) -> None:
+        super().__init__(f"étape « {failed_step} » en échec")
+        self.failed_step = failed_step
+
+
+def run_saga(steps: list[Step]) -> None:
+    done: list[Step] = []
+    for step in steps:
+        try:
+            step.run()
+        except Exception as error:
+            for previous in reversed(done):
+                previous.compensate()
+            raise SagaFailed(step.name) from error
+        done.append(step)
+```
+
+</TabItem>
+</Tabs>
+
+## Le vrai problème : pas d'isolation
+
+Une transaction ordinaire cache ses états intermédiaires. Une saga, non : entre « chambre bloquée » et « acompte prélevé », un autre client voit la chambre indisponible, et si l'acompte échoue, elle redevient libre. Richardson le signale : sans isolation, des sagas concurrentes peuvent produire des anomalies, et il faut des **contre-mesures** de conception, par exemple :
+
+- **un état « en attente »** visible : la réservation est `PENDING` tant que la saga n'est pas finie, et les autres opérations en tiennent compte ;
+- **ordonner les étapes** : d'abord celles qui peuvent échouer pour une raison métier (le paiement), en dernier celles qu'on ne peut pas compenser (l'e-mail de confirmation).
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : une opération cohérente à travers plusieurs services, sans transaction distribuée ; chaque service garde sa base et son autonomie.
+- **Payé** : chaque étape demande une compensation à concevoir ; les états intermédiaires sont visibles ; il faut enregistrer l'état de la saga, gérer les reprises, les doublons, les délais.
+- **Limite** : une saga ne revient pas « en arrière » au sens d'une transaction : elle avance vers un état cohérent. Certaines actions (un e-mail, une livraison) n'ont pas de vraie compensation.
+
+## Pièges courants
+
+- **Oublier qu'une compensation peut échouer.** Le remboursement est refusé par la banque. Les compensations doivent être réessayées jusqu'à réussir, donc idempotentes ; sinon, un humain doit être alerté.
+- **Une étape non compensable au milieu.** L'e-mail « réservation confirmée » part avant le paiement. On place les étapes irréversibles en dernier.
+- **L'orchestrateur sans mémoire.** Le processus redémarre au milieu d'une saga, et personne ne sait qu'il faut libérer la chambre. L'état de la saga est enregistré à chaque étape (moteur de workflow, ou table dédiée).
+- **Des messages perdus.** Chaque étape qui publie une commande ou un événement le fait par une <Ref id="transactional-outbox" />, et chaque réception est <Ref id="idempotency">idempotente</Ref>.
+- **Des sagas pour tout.** Si la moitié des opérations sont des sagas entre deux services, ces services devraient peut-être n'en faire qu'un.
