@@ -1,0 +1,81 @@
+---
+title: Transaction Script
+description: "Une façon d'organiser la logique métier en procédures, chacune traitant une requête de bout en bout : lire, décider, écrire."
+aka: [Script de transaction, Script transactionnel]
+tldr: "Une fonction par opération (`bookRoom`, `cancelBooking`), qui fait tout : vérifier, calculer, lire et écrire en base. C'est la forme la plus simple et la plus directe ; elle convient tant que la logique reste simple. Quand les règles se répètent d'un script à l'autre, il est temps de passer à un modèle de domaine."
+signals:
+  - "Chaque opération tient en une fonction lisible de haut en bas"
+  - "Peu de règles métier, surtout des lectures, des écritures et des validations de format"
+  - "À l'inverse, quand ça déborde : la même règle recopiée dans plusieurs scripts, des fonctions de 300 lignes"
+useWhen:
+  - "Une application dont la logique métier est simple : CRUD avec quelques règles, back-office, outils internes"
+  - "Un traitement ponctuel ou un script d'import, où un modèle objet serait de trop"
+  - "Pour commencer petit, en acceptant de faire évoluer vers un modèle de domaine si la logique grossit"
+avoidWhen:
+  - "Des règles nombreuses qui s'appliquent à plusieurs opérations : elles seront dupliquées dans chaque script"
+  - "Des invariants qui portent sur plusieurs objets : rien ne les protège, chaque script doit y penser"
+contexts: [backend, data]
+seenIn:
+  - where: Contrôleurs « épais »
+    how: "Un handler HTTP qui valide, interroge la base, calcule et écrit : c'est un transaction script, souvent sans le savoir."
+  - where: Procédures stockées
+    how: "Une procédure par opération, qui contient la logique et les requêtes."
+  - where: Fonctions serverless, scripts d'import
+    how: "Une fonction par événement ou par fichier, qui fait tout le travail de bout en bout."
+tradeoffs:
+  simplicity: 5
+  readability: 4
+  evolvability: 2
+  testability: 3
+related:
+  - { id: domain-model, rel: evolves-to, note: "quand la logique grossit, les règles passent dans des objets qui les protègent" }
+  - { id: anemic-domain-model, rel: confused-with, note: "un transaction script qui se fait passer pour un modèle de domaine" }
+  - { id: service-layer, rel: combined-with, note: "chaque opération de la couche service peut être un script, si la logique est simple" }
+  - { id: table-module, rel: alternative, note: "une classe par table, qui regroupe la logique de toutes ses lignes" }
+  - { id: vertical-slice, rel: combined-with, note: "une tranche simple est souvent un transaction script, et c'est voulu" }
+sources: [fowler-transaction-script, fowler-2002-peaa, fowler-2003-anemic-domain-model]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## La forme la plus directe
+
+Fowler (*PoEAA*) : le Transaction Script **organise la logique métier en procédures, chacune traitant une requête** venue de la présentation. Une opération, une fonction, qui fait tout dans l'ordre.
+
+```ts title="book-room.ts"
+export async function bookRoom(db: Db, req: { roomId: string; checkIn: string; checkOut: string }) {
+  if (req.checkOut <= req.checkIn) throw new Error("séjour vide");
+
+  const { rows } = await db.query(
+    `SELECT 1 FROM bookings WHERE room_id = $1 AND status = 'confirmed'
+       AND check_in < $3 AND $2 < check_out`,
+    [req.roomId, req.checkIn, req.checkOut],
+  );
+  if (rows.length > 0) throw new Error("chambre déjà réservée");
+
+  await db.query(
+    "INSERT INTO bookings (room_id, check_in, check_out, status) VALUES ($1, $2, $3, 'confirmed')",
+    [req.roomId, req.checkIn, req.checkOut],
+  );
+}
+```
+
+Tout est là, lisible de haut en bas : la validation, la règle de non-chevauchement, l'écriture. Pas de classe, pas de mapping.
+
+## Quand ça cesse de suffire
+
+Le script de modification des dates a besoin de la même validation et du même contrôle de chevauchement. Celui de la prolongation aussi. Puis le surclassement, qui change de chambre. Chaque script recopie les règles, avec ses variantes ; corriger un bug demande de les retrouver toutes.
+
+C'est le signe qu'il faut un endroit unique pour ces règles : une valeur `StayPeriod` qui valide et calcule le chevauchement (<Ref id="value-object" />), une réservation qui garde ses transitions (<Ref id="entity" />). C'est le passage au <Ref id="domain-model" />.
+
+| | Transaction Script | Domain Model |
+|---|---|---|
+| Organisation | une procédure par opération | des objets qui réunissent données et règles |
+| Point fort | simple, direct, lisible | les règles existent une fois, protégées par les objets |
+| Point faible | duplication dès que les règles se partagent | mapping objets-base, plus de conception |
+| Convient à | logique simple, outils, imports | logique riche, qui évolue |
+
+## Pièges courants
+
+- **Le script qui se croit modèle.** Des classes d'entités avec des getters et des setters, et toute la logique dans des services : c'est un transaction script, avec le coût d'un modèle en plus. Voir <Ref id="anemic-domain-model" />. Mieux vaut un script assumé.
+- **Attendre trop longtemps pour changer.** Le troisième copier-coller d'une même règle est le bon moment pour l'extraire dans une fonction, puis dans un objet. Pas le dixième.
+- **Mépriser le script.** Pour un outil interne ou un import, un modèle de domaine complet coûte plus qu'il ne rapporte. Le script est un choix d'architecture légitime.

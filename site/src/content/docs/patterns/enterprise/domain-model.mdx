@@ -1,0 +1,88 @@
+---
+title: Domain Model
+description: "Un modèle objet du domaine qui réunit les données et le comportement : les règles métier vivent dans les objets qu'elles concernent, et non dans des procédures à côté."
+aka: [Modèle de domaine, Modèle riche]
+tldr: "Au lieu d'une procédure par opération, des objets qui portent leurs règles : `booking.cancel()`, `stay.overlaps(other)`, `order.addLine(...)`. Chaque règle existe une fois. Le prix : concevoir ces objets, et les faire correspondre à la base. Il se justifie quand la logique métier est riche et évolue."
+signals:
+  - "La même règle métier recopiée dans plusieurs opérations"
+  - "Des invariants qui doivent tenir quel que soit le chemin (« une réservation annulée ne se décale pas »)"
+  - "Le métier évolue souvent, et chaque évolution touche beaucoup de code procédural"
+useWhen:
+  - "Une logique métier riche : beaucoup de règles, de cas particuliers, de calculs qui se combinent"
+  - "Des règles partagées entre plusieurs opérations ou plusieurs canaux"
+  - "Avec les patterns DDD (entités, valeurs, agrégats) pour structurer ces objets"
+avoidWhen:
+  - "Une logique simple, surtout des lectures et des écritures : un [[transaction-script]] est plus direct"
+  - "Une équipe qui n'a pas le temps de concevoir le modèle : un modèle mal pensé coûte plus qu'un script clair"
+contexts: [backend]
+seenIn:
+  - where: Domain-Driven Design
+    how: "Evans en fait le centre de la conception : entités, valeurs, agrégats, services du domaine, dans le langage du métier."
+  - where: Fowler (2003)
+    how: "Son article sur le modèle anémique rappelle que le principe de base de la conception objet est de réunir données et traitements."
+tradeoffs:
+  evolvability: 5
+  testability: 5
+  readability: 4
+  simplicity: 2
+related:
+  - { id: transaction-script, rel: alternative, note: "la logique en procédures : plus simple, tant que les règles ne se partagent pas" }
+  - { id: anemic-domain-model, rel: confused-with, note: "des objets du domaine sans comportement : la forme sans le fond" }
+  - { id: entity, rel: part-of, note: "les objets à identité qui portent un cycle de vie" }
+  - { id: value-object, rel: part-of, note: "les petits objets immuables qui portent calculs et validations" }
+  - { id: aggregate, rel: part-of, note: "les frontières de cohérence à l'intérieur du modèle" }
+  - { id: data-mapper, rel: combined-with, note: "le mapping entre objets et tables, que le modèle ne doit pas connaître" }
+  - { id: active-record, rel: alternative, note: "des objets qui portent leur logique et s'enregistrent eux-mêmes : un modèle plus simple, lié à la base" }
+sources: [fowler-domain-model, fowler-2002-peaa, fowler-2003-anemic-domain-model, evans-ddd-book]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Ce que c'est
+
+Fowler (*PoEAA*) : **un modèle objet du domaine qui incorpore à la fois le comportement et les données**. Les règles ne sont pas dans des procédures qui manipulent des données ; elles sont dans les objets qu'elles concernent.
+
+La même opération, organisée des deux façons :
+
+```ts title="transaction-script.ts"
+// La règle vit dans la procédure, et dans toutes celles qui en ont besoin
+async function reschedule(db: Db, id: string, checkIn: string, checkOut: string) {
+  const b = await loadRow(db, id);
+  if (b.status === "cancelled") throw new Error("annulée");
+  if (checkOut <= checkIn) throw new Error("séjour vide");
+  await db.query("UPDATE bookings SET check_in = $2, check_out = $3 WHERE id = $1", [id, checkIn, checkOut]);
+}
+```
+
+```ts title="domain-model.ts"
+// La règle vit dans les objets, une fois pour toutes
+const booking = await bookings.byId(id);
+booking.reschedule(StayPeriod.of(checkIn, checkOut)); // StayPeriod refuse un séjour vide
+await bookings.save(booking);                         // Booking refuse si annulée
+```
+
+Dans le second cas, n'importe quelle autre opération qui décale une réservation hérite des mêmes règles, sans les réécrire.
+
+## De quoi est fait un modèle de domaine
+
+Le site détaille chaque brique dans sa fiche ; le modèle de domaine est leur assemblage :
+
+| Brique | Rôle | Fiche |
+|---|---|---|
+| Valeurs | petits objets immuables, validés, qui calculent | <Ref id="value-object" /> |
+| Entités | objets à identité, avec leur cycle de vie | <Ref id="entity" /> |
+| Agrégats | frontières de cohérence, une seule porte d'entrée | <Ref id="aggregate" /> |
+| Services du domaine | règles qui n'appartiennent à aucun objet | <Ref id="domain-service" /> |
+| Événements du domaine | faits passés que d'autres écoutent | <Ref id="domain-event" /> |
+| Dépôts | l'accès aux agrégats, comme une collection | <Ref id="repository" /> |
+
+## Le prix à payer
+
+Fowler est clair sur le coût principal d'un modèle de domaine : **le mapping vers la base**, qui demande en général toute une couche d'ORM (voir <Ref id="data-mapper" />). S'y ajoute le travail de conception : trouver les bons objets, les bonnes frontières, les bons noms (<Ref id="ubiquitous-language" />).
+
+Ce coût se rentabilise quand la logique est riche et change souvent. Pour une logique simple, le <Ref id="transaction-script" /> reste plus économique. Le pire choix est de payer le coût du modèle sans en avoir les bénéfices : le <Ref id="anemic-domain-model" />.
+
+## Pièges courants
+
+- **Le modèle calqué sur les tables.** Une classe par table, un champ par colonne : on obtient un schéma de base en objets, pas un modèle du métier. On part des règles et du langage du métier.
+- **Le modèle qui connaît la base.** Des annotations d'ORM partout, des requêtes dans les entités : le domaine ne se teste plus sans base. Le mapping reste à l'extérieur (dépôts, mappers).
+- **Tout modéliser d'un coup.** Un modèle riche pour les écrans d'administration qui ne font que lister et modifier : du travail sans bénéfice. Le modèle vaut là où sont les règles ; ailleurs, des requêtes simples suffisent.

@@ -2274,3 +2274,19 @@ node-postgres-transactions:
   url: https://node-postgres.com/features/transactions
   type: doc
   note: « You must use the same client instance for all statements within a transaction »
+fowler-transaction-script:
+  title: Transaction Script
+  author: Martin Fowler
+  year: 2002
+  url: https://martinfowler.com/eaaCatalog/transactionScript.html
+  type: doc
+  origin: true
+  note: « Organizes business logic by procedures where each procedure handles a single request from the presentation »
+fowler-domain-model:
+  title: Domain Model
+  author: Martin Fowler
+  year: 2002
+  url: https://martinfowler.com/eaaCatalog/domainModel.html
+  type: doc
+  origin: true
+  note: « An object model of the domain that incorporates both behavior and data »
