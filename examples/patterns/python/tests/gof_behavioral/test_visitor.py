@@ -1,74 +1,50 @@
-import ast
 from dataclasses import dataclass
 
 import pytest
 
 from patterns.gof_behavioral.visitor import (
-    Donation,
-    Fee,
-    Merch,
-    ReceiptVisitor,
-    TaxVisitor,
-    Ticket,
-    account,
-    receipt,
-    tax,
+    Heading,
+    HtmlVisitor,
+    Image,
+    Paragraph,
+    WordCountVisitor,
+    plain_text,
+    to_html,
     visit_all,
 )
 
-ORDER = [Ticket("rock-25", 8000), Merch("T-shirt", 2500), Donation(500), Fee(150)]
-RECEIPT = ["Billet rock-25", "Boutique : T-shirt", "Don, merci !", "Frais de service"]
+DOC = [
+    Heading(1, "Bienvenue"),
+    Paragraph("Un court texte de cinq mots."),
+    Image("logo.png", "Logo"),
+]
 
 
-@dataclass(frozen=True)
-class Parking:
-    amount: int
+def test_deux_operations_sans_toucher_aux_classes():
+    html = "".join(visit_all(DOC, HtmlVisitor()))
+    assert (
+        html
+        == '<h1>Bienvenue</h1><p>Un court texte de cinq mots.</p><img src="logo.png" alt="Logo">'
+    )
+    assert sum(visit_all(DOC, WordCountVisitor())) == 7
 
 
-def test_chaque_ligne_est_traitee_selon_son_type():
-    assert visit_all(ORDER, TaxVisitor()) == [320, 200, 0, 18]
+def test_forme_moderne():
+    assert [to_html(n) for n in DOC[:1]] == ["<h1>Bienvenue</h1>"]
 
 
-def test_une_autre_operation_passe_par_le_meme_accept():
-    assert visit_all(ORDER, ReceiptVisitor()) == RECEIPT
+def test_singledispatch_s_etend_de_l_exterieur():
+    assert [plain_text(n) for n in DOC] == [
+        "BIENVENUE",
+        "Un court texte de cinq mots.",
+        "[image : Logo]",
+    ]
 
+    @dataclass
+    class Video:
+        src: str
 
-def test_la_forme_moderne_donne_le_meme_resultat():
-    assert [tax(line) for line in ORDER] == [320, 200, 0, 18]
-    assert sum(tax(line) for line in ORDER) == 538
-    assert [account(line) for line in ORDER] == ["billetterie", "boutique", "dons", "services"]
-
-
-def test_un_type_oublie_leve_une_erreur_a_l_execution():
-    with pytest.raises(AssertionError):
-        tax(Parking(900))
-
-
-def test_singledispatch_choisit_selon_le_type_et_s_etend_de_l_exterieur():
-    assert [receipt(line) for line in ORDER] == RECEIPT
-    with pytest.raises(TypeError, match="Parking"):
-        receipt(Parking(900))
-
-    receipt.register(Parking, lambda line: "Parking")
-    assert receipt(Parking(900)) == "Parking"
-
-
-def test_node_visitor_ne_descend_dans_les_enfants_que_si_on_le_demande():
-    class Shallow(ast.NodeVisitor):
-        def __init__(self):
-            self.names = []
-
-        def visit_FunctionDef(self, node):
-            self.names.append(node.name)
-
-    class Deep(Shallow):
-        def visit_FunctionDef(self, node):
-            super().visit_FunctionDef(node)
-            self.generic_visit(node)
-
-    tree = ast.parse("def outer():\n    def inner(): ...")
-    shallow, deep = Shallow(), Deep()
-    shallow.visit(tree)
-    deep.visit(tree)
-    assert shallow.names == ["outer"]
-    assert deep.names == ["outer", "inner"]
+    with pytest.raises(TypeError, match="Video"):
+        plain_text(Video("v.mp4"))
+    plain_text.register(Video, lambda node: "[vidéo]")
+    assert plain_text(Video("v.mp4")) == "[vidéo]"

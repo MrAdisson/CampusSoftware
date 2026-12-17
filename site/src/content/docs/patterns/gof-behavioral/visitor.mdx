@@ -2,10 +2,10 @@
 title: Visitor
 description: Ajouter des opérations sur une famille d'objets sans modifier leurs classes.
 aka: [Visiteur]
-tldr: "Chaque opération (taxe, reçu, export) devient un objet, le **visiteur**, avec une méthode par type d'élément. Ajouter une opération est facile, ajouter un type d'élément oblige à reprendre tous les visiteurs. Si le langage vérifie qu'un `switch` ou un `match` couvre tous les types, une simple fonction peut remplacer le visiteur."
+tldr: "Chaque opération (export HTML, comptage de mots, vérification) devient un objet, le **visiteur**, avec une méthode par type d'élément. Ajouter une opération est facile, ajouter un type d'élément oblige à reprendre tous les visiteurs. Si le langage vérifie qu'un `switch` ou un `match` couvre tous les types, une simple fonction peut remplacer le visiteur."
 signals:
-  - "Chaque nouvelle demande (export, reçu, statistiques) ajoute une méthode à toutes les classes d'une famille"
-  - "Le code est rempli de `if (line instanceof Ticket) … else if (line instanceof Merch) …`"
+  - "Chaque nouvelle demande (export, aperçu, statistiques) ajoute une méthode à toutes les classes d'une famille"
+  - "Le code est rempli de `if (node instanceof Heading) … else if (node instanceof Image) …`"
   - "Des classes métier contiennent du code qui n'est pas leur sujet : CSV, HTML, comptabilité"
   - On parcourt un arbre (syntaxe, document, fichiers) avec un traitement différent selon le type de nœud
 useWhen:
@@ -44,8 +44,8 @@ related:
   - { id: fold, rel: confused-with, note: "Fold construit une nouvelle version de la structure ; Visitor la parcourt" }
   - { id: solid-ocp, rel: combined-with, note: "Visitor ouvre aux nouvelles opérations, ferme aux nouveaux types" }
 code:
-  ts: patterns/ts/src/gof-behavioral/visitor/order-lines.ts
-  java: patterns/java/core/src/main/java/patterns/gof_behavioral/visitor/OrderLines.java
+  ts: patterns/ts/src/gof-behavioral/visitor/document.ts
+  java: patterns/java/core/src/main/java/patterns/gof_behavioral/visitor/Document.java
   python: patterns/python/src/patterns/gof_behavioral/visitor.py
   rust: patterns/rust/src/gof_behavioral/visitor.rs
 sources: [gof-1994, refactoring-guru-visitor, wadler-1998-expression-problem, rust-patterns-visitor, jep-441-pattern-switch, java-element-visitor]
@@ -57,39 +57,38 @@ import Ref from '../../../../components/Ref.astro';
 
 ## Problème
 
-Une commande contient des lignes de plusieurs types : billet, produit de la boutique, don, frais de service. La comptabilité veut la taxe de chaque ligne, puis le service client veut un reçu, puis il faut un export. Si chaque demande ajoute une méthode à chaque type, les classes grossissent et se remplissent de code qui n'est pas leur sujet.
+Un éditeur de texte riche, un générateur de documentation ou un outil comme remark représentent un document par un **arbre** : des titres, des paragraphes, des images. Il faut l'exporter en HTML, puis en texte brut, compter ses mots, construire un sommaire, vérifier les images sans texte alternatif. Si chaque demande ajoute une méthode à chaque type de nœud, les classes grossissent et se remplissent de code qui n'est pas leur sujet. Les linters et les compilateurs ont le même problème, avec l'arbre de syntaxe du code.
 
 <div class="pseudo">
 
 Avant : chaque opération modifie toutes les classes
 
 ```pseudo
-classe Billet     taxe()  reçu()  compte()  // + export PDF ?
-classe Produit    taxe()  reçu()  compte()  // + export PDF ?
-classe Don        taxe()  reçu()  compte()  // + export PDF ?
-classe Frais      taxe()  reçu()  compte()  // + export PDF ?
+classe Titre      enHtml()  enTexte()  compterMots()  // + sommaire ?
+classe Paragraphe enHtml()  enTexte()  compterMots()  // + sommaire ?
+classe Image      enHtml()  enTexte()  compterMots()  // + sommaire ?
 ```
 
 </div>
 
 ## Solution
 
-On sort l'opération des classes. Elle devient un objet, le **visiteur**, qui a une méthode par type de ligne. Les classes de lignes reçoivent une seule méthode, `accept`, écrite une fois pour toutes. Elle répond au visiteur : « je suis un billet, appelle ta méthode pour les billets ».
+On sort l'opération des classes. Elle devient un objet, le **visiteur**, qui a une méthode par type de nœud. Les classes de nœuds reçoivent une seule méthode, `accept`, écrite une fois pour toutes. Elle répond au visiteur : « je suis un titre, appelle ta méthode pour les titres ».
 
 ```mermaid
 sequenceDiagram
   participant P as Parcours
-  participant L as Ticket
-  participant V as TaxVisitor
+  participant L as Heading
+  participant V as HtmlVisitor
   P->>L: accept(visiteur)
-  Note over L: 1er choix : le type de la ligne
-  L->>V: visitTicket(this)
+  Note over L: 1er choix : le type du nœud
+  L->>V: visitHeading(this)
   Note over V: 2e choix : l'opération
-  V-->>L: 320
-  L-->>P: 320
+  V-->>L: le HTML du titre
+  L-->>P: le HTML du titre
 ```
 
-Le code exécuté dépend de **deux** types : celui de la ligne et celui du visiteur. C'est le **double dispatch**, obtenu ici avec deux appels de méthode à la suite.
+Le code exécuté dépend de **deux** types : celui du nœud et celui du visiteur. C'est le **double dispatch**, obtenu ici avec deux appels de méthode à la suite.
 
 <div class="pseudo">
 
@@ -97,39 +96,39 @@ L'essentiel, en pseudo-code
 
 ```pseudo
 interface Visiteur
-    visiterBillet(b) ; visiterProduit(p) ; visiterDon(d) ; …
+    visiterTitre(t) ; visiterParagraphe(p) ; visiterImage(i)
 
-classe Billet
-    accepter(v) → v.visiterBillet(moi)      // une fois pour toutes
-classe Don
-    accepter(v) → v.visiterDon(moi)
+classe Titre
+    accepter(v) → v.visiterTitre(moi)       // une fois pour toutes
+classe Image
+    accepter(v) → v.visiterImage(moi)
 
-classe CalculTaxe est un Visiteur           // une opération
-    visiterBillet(b) → b.montant × 4 %
-    visiterDon(d)    → 0
+classe EnHtml est un Visiteur               // une opération
+    visiterTitre(t) → "<h1>" + t.texte + "</h1>"
+    visiterImage(i) → "<img src=" + i.src + ">"
 
-classe Reçu est un Visiteur                 // une autre opération
-    visiterBillet(b) → "Billet " + b.événement
-    visiterDon(d)    → "Don, merci !"
+classe CompterMots est un Visiteur          // une autre opération
+    visiterTitre(t) → nombreDeMots(t.texte)
+    visiterImage(i) → 0
 
-pour chaque ligne de la commande → ligne.accepter(CalculTaxe)
+pour chaque nœud du document → nœud.accepter(EnHtml)
 ```
 
 </div>
 
 **Pourquoi `accept` ?** On pourrait croire que la surcharge suffit : une méthode par type, et le langage choisit. Mais Java choisit la surcharge **à la compilation**, d'après le type déclaré de la variable, pas d'après l'objet réel :
 
-<Snippet file="patterns/java/core/src/main/java/patterns/gof_behavioral/visitor/OrderLines.java" region="overload" lang="java" />
+<Snippet file="patterns/java/core/src/main/java/patterns/gof_behavioral/visitor/Document.java" region="overload" lang="java" />
 
 Dans `accept`, le type de `this` est connu à la compilation : c'est la classe où la méthode est écrite. Le bon appel est donc choisi sans `instanceof`.
 
 ## Code
 
-Les taux de taxe de l'exemple (4, 8 et 12 %) sont **fictifs**. Les lignes et leur méthode `accept` :
+Les nœuds et leur méthode `accept` :
 
 <CodeTabs region="elements">
 	<Fragment slot="ts">
-		**En TypeScript**, il n'y a qu'une implémentation par nom de méthode : on écrit donc `visitTicket`, `visitMerch`… et non plusieurs `visit`.
+		**En TypeScript**, il n'y a qu'une implémentation par nom de méthode : on écrit donc `visitHeading`, `visitImage`… et non plusieurs `visit`.
 	</Fragment>
 	<Fragment slot="java">
 		**En Java**, les quatre méthodes peuvent s'appeler `visit`. Les quatre `accept` se ressemblent, mais on ne peut pas les remonter dans l'interface : `this` y serait un `OrderLine`, et aucun `visit` ne convient.
@@ -138,7 +137,7 @@ Les taux de taxe de l'exemple (4, 8 et 12 %) sont **fictifs**. Les lignes et leu
 		**En Python**, `accept` n'est pas indispensable. `ast.NodeVisitor`, dans la bibliothèque standard, s'en passe : sa méthode `visit` cherche `visit_<nom de la classe>` sur le visiteur.
 	</Fragment>
 	<Fragment slot="rust">
-		**En Rust**, un `enum` regroupe les types et `match` sait lequel est présent. Les lignes n'ont donc pas de méthode `accept`.
+		**En Rust**, un `enum` regroupe les types et `match` sait lequel est présent. Les nœuds n'ont donc pas de méthode `accept`.
 	</Fragment>
 </CodeTabs>
 
@@ -146,15 +145,15 @@ Les opérations, une par visiteur, et le parcours :
 
 <CodeTabs region="visitors">
 	<Fragment slot="rust">
-		**En Rust**, le visiteur sert à **partager un parcours**. Une fonction `walk_…` descend dans la structure, et chaque visiteur n'écrit que les méthodes qui l'intéressent. Il peut garder un état entre deux éléments : ici, les lignes du reçu.
+		**En Rust**, le visiteur sert à **partager un parcours**. Une fonction `walk_…` descend dans la structure, et chaque visiteur n'écrit que les méthodes qui l'intéressent. Il peut garder un état entre deux éléments : ici, le sommaire, construit à partir des seuls titres.
 	</Fragment>
 </CodeTabs>
 
 ### La forme moderne
 
-Si le langage sait vérifier qu'un `switch` ou un `match` traite **tous** les types, l'opération peut être une simple fonction. Les types de lignes n'ont plus rien à prévoir, et ajouter une opération reste aussi facile. La JEP 441, qui apporte le `switch` par motifs à Java, le dit elle-même : sans motifs, ce genre de calcul passe par le pattern Visitor, qualifié de lourd (*cumbersome*).
+Si le langage sait vérifier qu'un `switch` ou un `match` traite **tous** les types, l'opération peut être une simple fonction. Les types de nœuds n'ont plus rien à prévoir, et ajouter une opération reste aussi facile. La JEP 441, qui apporte le `switch` par motifs à Java, le dit elle-même : sans motifs, ce genre de calcul passe par le pattern Visitor, qualifié de lourd (*cumbersome*).
 
-<CodeTabs region="modern" files={{ java: 'patterns/java/core/src/main/java/patterns/gof_behavioral/visitor/SealedOrderLines.java' }}>
+<CodeTabs region="modern" files={{ java: 'patterns/java/core/src/main/java/patterns/gof_behavioral/visitor/SealedDocument.java' }}>
 	<Fragment slot="ts">
 		**En TypeScript**, on combine une <Ref id="discriminated-unions">union discriminée</Ref> et une <Ref id="exhaustive-checks">vérification d'exhaustivité</Ref> : dans `default`, il ne doit rester que `never`.
 	</Fragment>
@@ -177,8 +176,8 @@ Python propose aussi `functools.singledispatch` : une fonction dont la version e
 
 <Tradeoffs />
 
-- **Gagné** : une opération tient dans un seul endroit, et on l'ajoute sans toucher aux types. Le visiteur peut garder un état pendant le parcours (un total, les lignes d'un reçu).
-- **Payé** : le chemin du code est indirect (`accept`, puis `visitTicket`). Surtout, un nouveau type de ligne oblige à modifier l'interface et **chaque** visiteur. Le visiteur ne voit aussi que ce que les éléments exposent : il peut pousser à rendre publics des champs qui ne l'étaient pas.
+- **Gagné** : une opération tient dans un seul endroit, et on l'ajoute sans toucher aux types. Le visiteur peut garder un état pendant le parcours (un total, un sommaire).
+- **Payé** : le chemin du code est indirect (`accept`, puis `visitHeading`). Surtout, un nouveau type de nœud (une vidéo) oblige à modifier l'interface et **chaque** visiteur. Le visiteur ne voit aussi que ce que les éléments exposent : il peut pousser à rendre publics des champs qui ne l'étaient pas.
 
 Tout se joue sur une question : qu'est-ce qui change le plus souvent, les types ou les opérations ?
 
@@ -200,4 +199,4 @@ Cette tension a un nom, l'**expression problem**, donné par Philip Wadler en 19
 - **Ajouter un `default` qui avale tout.** Dans un `switch` ou un `match`, un cas par défaut qui renvoie `0` cache le type oublié. Le supprimer (Java, Rust), ou n'y mettre que la vérification d'exhaustivité (TypeScript, Python).
 - **Oublier de descendre dans les enfants.** Avec `ast.NodeVisitor`, une méthode `visit_FunctionDef` qui n'appelle pas `self.generic_visit(node)` arrête le parcours à ce nœud : les fonctions imbriquées ne sont jamais vues. Pour chaque visiteur d'arbre, savoir qui fait le parcours.
 - **Confondre avec <Ref id="iterator" />.** Si le traitement est le même pour tous les éléments, une boucle suffit. Visitor n'a d'intérêt que si le traitement dépend du type.
-- **Sortir une opération qui appartient à l'objet.** Le montant d'une ligne est l'affaire de la ligne. Déplacer tout le comportement dans des visiteurs laisse des classes vides : c'est un <Ref id="anemic-domain-model" />.
+- **Sortir une opération qui appartient à l'objet.** Ce qui fait l'identité d'un objet (le niveau d'un titre, l'URL d'une image) reste dans l'objet. Déplacer tout le comportement dans des visiteurs laisse des classes vides : c'est un <Ref id="anemic-domain-model" />.

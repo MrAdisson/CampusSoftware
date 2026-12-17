@@ -1,7 +1,6 @@
-"""Visitor · Billetterie : des opérations sur des lignes de commande de plusieurs types.
+"""Visitor · un document en arbre (titre, paragraphe, image).
 
-Billet, produit, don, frais : on ajoute la taxe, le reçu ou l'export sans modifier ces types.
-Les taux de taxe sont FICTIFS : ils ne correspondent à aucune règle fiscale.
+On lui ajoute des opérations (HTML, comptage de mots…) sans modifier les classes des nœuds.
 """
 
 from __future__ import annotations
@@ -11,130 +10,95 @@ from dataclasses import dataclass
 from functools import singledispatch
 from typing import Protocol, assert_never
 
-TICKET_PERCENT, MERCH_PERCENT, FEE_PERCENT = 4, 8, 12
 
-
-def tax_of(amount: int, percent: int) -> int:
-    """Montants en centimes, arrondis au centime inférieur."""
-    return amount * percent // 100
+def _words(text: str) -> int:
+    return len(text.split())
 
 
 # #region elements
-class LineVisitor[R](Protocol):
-    """Une méthode par type de ligne. R : ce que l'opération renvoie."""
+class NodeVisitor[R](Protocol):
+    """Une méthode par type de nœud. R : ce que l'opération renvoie."""
 
-    def visit_ticket(self, line: Ticket) -> R: ...
-    def visit_merch(self, line: Merch) -> R: ...
-    def visit_donation(self, line: Donation) -> R: ...
-    def visit_fee(self, line: Fee) -> R: ...
-
-
-@dataclass(frozen=True)
-class Ticket:
-    event: str
-    amount: int
-
-    def accept[R](self, visitor: LineVisitor[R]) -> R:
-        return visitor.visit_ticket(self)  # « je suis un billet »
+    def visit_heading(self, node: Heading) -> R: ...
+    def visit_paragraph(self, node: Paragraph) -> R: ...
+    def visit_image(self, node: Image) -> R: ...
 
 
 @dataclass(frozen=True)
-class Merch:
-    product: str
-    amount: int
+class Heading:
+    level: int
+    text: str
 
-    def accept[R](self, visitor: LineVisitor[R]) -> R:
-        return visitor.visit_merch(self)
-
-
-@dataclass(frozen=True)
-class Donation:
-    amount: int
-
-    def accept[R](self, visitor: LineVisitor[R]) -> R:
-        return visitor.visit_donation(self)
+    def accept[R](self, visitor: NodeVisitor[R]) -> R:
+        return visitor.visit_heading(self)  # « je suis un titre »
 
 
 @dataclass(frozen=True)
-class Fee:
-    amount: int
+class Paragraph:
+    text: str
 
-    def accept[R](self, visitor: LineVisitor[R]) -> R:
-        return visitor.visit_fee(self)
+    def accept[R](self, visitor: NodeVisitor[R]) -> R:
+        return visitor.visit_paragraph(self)
 
 
-type OrderLine = Ticket | Merch | Donation | Fee
+@dataclass(frozen=True)
+class Image:
+    src: str
+    alt: str
+
+    def accept[R](self, visitor: NodeVisitor[R]) -> R:
+        return visitor.visit_image(self)
+
+
+type DocNode = Heading | Paragraph | Image
 # #endregion elements
 
 
 # #region visitors
-class TaxVisitor:
-    """Une opération = un visiteur. Les classes de lignes ne changent pas."""
+class HtmlVisitor:
+    """Une opération = un visiteur. Les classes de nœuds ne changent pas."""
 
-    def visit_ticket(self, line: Ticket) -> int:
-        return tax_of(line.amount, TICKET_PERCENT)
+    def visit_heading(self, node: Heading) -> str:
+        return f"<h{node.level}>{node.text}</h{node.level}>"
 
-    def visit_merch(self, line: Merch) -> int:
-        return tax_of(line.amount, MERCH_PERCENT)
+    def visit_paragraph(self, node: Paragraph) -> str:
+        return f"<p>{node.text}</p>"
 
-    def visit_donation(self, line: Donation) -> int:
-        return 0  # un don n'est pas taxé (règle fictive)
-
-    def visit_fee(self, line: Fee) -> int:
-        return tax_of(line.amount, FEE_PERCENT)
+    def visit_image(self, node: Image) -> str:
+        return f'<img src="{node.src}" alt="{node.alt}">'
 
 
-class ReceiptVisitor:
-    def visit_ticket(self, line: Ticket) -> str:
-        return f"Billet {line.event}"
+class WordCountVisitor:
+    def visit_heading(self, node: Heading) -> int:
+        return _words(node.text)
 
-    def visit_merch(self, line: Merch) -> str:
-        return f"Boutique : {line.product}"
+    def visit_paragraph(self, node: Paragraph) -> int:
+        return _words(node.text)
 
-    def visit_donation(self, line: Donation) -> str:
-        return "Don, merci !"
-
-    def visit_fee(self, line: Fee) -> str:
-        return "Frais de service"
+    def visit_image(self, node: Image) -> int:
+        return 0  # le texte alternatif ne compte pas
 
 
-def visit_all[R](lines: Iterable[OrderLine], visitor: LineVisitor[R]) -> list[R]:
-    """Le parcours ne connaît ni les types de lignes, ni l'opération."""
-    return [line.accept(visitor) for line in lines]
+def visit_all[R](doc: Iterable[DocNode], visitor: NodeVisitor[R]) -> list[R]:
+    """Le parcours ne connaît ni les types de nœuds, ni l'opération."""
+    return [node.accept(visitor) for node in doc]
 
 
 # #endregion visitors
 
 
 # #region modern
-def tax(line: OrderLine) -> int:
+def to_html(node: DocNode) -> str:
     """Une opération = une fonction. Les classes n'ont plus besoin de `accept`."""
-    match line:
-        case Ticket(amount=amount):
-            return tax_of(amount, TICKET_PERCENT)
-        case Merch(amount=amount):
-            return tax_of(amount, MERCH_PERCENT)
-        case Donation():
-            return 0
-        case Fee(amount=amount):
-            return tax_of(amount, FEE_PERCENT)
+    match node:
+        case Heading(level, text):
+            return f"<h{level}>{text}</h{level}>"
+        case Paragraph(text):
+            return f"<p>{text}</p>"
+        case Image(src, alt):
+            return f'<img src="{src}" alt="{alt}">'
         case _:
-            assert_never(line)  # signalé par mypy ou pyright si un type est oublié
-
-
-def account(line: OrderLine) -> str:
-    """Une opération de plus : le compte où ranger la ligne à l'export."""
-    match line:
-        case Ticket():
-            return "billetterie"
-        case Merch():
-            return "boutique"
-        case Donation():
-            return "dons"
-        case Fee():
-            return "services"
-        case _:
-            assert_never(line)
+            assert_never(node)  # signalé par mypy ou pyright si un type est oublié
 
 
 # #endregion modern
@@ -142,22 +106,21 @@ def account(line: OrderLine) -> str:
 
 # #region singledispatch
 @singledispatch
-def receipt(line: object) -> str:
+def plain_text(node: object) -> str:
     """Appelée quand aucun type ne correspond : mieux vaut échouer clairement."""
-    raise TypeError(f"Type de ligne inconnu : {type(line).__name__}")
+    raise TypeError(f"Type de nœud inconnu : {type(node).__name__}")
 
 
-@receipt.register
-def _(line: Ticket) -> str:
-    return f"Billet {line.event}"
+@plain_text.register
+def _(node: Heading) -> str:
+    return node.text.upper()
 
 
-@receipt.register
-def _(line: Merch) -> str:
-    return f"Boutique : {line.product}"
+@plain_text.register
+def _(node: Paragraph) -> str:
+    return node.text
 
 
 # Un autre module peut enregistrer ses propres types, sans toucher à ce fichier.
-receipt.register(Donation, lambda line: "Don, merci !")
-receipt.register(Fee, lambda line: "Frais de service")
+plain_text.register(Image, lambda node: f"[image : {node.alt}]")
 # #endregion singledispatch
