@@ -2411,3 +2411,22 @@ brooker-2015-backoff-jitter:
   type: article
   origin: true
   note: Full, Equal et Decorrelated Jitter comparés ; « The solution isn't to remove backoff. It's to add jitter »
+riel-1996-heuristics:
+  title: Object-Oriented Design Heuristics
+  author: Arthur J. Riel
+  year: 1996
+  url: https://www.informit.com/store/object-oriented-design-heuristics-paperback-9780201633856
+  type: book
+  origin: true
+  note: Heuristique 3.2 « Do not create god classes/objects in your system » (citée par Wikipédia)
+wikipedia-god-object:
+  title: God object
+  author: Wikipédia (en)
+  url: https://en.wikipedia.org/wiki/God_object
+  type: doc
+refactoring-guru-large-class:
+  title: Large Class
+  author: Refactoring.Guru (Alexander Shvets)
+  url: https://refactoring.guru/smells/large-class
+  type: doc
+  note: "Traitement principal : Extract Class"

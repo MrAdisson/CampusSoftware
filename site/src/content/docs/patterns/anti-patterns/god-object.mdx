@@ -1,0 +1,84 @@
+---
+title: God Object
+description: "Un anti-pattern où un seul objet concentre une grande partie des données et des comportements d'un programme, au point que presque tout le reste dépend de lui."
+aka: [Objet dieu, God Class, Classe omnisciente, Blob]
+tldr: "`HotelManager` réserve, facture, planifie le ménage, envoie les e-mails et produit les rapports. Chaque modification y passe, chaque conflit de fusion aussi, et personne ne sait plus ce qu'un changement va casser. On le défait en extrayant des objets par responsabilité, à commencer par les parties qui changent le plus souvent."
+signals:
+  - "Une classe de plusieurs milliers de lignes, que tout le monde modifie"
+  - "Un nom en `Manager`, `Service`, `Helper`, `Utils`, `System` ou `Controller` qui ne dit pas ce qu'elle fait"
+  - "Des dizaines de dépendances injectées, des dizaines de champs"
+  - "Des conflits de fusion sur le même fichier à chaque sprint"
+  - "Des tests qui doivent tout simuler pour vérifier une seule règle"
+useWhen:
+  - "Reconnaître le problème et le découper progressivement"
+  - "Un programme minuscule ou un environnement très contraint (microcontrôleur), où centraliser peut être un choix assumé"
+avoidWhen:
+  - "Découper une classe longue mais cohérente (un parseur, un automate) uniquement parce qu'elle est longue"
+contexts: [backend, frontend, mobile]
+seenIn:
+  - where: Riel (1996)
+    how: "Heuristique 3.2 : ne pas créer de classes dieu, et se méfier d'une abstraction dont le nom contient Driver, Manager, System ou Subsystem."
+  - where: Applications qui grandissent
+    how: "Le contrôleur principal, le `AppService`, le store global ou le `MainViewController` qui reçoit chaque nouvelle fonctionnalité « parce que c'est là que ça se passe »."
+related:
+  - { id: solid-srp, rel: alternative, note: "le principe dont le God Object est la violation la plus visible : une classe, beaucoup d'acteurs" }
+  - { id: coupling-cohesion, rel: part-of, note: "faible cohésion à l'intérieur, couplage fort avec tout le reste" }
+  - { id: big-ball-of-mud, rel: combined-with, note: "le God Object est souvent le centre d'une grosse boule de boue" }
+  - { id: facade, rel: confused-with, note: "une façade délègue à des sous-systèmes ; un God Object fait tout lui-même" }
+  - { id: mediator, rel: confused-with, note: "un médiateur coordonne ; s'il se met à porter les règles de chacun, il devient un God Object" }
+  - { id: solid-isp, rel: combined-with, note: "ses clients dépendent d'une interface énorme dont ils n'utilisent qu'une partie" }
+sources: [riel-1996-heuristics, wikipedia-god-object, refactoring-guru-large-class]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## À quoi ça ressemble
+
+```ts title="hotel-manager.ts"
+export class HotelManager {
+  constructor(
+    private db: Db, private mailer: Mailer, private payments: Payments,
+    private pdf: PdfGenerator, private sms: Sms, private housekeeping: Planner,
+    // ... onze autres dépendances
+  ) {}
+
+  createBooking(/* … */) { /* 180 lignes */ }
+  cancelBooking(/* … */) { /* règles d'annulation, remboursement, e-mail */ }
+  computeInvoice(/* … */) { /* taxes, remises, PDF */ }
+  planHousekeeping(/* … */) { /* planning du ménage */ }
+  sendReminderEmails(/* … */) { /* relances */ }
+  monthlyReport(/* … */) { /* statistiques */ }
+  // ... 70 autres méthodes, 4 200 lignes
+}
+```
+
+Wikipédia en donne une définition sobre : un objet qui **référence un grand nombre de types distincts**, ou qui a **trop de méthodes sans rapport entre elles**, ou les deux. Riel (1996) en fait une heuristique de conception : **ne pas créer de classes dieu**, et se méfier d'une abstraction dont le nom contient *Driver*, *Manager*, *System* ou *Subsystem*.
+
+## Pourquoi c'est un problème
+
+- **Tout change au même endroit.** La comptabilité, la réception et le ménage demandent des évolutions de la même classe : c'est la violation du <Ref id="solid-srp" /> par excellence.
+- **Tout dépend de lui.** Le reste du code l'appelle pour tout ; une modification faite pour une fonctionnalité a des effets sur d'autres, sans rapport (<Ref id="coupling-cohesion" />).
+- **Rien ne se teste seul.** Vérifier une règle de facturation demande de construire l'objet avec ses dix-sept dépendances.
+- **Personne ne le comprend en entier.** On ajoute du code à la fin plutôt que de risquer de toucher au milieu.
+
+## Comment il se forme
+
+Personne ne décide d'écrire un objet dieu. Il grossit par commodité : la classe existe, elle a déjà accès à la base et au mailer, on y ajoute « juste une méthode ». Chaque ajout est raisonnable ; leur somme ne l'est pas.
+
+## Le défaire, pas à pas
+
+On ne réécrit pas un objet de 4 000 lignes d'un coup. On l'allège, une responsabilité à la fois :
+
+1. **Repérer les groupes.** Quelles méthodes utilisent les mêmes champs et les mêmes dépendances ? Facturation (`payments`, `pdf`), ménage (`housekeeping`), communication (`mailer`, `sms`). Ces groupes sont les futurs objets.
+2. **Extraire une classe par groupe** (*Extract Class*, le traitement que Refactoring.Guru propose pour une classe trop grosse). `HotelManager.computeInvoice` devient `Invoicing.compute`, et `HotelManager` délègue, le temps de migrer les appelants.
+3. **Ramener les règles vers les données.** La règle d'annulation lit surtout les champs de la réservation : elle va dans `Booking.cancel()` (<Ref id="entity" />).
+4. **Commencer par ce qui change le plus.** L'historique des commits montre les méthodes modifiées chaque semaine : ce sont celles qu'il est le plus rentable d'extraire.
+5. **Supprimer la façade** quand plus personne ne passe par elle.
+
+Le résultat ressemble souvent à des cas d'usage distincts (`CancelBooking`, `ComputeInvoice`) et à un modèle de domaine qui porte ses règles.
+
+## Pièges courants
+
+- **Le renommage cosmétique.** `HotelManager` devient `HotelService` ou `HotelFacade` : même contenu, nouveau nom. Le problème est ce qu'elle fait, pas comment elle s'appelle.
+- **L'éclatement arbitraire.** Couper la classe en `HotelManager1`, `HotelManager2` selon l'ordre des méthodes. On découpe par responsabilité, ou par acteur qui demande les changements.
+- **Le store global qui devient dieu.** En front, un store unique où chaque écran ajoute ses champs et ses actions finit de la même façon. On le découpe par domaine fonctionnel.
+- **Confondre avec une <Ref id="facade" />.** Une façade donne une entrée simple vers des sous-systèmes qui font le travail. Si la « façade » contient elle-même toute la logique, c'est un God Object.
