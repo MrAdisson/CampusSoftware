@@ -1,0 +1,138 @@
+---
+title: Fitness Functions
+description: "Des vérifications automatiques, objectives, qui mesurent si l'architecture respecte encore une caractéristique voulue (dépendances entre modules, performance, sécurité), exécutées en continu comme des tests."
+aka: [Fonctions d'aptitude, Tests d'architecture, Architectural fitness functions]
+tldr: "Une décision d'architecture écrite dans un document s'érode en silence. Une fitness function la transforme en test : « le domaine n'importe pas l'infrastructure », « la page d'accueil répond en moins de 300 ms », « aucune dépendance avec une faille critique ». Elle tourne en CI, et l'écart est vu le jour où il apparaît."
+signals:
+  - "Des règles d'architecture écrites dans un wiki, et des revues de code qui les rattrapent (ou pas)"
+  - "Un module « interne » importé par tout le monde six mois plus tard"
+  - "Une performance qui se dégrade de version en version sans que personne ne le remarque"
+  - "Une décision (ADR) que le code ne respecte plus"
+useWhen:
+  - "Une règle structurelle doit tenir dans le temps : sens des dépendances, frontières de modules, couches"
+  - "Une caractéristique mesurable compte pour le métier : temps de réponse, taille du bundle, couverture, vulnérabilités"
+  - "Pour accompagner une décision d'architecture : chaque ADR important a son test"
+avoidWhen:
+  - "Encoder des préférences de style déjà couvertes par le linter ou le formateur"
+  - "Des seuils arbitraires que personne ne sait justifier : ils finissent désactivés"
+contexts: [backend, frontend, infra]
+seenIn:
+  - where: Thoughtworks Technology Radar
+    how: "Le terme vient de l'informatique évolutionnaire ; une fitness function d'architecture, telle que définie dans « Building Evolutionary Architectures », évalue objectivement certaines caractéristiques de l'architecture."
+  - where: ArchUnit (Java)
+    how: "Une bibliothèque pour vérifier l'architecture du code Java par des tests JUnit : sens des dépendances, couches, cycles."
+  - where: Outils d'autres écosystèmes
+    how: "dependency-cruiser (JavaScript), import-linter (Python), Spring Modulith (`verify()`), budgets de performance en CI."
+tradeoffs:
+  evolvability: 5
+  testability: 4
+  simplicity: 3
+related:
+  - { id: architecture-characteristics, rel: combined-with, note: "chaque caractéristique importante (performance, modularité) mérite une mesure automatique" }
+  - { id: module-boundaries, rel: combined-with, note: "les frontières de modules ne tiennent que si un outil les vérifie" }
+  - { id: adr, rel: combined-with, note: "la décision écrite dans l'ADR, la vérification dans le test" }
+  - { id: modular-monolith, rel: combined-with, note: "sans tests de frontières, un monolithe modulaire redevient un monolithe tout court" }
+  - { id: coupling-cohesion, rel: part-of, note: "mesurer les dépendances entre modules, c'est mesurer le couplage" }
+  - { id: hexagonal, rel: combined-with, note: "« le domaine ne dépend pas des adaptateurs » s'écrit en une règle ArchUnit" }
+sources: [thoughtworks-radar-fitness-function, ford-parsons-kua-evolutionary-architectures, archunit-user-guide]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : la règle qui s'érode
+
+L'équipe a décidé (et écrit dans un ADR) que le domaine de l'hôtel ne dépend jamais de l'infrastructure : pas d'import de la base, du client HTTP ou du framework dans `domain/`. Six mois plus tard, un développeur pressé importe le client PostgreSQL dans une entité « juste pour cette requête ». La revue ne le voit pas. Un an plus tard, il y en a vingt, et la règle n'existe plus que dans le document.
+
+## Le principe : une décision, un test
+
+Le Technology Radar de Thoughtworks résume l'idée, empruntée à l'informatique évolutionnaire : une fitness function **dit à quel point une solution approche des objectifs fixés**. Appliquée à l'architecture (Ford, Parsons et Kua, *Building Evolutionary Architectures*), elle fournit **une évaluation objective** de certaines caractéristiques de l'architecture, en s'appuyant sur des moyens qui existent déjà : tests unitaires, métriques, supervision.
+
+En pratique : on transforme chaque règle d'architecture importante en un test qui tourne en CI.
+
+| Caractéristique | Fitness function | Outil possible |
+|---|---|---|
+| Sens des dépendances | « `domain` n'importe ni `infrastructure` ni le framework » | ArchUnit, dependency-cruiser, import-linter |
+| <Ref id="module-boundaries">Frontières de modules</Ref> | « un module n'utilise que l'API publique des autres » | Spring Modulith, règles de lint |
+| Absence de cycles | « aucun cycle entre modules » | ArchUnit, dependency-cruiser |
+| Performance | « la recherche de chambres répond en moins de 300 ms au 95e centile » | test de charge en CI |
+| Taille du front | « le bundle initial reste sous 200 Ko » | budget de build |
+| Sécurité | « aucune dépendance avec une faille critique connue » | audit de dépendances |
+
+## Code
+
+<Tabs>
+<TabItem label="Java (ArchUnit)">
+
+```java title="ArchitectureTest.java"
+class ArchitectureTest {
+    private final JavaClasses classes = new ClassFileImporter().importPackages("snippets");
+
+    @Test
+    void lesValeursNeDependentDAucuneAutrePartieDuModele() {
+        noClasses().that().resideInAPackage("..value_object..")
+            .should().dependOnClassesThat()
+            .resideInAnyPackage("..entity..", "..repository..", "..aggregate..")
+            .check(classes);
+    }
+
+    @Test
+    void leModeleNeDependPasDeSpring() {
+        noClasses().that().resideInAnyPackage("..entity..", "..value_object..", "..aggregate..")
+            .should().dependOnClassesThat().resideInAPackage("org.springframework..")
+            .check(classes);
+    }
+}
+```
+
+Ce test vérifie le code d'exemple de ce site : il tourne en CI comme n'importe quel test JUnit, et échoue avec la liste des dépendances interdites.
+
+</TabItem>
+<TabItem label="TypeScript (dependency-cruiser)">
+
+```js title=".dependency-cruiser.cjs"
+module.exports = {
+  forbidden: [
+    {
+      name: "domain-sans-infrastructure",
+      severity: "error",
+      from: { path: "^src/domain" },
+      to: { path: "^src/(infrastructure|http)|node_modules/(pg|express)" },
+    },
+    { name: "pas-de-cycles", severity: "error", from: {}, to: { circular: true } },
+  ],
+};
+```
+
+</TabItem>
+<TabItem label="Python (import-linter)">
+
+```ini title=".importlinter"
+[importlinter]
+root_package = hotel
+
+[importlinter:contract:domaine]
+name = Le domaine ne dépend pas de l'infrastructure
+type = forbidden
+source_modules = hotel.domain
+forbidden_modules =
+    hotel.infrastructure
+    sqlalchemy
+    fastapi
+```
+
+</TabItem>
+</Tabs>
+
+## Bien les choisir
+
+- **Partir des décisions qui comptent.** Les caractéristiques retenues pour le système (voir <Ref id="architecture-characteristics" />) et les ADR importants. Pas tout ce qui est mesurable.
+- **Un échec doit dire quoi faire.** Le message nomme la règle et la classe fautive. Un seuil de performance indique la mesure et la cible.
+- **Les faire tourner là où on les voit** : dans la CI pour les règles de structure, en continu en production pour les mesures (temps de réponse, erreurs).
+- **Les faire évoluer avec les décisions.** Une règle qui ne correspond plus à rien se supprime avec un nouvel ADR, pas en la désactivant en silence.
+
+## Pièges courants
+
+- **Le test désactivé « temporairement ».** Une règle trop stricte, ignorée une fois, est vite ignorée toujours. On la corrige ou on la supprime explicitement.
+- **Commencer par vingt règles.** On commence par la règle dont la violation coûterait le plus (souvent le sens des dépendances du domaine), puis on ajoute.
+- **Mesurer sans seuil.** Un tableau de bord de métriques que personne ne regarde n'est pas une fitness function. Il faut une limite, et un échec quand on la dépasse.
+- **Tout tester en production.** Les règles de structure se vérifient avant la fusion, quand les corriger ne coûte presque rien.

@@ -425,6 +425,13 @@
       "lang": "python",
       "title": "retry.py",
       "to": "python/snippets/retry/retry.py"
+    },
+    {
+      "fiche": "decide/methode/fitness-functions",
+      "lang": "java",
+      "title": "ArchitectureTest.java",
+      "to": "java/core/src/test/java/snippets/ArchitectureTest.java",
+      "prepend": "package snippets;\n\nimport static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;\n\nimport com.tngtech.archunit.core.domain.JavaClasses;\nimport com.tngtech.archunit.core.importer.ClassFileImporter;\nimport org.junit.jupiter.api.Test;"
     }
   ]
 }

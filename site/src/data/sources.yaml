@@ -2436,3 +2436,23 @@ dodds-aha-programming:
   url: https://kentcdodds.com/blog/aha-programming
   type: article
   note: "« Avoid Hasty Abstractions », d'après Cher Scarlett et Sandi Metz"
+thoughtworks-radar-fitness-function:
+  title: Architectural fitness function (Technology Radar)
+  author: Thoughtworks
+  year: 2018
+  url: https://www.thoughtworks.com/radar/techniques/architectural-fitness-function
+  type: doc
+  note: Emprunté à l'informatique évolutionnaire ; « objective integrity assessment of some architectural characteristics »
+ford-parsons-kua-evolutionary-architectures:
+  title: Building Evolutionary Architectures
+  author: Neal Ford, Rebecca Parsons, Patrick Kua
+  year: 2017
+  url: https://nealford.com/books/buildingevolutionaryarchitectures.html
+  type: book
+  origin: true
+archunit-user-guide:
+  title: ArchUnit User Guide
+  author: TNG Technology Consulting
+  url: https://www.archunit.org/userguide/html/000_Index.html
+  type: doc
+  note: « A free, simple and extensible library for checking the architecture of your Java code »
