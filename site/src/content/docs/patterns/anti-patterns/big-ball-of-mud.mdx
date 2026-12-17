@@ -1,0 +1,67 @@
+---
+title: Big Ball of Mud
+description: "Un système sans structure reconnaissable, où tout dépend de tout : du code ajouté au fil des urgences, sans frontières, que plus personne ne comprend en entier."
+aka: [Grosse boule de boue, Code spaghetti, Plat de spaghettis]
+tldr: "Foote et Yoder (1997) en font, avec ironie, l'architecture la plus déployée au monde. Personne ne la choisit : elle naît du code jetable qu'on garde, de la croissance au coup par coup, des urgences. On n'en sort pas en réécrivant tout d'un coup, mais en traçant des frontières une à une, en isolant ce qu'on protège, et en tenant ces frontières par des tests."
+signals:
+  - "Toute modification, même petite, casse quelque chose ailleurs"
+  - "Personne ne sait dire où placer une nouvelle fonctionnalité, alors on la met « là où ça marche »"
+  - "Des dépendances circulaires entre la plupart des dossiers ou modules"
+  - "Les estimations explosent, et l'équipe parle de « tout réécrire »"
+useWhen:
+  - "Nommer la situation pour en parler, et décider d'une stratégie de sortie progressive"
+  - "Comprendre comment un système en arrive là, pour ne pas reproduire les mêmes causes"
+avoidWhen:
+  - "Appeler « boule de boue » tout code qu'on n'a pas écrit : un code ancien mais structuré n'en est pas une"
+contexts: [backend, frontend, mobile]
+seenIn:
+  - where: Foote et Yoder (PLoP '97)
+    how: "« Big Ball of Mud » : une structure au petit bonheur, tentaculaire, bâclée, tenue par du ruban adhésif et du fil de fer ; un article qui décrit aussi les forces qui y mènent."
+  - where: Monolithes d'entreprise
+    how: "Le dossier `utils/` que tout le monde importe, la base partagée où chaque équipe lit les tables des autres, la classe centrale que chaque fonctionnalité modifie."
+related:
+  - { id: god-object, rel: combined-with, note: "souvent au centre de la boule : l'objet que tout le monde modifie" }
+  - { id: modular-monolith, rel: alternative, note: "un monolithe avec des frontières tenues : le contraire de la boule de boue, sans passer aux microservices" }
+  - { id: distributed-monolith, rel: evolves-to, note: "découper une boule de boue en services sans tracer de frontières donne une boule de boue distribuée" }
+  - { id: module-boundaries, rel: alternative, note: "des frontières explicites et vérifiées, la première étape pour en sortir" }
+  - { id: fitness-functions, rel: combined-with, note: "des tests d'architecture empêchent la boue de revenir une fois les frontières tracées" }
+  - { id: strangler-fig, rel: combined-with, note: "remplacer progressivement des morceaux, plutôt que tout réécrire" }
+  - { id: context-map, rel: combined-with, note: "Evans conseille de reconnaître la boule de boue comme un contexte à part, et de s'en protéger" }
+sources: [foote-yoder-1997-big-ball-of-mud, evans-2015-ddd-reference]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Ce que c'est
+
+Brian Foote et Joseph Yoder (1997) décrivent la grosse boule de boue comme un système **structuré au petit bonheur, tentaculaire, bâclé, tenu par du ruban adhésif et du fil de fer** : une jungle de code spaghetti. Leur constat, volontairement provocateur : c'est **l'architecture de fait la plus répandue**, alors qu'on en parle rarement.
+
+Dans un logiciel hôtelier, elle ressemble à ceci : la facturation lit directement les tables des réservations, le module de ménage appelle une fonction privée du module de paiement, `utils.ts` contient 3 000 lignes que tout le monde importe, et changer le calcul de la taxe de séjour casse l'export comptable.
+
+## Comment on y arrive
+
+Foote et Yoder ne la présentent pas comme une faute, mais comme le résultat de forces réelles : délais, rotation des équipes, besoins qui changent, coût de la conception. Ils décrivent aussi les patterns qui y mènent, et ceux qui en sortent :
+
+| Pattern de l'article | Ce qu'il décrit |
+|---|---|
+| **Throwaway Code** | du code vite écrit, censé servir une fois et être jeté… et qu'on garde |
+| **Piecemeal Growth** | la croissance au coup par coup, qui laisse le système s'étendre sans contrôle |
+| **Keep It Working** | garder le système en marche coûte que coûte, ce qui interdit les grands changements |
+| **Sweeping It Under the Rug** | cacher le désordre derrière une façade, pour au moins le contenir |
+| **Reconstruction** | jeter et reconstruire, quand plus rien d'autre n'est possible |
+
+## En sortir, progressivement
+
+La tentation est la réécriture complète. Elle est risquée : le système existant porte des années de règles qu'on ne connaît plus, et il faut le faire tourner pendant la réécriture. On procède plutôt par étapes :
+
+1. **Contenir.** Evans (*DDD Reference*) conseille de tracer une frontière autour de tout le désordre, de la désigner comme boule de boue, de ne pas y tenter de modélisation fine, et de surveiller qu'elle ne déborde pas sur les autres contextes. Une façade devant la partie la plus sale (le *Sweeping It Under the Rug* de l'article) fait que le reste du code passe par elle et cesse d'aggraver le désordre.
+2. **Tracer une première frontière.** Choisir un domaine (la facturation), lui donner une API publique, interdire les accès directs (<Ref id="module-boundaries" />).
+3. **La faire tenir.** Un test d'architecture échoue dès qu'un nouveau code franchit la frontière (<Ref id="fitness-functions" />). Sans cela, la boue revient en quelques semaines.
+4. **Recommencer**, domaine par domaine, en commençant par celui qui change le plus. On obtient peu à peu un <Ref id="modular-monolith" />.
+5. **Remplacer** les parties irrécupérables morceau par morceau (<Ref id="strangler-fig" />), plutôt que d'un bloc.
+
+## Pièges courants
+
+- **Croire que les microservices vont régler le problème.** Découper une boule de boue en services sans avoir tracé de frontières produit une boule de boue distribuée, plus lente et plus difficile à déboguer (<Ref id="distributed-monolith" />).
+- **La réécriture complète en parallèle.** Pendant deux ans, deux systèmes à maintenir, et le nouveau court après l'ancien qui continue d'évoluer.
+- **Tracer des frontières sans les vérifier.** Un schéma d'architecture sur le wiki ne retient rien ; un test en CI, si.
+- **Blâmer ceux qui l'ont écrite.** Les forces qui ont produit la boue (délais, priorités, rotation) sont souvent toujours là. Les ignorer, c'est en recréer une.

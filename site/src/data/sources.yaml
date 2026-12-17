@@ -2517,3 +2517,11 @@ cosmic-python-commands:
   url: https://www.cosmicpython.com/book/chapter_10_commands.html
   type: book
   note: « Commands capture intent » ; un seul gestionnaire par commande
+foote-yoder-1997-big-ball-of-mud:
+  title: Big Ball of Mud
+  author: Brian Foote, Joseph Yoder (PLoP '97)
+  year: 1997
+  url: http://www.laputan.org/mud/mud.html
+  type: article
+  origin: true
+  note: « The de-facto standard software architecture » ; Throwaway Code, Piecemeal Growth, Keep It Working, Sweeping It Under the Rug, Reconstruction
