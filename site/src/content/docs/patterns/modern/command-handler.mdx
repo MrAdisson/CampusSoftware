@@ -1,0 +1,119 @@
+---
+title: Command / Query Handlers
+description: "Représenter chaque intention (une commande qui modifie, une requête qui lit) par un petit objet de données, traité par un gestionnaire dédié, souvent appelé à travers un répartiteur qui choisit le gestionnaire selon le type du message."
+aka: [Gestionnaires de commandes, Command Handler, Query Handler, Request/Handler]
+tldr: "`CancelBooking { bookingId, reason }` est une commande : une intention nommée à l'impératif. `CancelBookingHandler` la traite. Un gestionnaire par commande, testable seul. Un répartiteur (bus, médiateur) fait le lien et permet d'ajouter journalisation, validation ou transaction autour de tous les gestionnaires d'un coup."
+signals:
+  - "Des services d'application énormes, avec trente méthodes et toutes leurs dépendances"
+  - "La même mécanique (validation, transaction, journal, droits) recopiée au début de chaque méthode"
+  - "On veut traiter la même intention depuis plusieurs points d'entrée : HTTP, file de messages, ligne de commande"
+useWhen:
+  - "Une couche application avec beaucoup d'opérations, qu'on veut découper en unités indépendantes"
+  - "Des préoccupations transverses à appliquer uniformément à toutes les commandes"
+  - "Avec CQRS ou des tranches verticales : un gestionnaire par cas d'usage"
+avoidWhen:
+  - "Une petite application : une fonction par cas d'usage, appelée directement, suffit"
+  - "Un répartiteur ajouté seulement pour « découpler », alors que l'appelant connaît déjà le gestionnaire : on perd la navigation dans le code sans rien gagner"
+contexts: [backend]
+seenIn:
+  - where: MediatR (.NET)
+    how: "Messagerie en mémoire : requêtes et réponses, commandes, requêtes, notifications ; un `IRequestHandler` par type de requête, et des « behaviors » qui s'exécutent autour."
+  - where: Axon Framework (Java)
+    how: "Une méthode annotée `@CommandHandler` traite la commande dont le type est son premier paramètre."
+  - where: Cosmic Python
+    how: "Les commandes « capturent une intention », sont nommées à l'impératif, et n'ont qu'un gestionnaire, contrairement aux événements."
+tradeoffs:
+  testability: 5
+  evolvability: 4
+  readability: 3
+  simplicity: 3
+  boilerplate: 2
+related:
+  - { id: command, rel: specializes, note: "le Command du GoF porte son exécution ; ici, la commande est une donnée et le gestionnaire l'exécute" }
+  - { id: mediator, rel: combined-with, note: "le répartiteur qui trouve le gestionnaire d'un message est un médiateur" }
+  - { id: cqrs, rel: combined-with, note: "commandes et requêtes séparées, chacune avec ses gestionnaires" }
+  - { id: service-layer, rel: alternative, note: "une méthode par opération dans un service, ou une classe par opération" }
+  - { id: vertical-slice, rel: combined-with, note: "chaque tranche contient sa commande et son gestionnaire" }
+  - { id: decorator, rel: combined-with, note: "validation, journal et transaction s'enroulent autour des gestionnaires" }
+  - { id: domain-event, rel: confused-with, note: "une commande demande, a un seul destinataire et peut être refusée ; un événement constate et peut en avoir plusieurs" }
+sources: [mediatr-readme, axon-command-handlers, cosmic-python-commands]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : le service qui fait tout
+
+`BookingService` a grandi : `create`, `cancel`, `reschedule`, `checkIn`, `markNoShow`, `addGuest`… Chaque méthode commence par les mêmes lignes (vérifier les droits, ouvrir une transaction, journaliser), le constructeur reçoit quinze dépendances, et chaque test doit toutes les fournir, même pour une opération qui n'en utilise que deux.
+
+## La solution : un message par intention, un gestionnaire par message
+
+- Une **commande** est une petite structure de données qui exprime une intention, nommée à l'impératif : `CancelBooking`, `RescheduleBooking`. *Cosmic Python* le résume : les commandes **capturent une intention**, et chaque commande n'a **qu'un seul gestionnaire**.
+- Une **requête** (*query*) demande une information, sans rien modifier : `ArrivalsOfDay`.
+- Un **gestionnaire** par message, avec seulement ses dépendances.
+- Un **répartiteur**, facultatif, trouve le gestionnaire selon le type du message ; c'est là qu'on enroule les préoccupations transverses.
+
+## Code
+
+```ts title="handlers.ts"
+export type CancelBooking = { type: "CancelBooking"; bookingId: string; reason: string };
+export type RescheduleBooking = {
+  type: "RescheduleBooking";
+  bookingId: string;
+  checkIn: string;
+  checkOut: string;
+};
+export type Command = CancelBooking | RescheduleBooking;
+
+type Handler<C> = (command: C) => Promise<void>;
+type Handlers = { [K in Command["type"]]: Handler<Extract<Command, { type: K }>> };
+type Middleware = (command: Command, next: () => Promise<void>) => Promise<void>;
+
+export function createDispatcher(handlers: Handlers, middlewares: Middleware[] = []) {
+  return async function dispatch(command: Command): Promise<void> {
+    const handle = handlers[command.type] as Handler<Command>;
+    const run = middlewares.reduceRight<() => Promise<void>>(
+      (next, middleware) => () => middleware(command, next),
+      () => handle(command),
+    );
+    await run();
+  };
+}
+```
+
+```ts title="wiring.ts"
+const dispatch = createDispatcher(
+  {
+    CancelBooking: (c) => cancelBookingHandler(bookings, payments)(c),
+    RescheduleBooking: (c) => rescheduleHandler(bookings)(c),
+  },
+  [logCommand(logger), inTransaction(db)], // autour de toutes les commandes
+);
+
+await dispatch({ type: "CancelBooking", bookingId: "bk1", reason: "client" });
+```
+
+Le type `Handlers` oblige à fournir un gestionnaire pour chaque commande : en ajouter une sans gestionnaire ne compile pas. Les intergiciels (`logCommand`, `inTransaction`) s'appliquent à toutes les commandes, sans toucher aux gestionnaires.
+
+## Commande ou événement ?
+
+| | Commande | <Ref id="domain-event" /> |
+|---|---|---|
+| Nom | impératif : `CancelBooking` | passé : `BookingCancelled` |
+| Intention | demande quelque chose | constate un fait |
+| Destinataires | un seul gestionnaire | zéro, un ou plusieurs abonnés |
+| Peut échouer | oui, et l'appelant doit le savoir | non : c'est déjà arrivé |
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : chaque opération est une unité petite et testable, avec ses seules dépendances ; les préoccupations transverses sont écrites une fois ; la même commande peut venir d'une API, d'une file ou d'un script.
+- **Payé** : plus de fichiers et de types ; avec un répartiteur, on ne « suit » plus l'appel directement dans l'éditeur, il faut chercher le gestionnaire.
+- **Limite** : pour une application de quelques opérations, l'appel direct d'une fonction par cas d'usage offre presque tout, sans la mécanique.
+
+## Pièges courants
+
+- **Le répartiteur partout.** `dispatch(new GetBookingById(id))` depuis un contrôleur qui pourrait appeler `getBooking(id)` : une indirection sans bénéfice. Le répartiteur se justifie par les intergiciels ou par plusieurs sources de messages.
+- **Des gestionnaires qui s'appellent entre eux par le répartiteur.** Une commande en déclenche une autre, qui en déclenche une troisième : un flux invisible. Un gestionnaire publie des événements ; il n'envoie pas de commandes en chaîne.
+- **Des commandes qui portent la logique.** `CancelBooking.validate()`, `CancelBooking.execute()` : la commande redevient le <Ref id="command" /> du GoF. Ici, elle reste une donnée, et la règle vit dans le domaine.
+- **Une commande « fourre-tout ».** `UpdateBooking { ...tous les champs facultatifs }` ne dit pas l'intention. Une commande par intention métier.

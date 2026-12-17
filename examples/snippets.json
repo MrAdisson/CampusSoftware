@@ -438,6 +438,12 @@
       "lang": "ts",
       "title": "circuit-breaker.ts",
       "to": "ts/src/snippets/circuit-breaker/circuit-breaker.ts"
+    },
+    {
+      "fiche": "patterns/modern/command-handler",
+      "lang": "ts",
+      "title": "handlers.ts",
+      "to": "ts/src/snippets/command-handler/handlers.ts"
     }
   ]
 }
