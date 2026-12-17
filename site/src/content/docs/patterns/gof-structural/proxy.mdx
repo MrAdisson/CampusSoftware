@@ -56,6 +56,28 @@ import Snippet from '../../../../components/Snippet.astro';
 import Tradeoffs from '../../../../components/Tradeoffs.astro';
 import Ref from '../../../../components/Ref.astro';
 
+## Le cas le plus courant : un cache devant un service lent
+
+Un client d'API météo met une seconde à répondre. On place devant lui un objet qui a **la même interface**, et qui garde les réponses en mémoire. Le code qui l'utilise ne voit pas la différence :
+
+```ts title="cached-weather.ts"
+interface WeatherApi {
+  forecast(city: string): Promise<Forecast>;
+}
+
+class CachedWeather implements WeatherApi {
+  private readonly cache = new Map<string, Forecast>();
+  constructor(private readonly real: WeatherApi) {}
+
+  async forecast(city: string): Promise<Forecast> {
+    if (!this.cache.has(city)) this.cache.set(city, await this.real.forecast(city));
+    return this.cache.get(city)!;
+  }
+}
+```
+
+L'autre proxy qu'on croise tous les jours sans le voir : l'association paresseuse d'un ORM (JPA, Hibernate), qui ne lance la requête SQL qu'au premier accès. La suite de la fiche montre les différentes sortes de proxy, et le cas de Spring.
+
 ## Problème
 
 Deux besoins dans la billetterie :

@@ -54,6 +54,30 @@ import CodeTabs from '../../../../components/CodeTabs.astro';
 import Tradeoffs from '../../../../components/Tradeoffs.astro';
 import Ref from '../../../../components/Ref.astro';
 
+## Les cas les plus courants
+
+On croise Command sous deux formes.
+
+**Une action nommée, déclenchable de partout.** Dans un éditeur comme VS Code, chaque action est enregistrée sous un identifiant. Un menu, un raccourci clavier ou la palette de commandes la déclenchent de la même façon, sans connaître son code :
+
+```ts title="extension.ts"
+vscode.commands.registerCommand('orders.export', () => exportOrders());
+
+// ailleurs : un bouton, un raccourci, une autre extension…
+vscode.commands.executeCommand('orders.export');
+```
+
+**Une action mise en file, exécutée plus tard.** Avec Celery en Python, l'appel devient un message : la fonction et ses arguments partent dans une file, et un worker l'exécute ensuite.
+
+```python title="tasks.py"
+@app.task
+def send_invoice(order_id: str) -> None: ...
+
+send_invoice.delay("o-42")   # enregistré maintenant, exécuté par un worker
+```
+
+Le reste de la fiche détaille le troisième usage classique, celui du GoF : **annuler**.
+
 ## Problème
 
 Sur le panier, l'utilisateur ajoute des billets, applique un code promo, change d'avis. On veut un bouton **Annuler**. Si l'interface appelle directement `cart.add(…)` ou `cart.discount = 10`, plus rien ne garde la trace de ce qui a été fait, ni de la façon de le défaire.

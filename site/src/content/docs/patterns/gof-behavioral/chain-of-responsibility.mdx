@@ -56,6 +56,26 @@ import Snippet from '../../../../components/Snippet.astro';
 import Tradeoffs from '../../../../components/Tradeoffs.astro';
 import Ref from '../../../../components/Ref.astro';
 
+## Le cas le plus courant : les middlewares HTTP
+
+On écrit rarement une chaîne à la main : on la croise dans chaque serveur web. Avec Express, chaque middleware reçoit la requête, fait son travail, puis appelle `next()` pour passer au suivant, ou répond lui-même et arrête la chaîne :
+
+```ts title="server.ts"
+app.use((req, res, next) => {          // journal : agit, puis transmet
+  console.log(req.method, req.url);
+  next();
+});
+
+app.use((req, res, next) => {          // authentification : arrête ou transmet
+  if (!req.headers.authorization) return res.status(401).end();
+  next();
+});
+
+app.get('/orders', listOrders);         // le traitement, au bout de la chaîne
+```
+
+Les filtres servlet en Java, les middlewares de Django ou d'axum suivent le même principe. Le reste de la fiche montre aussi la forme d'origine du GoF, où **un seul** maillon traite la demande.
+
 ## Problème
 
 Un client demande un remboursement. Si l'événement est passé, le règlement refuse. Jusqu'à 50 €, l'accord est automatique. Jusqu'à 200 €, le support décide. Toutes ces règles vivent dans la même fonction, et chaque nouvelle règle oblige à la rouvrir.

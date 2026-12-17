@@ -53,6 +53,26 @@ import CodeTabs from '../../../../components/CodeTabs.astro';
 import Tradeoffs from '../../../../components/Tradeoffs.astro';
 import Ref from '../../../../components/Ref.astro';
 
+## Le cas le plus courant : une bibliothèque cachée derrière une fonction
+
+Envoyer un e-mail avec une bibliothèque SMTP demande de configurer un transport, l'authentification, l'expéditeur, le format. Une façade d'une ligne évite à tout le code de l'application de connaître ces détails :
+
+```ts title="mail.ts"
+import nodemailer from 'nodemailer';
+
+const transport = nodemailer.createTransport({
+  host: process.env.SMTP_HOST, port: 587,
+  auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+});
+
+/** Tout le reste de l'application n'appelle que ceci. */
+export async function sendEmail(to: string, subject: string, html: string) {
+  await transport.sendMail({ from: 'noreply@example.com', to, subject, html });
+}
+```
+
+Changer de prestataire d'e-mail ne touchera que ce fichier. La suite de la fiche montre l'autre forme fréquente : une façade qui **coordonne plusieurs** sous-systèmes.
+
 ## Problème
 
 Acheter des billets touche quatre sous-systèmes : le **stock** (bloquer des places), le **paiement**, l'**émission** des billets et l'**e-mail**. Le site web, l'application mobile et le guichet font tous cet achat. Chacun doit connaître les quatre, les appeler dans le bon ordre, et penser à remettre les places en stock si le paiement échoue.
