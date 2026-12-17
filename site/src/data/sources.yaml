@@ -1937,3 +1937,24 @@ seemann-2016-functional-ports-adapters:
   year: 2016
   url: https://blog.ploeh.dk/2016/03/18/functional-architecture-is-ports-and-adapters/
   type: article
+flux-overview:
+  title: Flux — In-Depth Overview
+  author: Meta (Facebook), projet archivé
+  url: https://facebookarchive.github.io/flux/docs/in-depth-overview
+  type: doc
+  origin: true
+redux-three-principles:
+  title: "Redux : Three Principles"
+  author: Redux
+  url: https://redux.js.org/understanding/thinking-in-redux/three-principles
+  type: doc
+elm-architecture:
+  title: The Elm Architecture
+  author: Elm Guide
+  url: https://guide.elm-lang.org/architecture/
+  type: doc
+react-thinking:
+  title: Thinking in React
+  author: React
+  url: https://react.dev/learn/thinking-in-react
+  type: doc

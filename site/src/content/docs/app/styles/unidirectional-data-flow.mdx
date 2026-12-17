@@ -1,0 +1,203 @@
+---
+title: Unidirectional Data Flow (Flux · Redux · MVU)
+description: "Organiser une interface pour que les données circulent dans un seul sens : un état unique produit l'affichage, l'utilisateur émet des actions, et seule une fonction de mise à jour transforme l'état."
+aka: [Flux de données unidirectionnel, Flux, Redux, Model-View-Update, MVU, The Elm Architecture]
+tldr: "État → vue → action → mise à jour → nouvel état. La vue ne modifie jamais l'état directement : elle émet une action qui décrit ce qui s'est passé, et une fonction pure (reducer, update) calcule l'état suivant. On sait toujours où et pourquoi l'état a changé."
+signals:
+  - "Plusieurs composants modifient la même donnée, et personne ne sait qui a changé quoi"
+  - "Une mise à jour en déclenche une autre, qui en déclenche une troisième (cascades de liaisons à double sens)"
+  - "Des bugs « impossibles à reproduire » liés à l'ordre des événements"
+  - "Un composant transmet des données et des fonctions de mise à jour sur cinq niveaux"
+useWhen:
+  - "Un état partagé par plusieurs écrans ou composants (panier, session, brouillon de formulaire)"
+  - "Des transitions d'état riches à tester (un assistant en plusieurs étapes, un éditeur)"
+  - "On veut annuler et rétablir, rejouer une session, ou inspecter chaque changement"
+avoidWhen:
+  - "Un état local à un composant (un menu ouvert, un champ en cours de saisie) : un simple état local suffit"
+  - "Des données serveur mises en cache : une bibliothèque de requêtes (TanStack Query, SWR) les gère mieux qu'un store écrit à la main"
+contexts: [frontend, mobile]
+seenIn:
+  - where: React
+    how: "Le flux descendant des props est unidirectionnel par construction. `useReducer` en local, Redux Toolkit ou Zustand pour un état partagé."
+  - where: Elm
+    how: "The Elm Architecture : Model, View, Update. Le runtime exécute les effets et redessine."
+  - where: Android, iOS
+    how: "Compose et SwiftUI suivent la même boucle : l'interface dérive d'un état, les événements remontent vers celui qui le détient."
+  - where: Angular (NgRx), Vue (Pinia)
+    how: "Des stores centralisés, avec des actions ou des méthodes nommées comme seul moyen de modifier l'état."
+related:
+  - { id: mvc, rel: alternative, note: "MVC laisse vue et modèle se parler dans les deux sens ; ici, la vue ne fait qu'émettre des actions" }
+  - { id: functional-core-imperative-shell, rel: combined-with, note: "le reducer est le cœur pur, le runtime la coquille qui exécute les effets" }
+  - { id: observer, rel: part-of, note: "la vue s'abonne au store et se redessine quand l'état change" }
+  - { id: command, rel: confused-with, note: "une action décrit ce qui s'est passé ; elle ne porte pas de méthode qui s'exécute" }
+  - { id: event-sourcing, rel: combined-with, note: "même idée côté serveur : l'état est le résultat de la suite des événements" }
+  - { id: memento, rel: combined-with, note: "des états immuables rendent l'annulation triviale : on garde les précédents" }
+  - { id: state, rel: confused-with, note: "le pattern State change le comportement d'un objet selon son état ; ici, il s'agit de qui a le droit de modifier l'état" }
+sources: [flux-overview, redux-three-principles, elm-architecture, react-thinking, redux-undo-history]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Ref from '../../../../components/Ref.astro';
+
+## Le problème : qui a changé le panier ?
+
+Un panier affiché à trois endroits : l'en-tête (le nombre d'articles), la page panier, le récapitulatif de commande. Chaque composant a sa copie, ou modifie directement un objet partagé. Un article retiré dans la page panier ne disparaît pas du récapitulatif. Une modification déclenche un recalcul, qui déclenche une autre modification. Quand le total est faux, personne ne sait quel composant l'a modifié, ni dans quel ordre.
+
+## La solution : une seule boucle, dans un seul sens
+
+```mermaid
+flowchart LR
+  S[(État)] -- "affiche" --> V[Vue]
+  V -- "émet" --> A[Action<br/>« article retiré »]
+  A -- "reçue par" --> R[Mise à jour<br/>reducer, update]
+  R -- "calcule le nouvel" --> S
+```
+
+Trois règles, que Redux résume en trois principes :
+
+1. **Une seule source de vérité** : l'état partagé vit à un seul endroit (le *store*).
+2. **L'état est en lecture seule** : le seul moyen de le changer est d'émettre une **action**, un objet qui décrit ce qui s'est passé.
+3. **Les changements sont faits par des fonctions pures** : un *reducer* reçoit l'état et l'action, et renvoie le nouvel état.
+
+La vue ne modifie jamais l'état : elle l'affiche et émet des actions. Chaque changement passe donc par un point unique, que l'on peut journaliser, tester, rejouer.
+
+## Le panier, en React
+
+<Tabs>
+<TabItem label="Le reducer">
+
+```ts title="cart-reducer.ts"
+export type CartItem = { sku: string; name: string; priceCents: number; quantity: number };
+export type CartState = { items: CartItem[] };
+
+export type CartAction =
+  | { type: 'added'; item: Omit<CartItem, 'quantity'> }
+  | { type: 'quantityChanged'; sku: string; quantity: number }
+  | { type: 'removed'; sku: string };
+
+export function cartReducer(state: CartState, action: CartAction): CartState {
+  switch (action.type) {
+    case 'added': {
+      const found = state.items.some((i) => i.sku === action.item.sku);
+      return found
+        ? { items: state.items.map((i) => (i.sku === action.item.sku ? { ...i, quantity: i.quantity + 1 } : i)) }
+        : { items: [...state.items, { ...action.item, quantity: 1 }] };
+    }
+    case 'quantityChanged':
+      return { items: state.items.map((i) => (i.sku === action.sku ? { ...i, quantity: action.quantity } : i)) };
+    case 'removed':
+      return { items: state.items.filter((i) => i.sku !== action.sku) };
+  }
+}
+
+export const totalCents = (state: CartState) =>
+  state.items.reduce((sum, i) => sum + i.priceCents * i.quantity, 0);
+```
+
+Une fonction pure : pas d'appel réseau, pas de mutation, le même état et la même action donnent toujours le même résultat.
+
+</TabItem>
+<TabItem label="La vue">
+
+```tsx title="Cart.tsx"
+export function Cart() {
+  const [cart, dispatch] = useReducer(cartReducer, { items: [] });
+
+  return (
+    <ul>
+      {cart.items.map((item) => (
+        <li key={item.sku}>
+          {item.name} × {item.quantity}
+          <button onClick={() => dispatch({ type: 'removed', sku: item.sku })}>Retirer</button>
+        </li>
+      ))}
+      <li>Total : {(totalCents(cart) / 100).toFixed(2)} €</li>
+    </ul>
+  );
+}
+```
+
+Le total n'est pas stocké : il se **dérive** de l'état à chaque rendu. Pour partager le panier entre l'en-tête et la page, on remonte le `useReducer` dans un contexte, ou l'on passe à un store (Redux Toolkit, Zustand).
+
+</TabItem>
+<TabItem label="Le test">
+
+```ts title="cart-reducer.test.ts"
+test('ajouter deux fois le même article augmente la quantité', () => {
+  const item = { sku: 'TEE-M', name: 'T-shirt', priceCents: 1500 };
+  let cart = cartReducer({ items: [] }, { type: 'added', item });
+  cart = cartReducer(cart, { type: 'added', item });
+
+  expect(cart.items).toEqual([{ ...item, quantity: 2 }]);
+  expect(totalCents(cart)).toBe(3000);
+});
+```
+
+Aucun rendu, aucun composant : on teste les transitions d'état comme des fonctions.
+
+</TabItem>
+</Tabs>
+
+## Les trois générations
+
+**Flux** (Facebook, 2014) introduit le terme pour compléter les composants React. Les données y circulent dans une seule direction, à travers trois parties : le **dispatcher** (un simple registre de callbacks), les **stores** (l'état et sa logique) et les **vues**. Les **action creators** en forment la quatrième. Le projet est aujourd'hui archivé.
+
+**Redux** (2015) simplifie Flux : un seul store, et des **reducers** purs à la place de stores qui se modifient eux-mêmes. Redux Toolkit est aujourd'hui la façon recommandée de l'écrire, avec beaucoup moins de code répétitif.
+
+**The Elm Architecture**, souvent appelée **MVU** (*Model-View-Update*), décompose tout programme en trois parties : le **modèle** (l'état de l'application), la **vue** (une façon de transformer l'état en HTML) et la **mise à jour** (une façon de modifier l'état à partir de messages). Redux revendique cette inspiration.
+
+```elm title="Counter.elm"
+type alias Model = { count : Int }
+
+type Msg = Increment | Decrement
+
+update : Msg -> Model -> Model
+update msg model =
+    case msg of
+        Increment -> { model | count = model.count + 1 }
+        Decrement -> { model | count = model.count - 1 }
+
+view : Model -> Html Msg
+view model =
+    div []
+        [ button [ onClick Decrement ] [ text "-" ]
+        , text (String.fromInt model.count)
+        , button [ onClick Increment ] [ text "+" ]
+        ]
+```
+
+La vue d'Elm ne peut **que** produire des messages, et `update` ne peut **que** renvoyer un nouveau modèle. Le sens unique y est imposé par le langage.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+état ← état initial
+
+fonction miseÀJour(état, action) → nouvel état    // pure
+    selon action.type
+        « article retiré » → état sans l'article
+        …
+
+vue(état) : affiche ; au clic → émettre(action)
+
+fonction émettre(action)
+    état ← miseÀJour(état, action)
+    redessiner vue(état)
+```
+
+</div>
+
+## Compromis
+
+- **Gagné** : chaque changement d'état est explicite, nommé et traçable. Les transitions se testent comme des fonctions pures. Annuler, rétablir et rejouer deviennent simples, puisque les états sont immuables (<Ref id="memento" />).
+- **Payé** : une indirection de plus (action, reducer) pour chaque modification, et une discipline d'immutabilité. Les effets (appels réseau, minuteries) doivent vivre ailleurs que dans le reducer : middlewares, thunks, `Cmd` en Elm.
+- **Limite** : tout l'état n'a pas besoin de passer par cette boucle. Un état local à un composant reste local, et les données serveur relèvent souvent d'un cache spécialisé.
+
+## Pièges courants
+
+- **Tout dans le store global.** L'état d'un menu déroulant ou d'un champ en cours de saisie dans Redux alourdit tout sans rien apporter. On ne remonte que ce qui est partagé.
+- **Muter l'état dans le reducer.** `state.items.push(item)` puis `return state` : la référence ne change pas, React ne redessine pas. Redux Toolkit autorise cette écriture parce qu'il utilise Immer, qui produit une copie. Hors de RTK, on renvoie un nouvel objet.
+- **Des effets dans le reducer.** Un `fetch` ou un `Date.now()` dans un reducer le rend impur et imprévisible. Les effets vont dans la couche prévue (thunk, middleware, `Cmd`), qui émet ensuite des actions avec le résultat.
+- **Des actions qui sont des setters.** `setItems`, `setTotal` : on a déplacé les mutations sans rien décrire. Une action raconte ce qui s'est passé (`added`, `removed`, `checkoutStarted`), et le reducer décide de ce que cela change.
+- **Confondre action et <Ref id="command" />.** Une commande GoF porte la méthode qui l'exécute. Une action n'est qu'une donnée ; c'est le reducer qui décide de son effet.
