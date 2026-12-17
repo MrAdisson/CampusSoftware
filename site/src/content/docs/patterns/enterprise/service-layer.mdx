@@ -1,0 +1,215 @@
+---
+title: Service Layer
+description: "Une couche qui définit la frontière d'une application : l'ensemble des opérations qu'elle propose, chacune coordonnant la réponse de l'application (transaction, chargement, appel du domaine, enregistrement, notifications)."
+aka: [Couche de services, Services d'application, Application Service, Use case]
+tldr: "Chaque cas d'usage (`CheckInGuest`, `CancelBooking`) devient une opération de la couche service, appelée de la même façon par l'interface web, l'application mobile ou une API partenaire. Elle ouvre la transaction, charge, demande au domaine d'agir, enregistre, publie. Elle reste mince : les règles sont dans le domaine."
+signals:
+  - "La même suite d'étapes (charger, vérifier, enregistrer, notifier) recopiée dans un contrôleur web, un handler d'API et un traitement planifié"
+  - "Des contrôleurs qui ouvrent des transactions et manipulent des dépôts"
+  - "On ne sait pas où mettre la gestion des transactions, des droits d'accès ou l'envoi des événements"
+  - "Pour tester un cas d'usage, il faut simuler une requête HTTP"
+useWhen:
+  - "L'application a plusieurs points d'entrée (web, mobile, API, file de messages, ligne de commande) qui déclenchent les mêmes opérations"
+  - "Une opération coordonne plusieurs ressources : base, file de messages, service externe"
+  - "Pour donner une frontière claire au domaine : ce que l'application sait faire, listé en un endroit"
+avoidWhen:
+  - "Une application avec un seul point d'entrée et peu de logique : le contrôleur peut appeler directement le dépôt ou l'ORM"
+  - "Une couche de services qui ne fait que relayer chaque appel au dépôt (`getBooking(id) { return repo.find(id) }`) : elle ajoute un étage sans rien coordonner"
+contexts: [backend]
+seenIn:
+  - where: Spring
+    how: "Des classes `@Service` dont les méthodes publiques portent `@Transactional` : la transaction est ouverte et validée autour de chaque opération."
+  - where: Cas d'usage (interactors)
+    how: "Dans la [[clean|Clean Architecture]], les cas d'usage (*interactors*) jouent ce rôle : une classe par opération, appelée par les adaptateurs d'entrée."
+  - where: Ports d'entrée
+    how: "Dans l'[[hexagonal|architecture hexagonale]], les ports d'entrée sont les opérations de la couche service ; contrôleurs, CLI et consommateurs de messages sont des adaptateurs qui les appellent."
+tradeoffs:
+  testability: 4
+  readability: 4
+  evolvability: 4
+  simplicity: 3
+  boilerplate: 3
+related:
+  - { id: domain-service, rel: confused-with, note: "le service d'application orchestre ; le service du domaine contient une règle qui n'appartient à aucun objet" }
+  - { id: transaction-script, rel: alternative, note: "quand la logique est simple, la couche service contient la logique elle-même, sans modèle riche" }
+  - { id: domain-model, rel: combined-with, note: "la couche service s'appuie sur le modèle, qui porte les règles" }
+  - { id: repository, rel: combined-with, note: "la couche service charge et enregistre par les dépôts" }
+  - { id: dto, rel: combined-with, note: "elle reçoit et renvoie des structures simples, pas les entités" }
+  - { id: facade, rel: specializes, note: "une interface simple, orientée opérations, devant le domaine et l'infrastructure" }
+  - { id: anemic-domain-model, rel: confused-with, note: "une couche service qui contient toutes les règles vide le modèle" }
+  - { id: unit-of-work, rel: combined-with, note: "chaque opération est une unité de travail : tout est validé ensemble, ou rien" }
+sources: [fowler-service-layer, fowler-2002-peaa, fowler-2003-anemic-domain-model, spring-transaction-annotations, spring-transaction-rollback, spring-aop-proxying]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : la même opération, trois points d'entrée
+
+Un hôtel permet l'enregistrement à l'arrivée (*check-in*) par trois canaux : l'écran de la réception, l'application mobile (enregistrement en autonomie) et l'API d'un partenaire de conciergerie. Chacun a son contrôleur, et chacun a fini par recopier les mêmes étapes : retrouver la réservation, vérifier qu'elle est confirmée et que c'est bien le jour d'arrivée, attribuer la chambre, enregistrer, prévenir le ménage.
+
+Puis le métier ajoute une règle : refuser l'enregistrement si la garantie de paiement a échoué. Elle est ajoutée à la réception et à l'application mobile. Pas à l'API du partenaire.
+
+## La solution : une couche qui liste ce que l'application sait faire
+
+Fowler (*PoEAA*, chapitre écrit par Randy Stafford) part du même constat : les applications ont plusieurs sortes d'interfaces vers leurs données et leur logique (écrans, chargeurs de données, passerelles d'intégration), qui ont souvent besoin des **mêmes interactions**. D'où la définition : une couche qui **définit la frontière de l'application** par un ensemble d'opérations disponibles, et qui **coordonne la réponse de l'application** pour chacune, en contrôlant les transactions.
+
+```mermaid
+flowchart LR
+  W[Écran de la réception] --> S
+  M[Application mobile] --> S
+  P[API partenaire] --> S
+  S["CheckInGuest<br/>(couche service)"] --> D["Booking.checkIn()<br/>(domaine)"]
+  S --> R[(Dépôt)]
+  S --> E[Événement GuestCheckedIn]
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+opération EnregistrerArrivée(idRéservation, chambre)
+    dans une transaction
+        résa ← réservations.parId(idRéservation)
+        si résa absente : erreur "réservation inconnue"
+        résa.enregistrerArrivée(chambre, aujourd'hui)
+        réservations.enregistrer(résa)
+    publier ArrivéeEnregistrée(résa.id, chambre)
+    retourner { id, chambre, départ }   // pas l'entité
+```
+
+</div>
+
+La règle « confirmée, et c'est le jour d'arrivée » est dans `Booking.checkIn`. La couche service **enchaîne** ; elle ne décide pas.
+
+## Code
+
+`Booking` et le dépôt sont ceux des fiches <Ref id="entity" /> et <Ref id="repository" />, avec une méthode `checkIn` qui porte la règle.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="check-in-guest.ts"
+export type CheckInResult = { bookingId: string; room: string; checkOut: string };
+
+export class CheckInGuest {
+  constructor(
+    private readonly transaction: <T>(work: () => Promise<T>) => Promise<T>,
+    private readonly bookings: BookingRepository,
+    private readonly publish: (event: GuestCheckedIn) => Promise<void>,
+    private readonly today: () => string,
+  ) {}
+
+  async run(bookingId: string, room: string): Promise<CheckInResult> {
+    const booking = await this.transaction(async () => {
+      const b = await this.bookings.byId(bookingId);
+      if (!b) throw new BookingNotFound(bookingId);
+      b.checkIn(room, this.today()); // la règle est dans le domaine
+      await this.bookings.save(b);
+      return b;
+    });
+    await this.publish({ type: "GuestCheckedIn", bookingId, room });
+    return { bookingId, room, checkOut: booking.period.checkOut };
+  }
+}
+```
+
+Les trois contrôleurs se réduisent à : lire la requête, appeler `checkInGuest.run(...)`, traduire le résultat ou l'erreur en réponse.
+
+</TabItem>
+<TabItem label="Java (Spring)">
+
+```java title="CheckInGuest.java"
+@Service
+public class CheckInGuest {
+    private final BookingRepository bookings;
+    private final ApplicationEventPublisher events;
+    private final Clock clock;
+
+    public CheckInGuest(BookingRepository bookings, ApplicationEventPublisher events, Clock clock) {
+        this.bookings = bookings;
+        this.events = events;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public CheckInResult run(UUID bookingId, String room) {
+        Booking booking = bookings.findById(bookingId)
+            .orElseThrow(() -> new BookingNotFound(bookingId));
+        booking.checkIn(room, LocalDate.now(clock));
+        bookings.save(booking);
+        events.publishEvent(new GuestCheckedIn(bookingId, room));
+        return new CheckInResult(bookingId, room, booking.period().checkOut());
+    }
+}
+```
+
+`@Transactional` ouvre la transaction à l'entrée de `run` et la valide à la sortie. Attention : par défaut, Spring ne l'annule que sur une exception **non vérifiée** (`RuntimeException`) ; une exception vérifiée laisse la transaction se valider, sauf règle `rollbackFor`. Combiné à `@TransactionalEventListener`, l'événement n'est traité qu'après la validation (voir <Ref id="domain-event" />).
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="check_in_guest.py"
+@dataclass(frozen=True)
+class CheckInResult:
+    booking_id: uuid.UUID
+    room: str
+    check_out: date
+
+
+class CheckInGuest:
+    def __init__(self, uow: UnitOfWork, publish: Callable[[GuestCheckedIn], None]) -> None:
+        self._uow = uow
+        self._publish = publish
+
+    def run(self, booking_id: uuid.UUID, room: str, today: date) -> CheckInResult:
+        with self._uow:  # validé à la sortie du bloc, annulé sur exception
+            booking = self._uow.bookings.by_id(booking_id)
+            if booking is None:
+                raise BookingNotFound(booking_id)
+            booking.check_in(room, today)
+            self._uow.bookings.save(booking)
+        self._publish(GuestCheckedIn(booking_id, room))
+        return CheckInResult(booking_id, room, booking.period.check_out)
+```
+
+La transaction prend la forme d'un gestionnaire de contexte (`with`) : c'est l'<Ref id="unit-of-work" />, qui donne aussi accès aux dépôts.
+
+</TabItem>
+</Tabs>
+
+## Ce qui va dans la couche service, et ce qui n'y va pas
+
+| Dans la couche service | Dans le domaine | Dans les adaptateurs (contrôleurs…) |
+|---|---|---|
+| ouvrir et valider la transaction | les règles : « confirmée et jour d'arrivée » | lire la requête HTTP, le message, l'argument de ligne de commande |
+| vérifier les droits de l'appelant | les calculs, les invariants | traduire les erreurs en codes HTTP |
+| charger et enregistrer (dépôts) | les événements que le métier reconnaît | sérialiser la réponse |
+| publier, appeler un service externe | | |
+| renvoyer un résultat simple (<Ref id="dto" />) | | |
+
+Fowler signale une confusion fréquente à ce sujet : beaucoup d'experts recommandent une couche de services **procédurale au-dessus d'un modèle de domaine**, mais elle doit rester **mince**, toute la logique importante étant dans le domaine. Une couche service qui contient les règles produit un <Ref id="anemic-domain-model" />.
+
+### Une classe par opération, ou un service par entité ?
+
+- **`BookingService`** avec `checkIn`, `cancel`, `reschedule`, `markNoShow`… grossit sans fin et mélange des dépendances que chaque opération n'utilise pas.
+- **Une classe par cas d'usage** (`CheckInGuest`, `CancelBooking`) : chaque opération a ses dépendances, son test, son nom métier. C'est la forme des *interactors* de la <Ref id="clean" /> et de la <Ref id="vertical-slice" />.
+
+Les deux respectent le pattern ; la seconde vieillit mieux dès qu'il y a plus d'une poignée d'opérations.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : chaque opération existe une fois, quel que soit le canal ; les transactions et les droits ont un endroit ; les cas d'usage se testent sans HTTP, avec des dépôts en mémoire.
+- **Payé** : une couche de plus, et la discipline de la garder mince ; des objets d'entrée et de sortie (DTO) à définir.
+- **Limite** : pour une application CRUD avec un seul canal, la couche service ne fait que relayer. Elle devient utile avec le deuxième point d'entrée ou la première transaction qui coordonne plusieurs ressources.
+
+## Pièges courants
+
+- **Les règles dans le service.** `if (booking.getStatus() != CONFIRMED) throw …` dans `CheckInGuest` : la règle n'est plus protégée par l'objet, et le prochain service l'oubliera. On demande à l'objet (`booking.checkIn(...)`).
+- **Renvoyer l'entité.** Le contrôleur reçoit `Booking`, modifiable, avec ses relations à charger paresseusement hors transaction. On renvoie un résultat simple.
+- **L'auto-invocation avec Spring.** Une méthode d'un `@Service` qui en appelle une autre de la même classe, annotée `@Transactional` : l'annotation est ignorée. En mode proxy (par défaut), seuls les appels venant de l'extérieur passent par le proxy qui gère la transaction.
+- **La transaction qui englobe un appel réseau.** Envoyer l'e-mail ou appeler le prestataire **dans** la transaction la garde ouverte pendant l'appel, et l'e-mail part même si la validation échoue ensuite. On publie après la validation (<Ref id="transactional-outbox" /> si l'événement ne doit pas se perdre).
+- **Un service qui appelle d'autres services.** `CheckInGuest` qui appelle `AssignRoom` qui appelle `NotifyHousekeeping` : chaque appel a sa transaction, ou aucune. Une opération de la couche service est un point d'entrée, pas une brique à empiler.

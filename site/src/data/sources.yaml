@@ -2213,3 +2213,23 @@ oracle-core-j2ee-dao:
   url: https://www.oracle.com/java/technologies/dataaccessobject.html
   type: doc
   note: « Use a Data Access Object (DAO) to abstract and encapsulate all access to the data source »
+fowler-service-layer:
+  title: Service Layer
+  author: Randy Stafford (dans PoEAA, Martin Fowler)
+  year: 2002
+  url: https://martinfowler.com/eaaCatalog/serviceLayer.html
+  type: doc
+  origin: true
+  note: « Defines an application's boundary with a layer of services… »
+spring-transaction-annotations:
+  title: Using @Transactional (Spring Framework Reference)
+  author: Spring
+  url: https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html
+  type: doc
+  note: En mode proxy, seuls les appels externes sont interceptés (pas l'auto-invocation)
+spring-transaction-rollback:
+  title: Rolling Back a Declarative Transaction (Spring Framework Reference)
+  author: Spring
+  url: https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/rolling-back.html
+  type: doc
+  note: Par défaut, annulation sur exception non vérifiée uniquement
