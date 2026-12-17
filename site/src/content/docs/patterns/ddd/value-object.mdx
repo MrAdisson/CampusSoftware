@@ -225,7 +225,10 @@ impl StayPeriod {
         if check_out <= check_in {
             return Err(format!("séjour vide : {check_in} → {check_out}"));
         }
-        Ok(Self { check_in, check_out })
+        Ok(Self {
+            check_in,
+            check_out,
+        })
     }
 
     pub fn nights(&self) -> i64 {

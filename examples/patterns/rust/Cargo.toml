@@ -6,3 +6,5 @@ description = "Design patterns en Rust idiomatique — domaine billetterie"
 publish = false
 
 [dependencies]
+# Dates des exemples DDD (la bibliothèque standard n'a pas de type date).
+chrono = { version = "0.4", default-features = false, features = ["std"] }

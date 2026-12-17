@@ -249,12 +249,22 @@ pub struct Booking {
 
 impl Booking {
     pub fn new(id: BookingId, period: StayPeriod) -> Self {
-        Self { id, period, status: Status::Confirmed }
+        Self {
+            id,
+            period,
+            status: Status::Confirmed,
+        }
     }
 
-    pub fn id(&self) -> BookingId { self.id }
-    pub fn period(&self) -> StayPeriod { self.period }
-    pub fn status(&self) -> Status { self.status }
+    pub fn id(&self) -> BookingId {
+        self.id
+    }
+    pub fn period(&self) -> StayPeriod {
+        self.period
+    }
+    pub fn status(&self) -> Status {
+        self.status
+    }
 
     pub fn reschedule(&mut self, period: StayPeriod) -> Result<(), String> {
         if self.status == Status::Cancelled {

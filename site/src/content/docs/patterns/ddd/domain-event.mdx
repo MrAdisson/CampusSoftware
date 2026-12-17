@@ -239,7 +239,11 @@ use std::time::SystemTime;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum BookingEvent {
-    Cancelled { booking_id: u64, room_id: String, at: SystemTime },
+    Cancelled {
+        booking_id: u64,
+        room_id: String,
+        at: SystemTime,
+    },
 }
 
 pub struct Booking {
@@ -250,7 +254,11 @@ pub struct Booking {
 
 impl Booking {
     pub fn new(id: u64, room_id: String) -> Self {
-        Self { id, room_id, cancelled: false }
+        Self {
+            id,
+            room_id,
+            cancelled: false,
+        }
     }
 
     /// Renvoie l'événement au lieu de le stocker : l'appelant le publie.
@@ -260,7 +268,11 @@ impl Booking {
             return None;
         }
         self.cancelled = true;
-        Some(BookingEvent::Cancelled { booking_id: self.id, room_id: self.room_id.clone(), at })
+        Some(BookingEvent::Cancelled {
+            booking_id: self.id,
+            room_id: self.room_id.clone(),
+            at,
+        })
     }
 }
 ```

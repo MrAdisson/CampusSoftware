@@ -238,12 +238,18 @@ pub struct CancelSubscription<S: Subscriptions, M: Mailer> {
 
 impl<S: Subscriptions, M: Mailer> CancelSubscription<S, M> {
     pub fn new(subscriptions: S, mailer: M) -> Self {
-        Self { subscriptions, mailer }
+        Self {
+            subscriptions,
+            mailer,
+        }
     }
 
     pub fn run(&self, id: &str) {
         let sub = self.subscriptions.find(id);
-        self.subscriptions.save(Subscription { cancelled: true, ..sub.clone() });
+        self.subscriptions.save(Subscription {
+            cancelled: true,
+            ..sub.clone()
+        });
         self.mailer.send(&sub.email, "subscription-cancelled");
     }
 }

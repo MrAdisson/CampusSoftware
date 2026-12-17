@@ -6,3 +6,4 @@ pub mod gof_behavioral;
 pub mod gof_creational;
 pub mod gof_structural;
 pub mod principes;
+pub mod snippets;

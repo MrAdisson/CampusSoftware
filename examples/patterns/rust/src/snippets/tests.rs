@@ -1,0 +1,97 @@
+use chrono::NaiveDate;
+use std::time::SystemTime;
+
+use super::aggregate::{OrderLine, PurchaseOrder};
+use super::domain_event::{Booking as EventBooking, BookingEvent};
+use super::domain_service::{LoyaltyTier, Quote, RatePlan, quote_stay};
+use super::entity::{Booking, BookingId, Status};
+use super::value_object::StayPeriod;
+
+fn d(m: u32, j: u32) -> NaiveDate {
+    NaiveDate::from_ymd_opt(2026, m, j).unwrap()
+}
+
+fn stay(start: u32, end: u32) -> StayPeriod {
+    StayPeriod::new(d(7, start), d(7, end)).unwrap()
+}
+
+#[test]
+fn value_object_egalite_et_validation() {
+    let a = stay(14, 17);
+    assert_eq!(a, stay(14, 17));
+    assert_eq!(a.nights(), 3);
+    assert_eq!(a.extended_by(2).unwrap().nights(), 5);
+    assert!(a.overlaps(&stay(16, 20)));
+    assert!(!a.overlaps(&stay(17, 20)));
+    assert!(StayPeriod::new(d(7, 17), d(7, 14)).is_err());
+}
+
+#[test]
+fn entity_egalite_par_identifiant() {
+    let mut b = Booking::new(BookingId(1), stay(14, 17));
+    assert_eq!(b, Booking::new(BookingId(1), stay(20, 22)));
+    assert_ne!(b, Booking::new(BookingId(2), stay(14, 17)));
+    b.reschedule(stay(16, 19)).unwrap();
+    assert_eq!(b.period().nights(), 3);
+    b.cancel();
+    assert_eq!(b.status(), Status::Cancelled);
+    assert!(b.reschedule(stay(20, 21)).is_err());
+    assert_eq!(b.id(), BookingId(1));
+}
+
+#[test]
+fn aggregate_aucun_chemin_ne_depasse_le_plafond() {
+    let line = |p: &str, q, u| OrderLine {
+        product_id: p.into(),
+        quantity: q,
+        unit_price_cents: u,
+    };
+    let mut po = PurchaseOrder::new("PO-1".into(), 100_000);
+    po.add_line(line("chaise", 4, 15_000)).unwrap();
+    assert!(po.add_line(line("bureau", 1, 45_000)).is_err());
+    assert!(po.change_quantity("chaise", 7).is_err());
+    assert!(po.change_quantity("chaise", 0).is_err());
+    assert_eq!(po.total_cents(), 60_000);
+    po.change_quantity("chaise", 6).unwrap();
+    assert_eq!(po.total_cents(), 90_000);
+    assert_eq!(po.lines().len(), 1);
+    assert_eq!(po.id(), "PO-1");
+}
+
+#[test]
+fn domain_event_un_seul_evenement() {
+    let mut b = EventBooking::new(1, "101".into());
+    let now = SystemTime::now();
+    let expected = BookingEvent::Cancelled {
+        booking_id: 1,
+        room_id: "101".into(),
+        at: now,
+    };
+    assert_eq!(b.cancel(now), Some(expected));
+    assert_eq!(b.cancel(now), None);
+}
+
+#[test]
+fn domain_service_devis() {
+    struct Plan;
+    impl RatePlan for Plan {
+        fn total_for(&self, s: &StayPeriod) -> u64 {
+            s.nights() as u64 * 12_000
+        }
+    }
+    let q = quote_stay(&stay(14, 17), &Plan, LoyaltyTier::Gold, 250, 2);
+    let expected = Quote {
+        subtotal_cents: 36_000,
+        discount_cents: 3_600,
+        tax_cents: 1_500,
+    };
+    assert_eq!(q, expected);
+    assert_eq!(
+        quote_stay(&stay(14, 17), &Plan, LoyaltyTier::Standard, 0, 1).discount_cents,
+        0
+    );
+    assert_eq!(
+        quote_stay(&stay(14, 17), &Plan, LoyaltyTier::Silver, 0, 1).discount_cents,
+        1_800
+    );
+}

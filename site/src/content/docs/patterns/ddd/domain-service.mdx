@@ -179,8 +179,13 @@ class Quote:
         return self.subtotal_cents - self.discount_cents + self.tax_cents
 
 
-def quote_stay(stay: StayPeriod, plan: RatePlan, tier: LoyaltyTier,
-               tourist_tax_cents_per_adult_night: int, adults: int) -> Quote:
+def quote_stay(
+    stay: StayPeriod,
+    plan: RatePlan,
+    tier: LoyaltyTier,
+    tourist_tax_cents_per_adult_night: int,
+    adults: int,
+) -> Quote:
     subtotal = plan.total_for(stay)
     discount = subtotal * tier.value // 100
     tax = tourist_tax_cents_per_adult_night * adults * stay.nights
@@ -230,7 +235,11 @@ pub fn quote_stay(
     let discount_cents = subtotal_cents * tier.discount_pct() / 100;
     let nights = stay.nights() as u64;
     let tax_cents = tourist_tax_cents_per_adult_night * adults * nights;
-    Quote { subtotal_cents, discount_cents, tax_cents }
+    Quote {
+        subtotal_cents,
+        discount_cents,
+        tax_cents,
+    }
 }
 ```
 

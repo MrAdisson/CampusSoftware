@@ -112,9 +112,9 @@ from reminders.core import reminders_to_send
 
 
 def run(db, mailer) -> None:
-    invoices = db.unpaid_invoices()                    # 1. lire
+    invoices = db.unpaid_invoices()  # 1. lire
     actions = reminders_to_send(invoices, date.today())  # 2. décider
-    for action in actions:                             # 3. agir
+    for action in actions:  # 3. agir
         mailer.send(action.to, template=f"relance-{action.level}")
         db.mark_reminded(action.invoice_id, action.level)
 ```

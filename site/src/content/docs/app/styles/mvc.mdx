@@ -97,6 +97,10 @@ export interface LoginView {
   goToHome(): void;
 }
 
+export interface AuthService {
+  login(email: string, password: string): Promise<boolean>;
+}
+
 export class LoginPresenter {
   constructor(private view: LoginView, private auth: AuthService) {}
 

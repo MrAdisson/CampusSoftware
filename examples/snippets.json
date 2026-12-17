@@ -1,0 +1,53 @@
+{
+  "$comment": "Blocs de code des fiches compilés et testés en CI. Voir scripts/snippets.mjs. Chemins 'to' relatifs à examples/patterns.",
+  "snippets": [
+    { "fiche": "patterns/ddd/value-object", "lang": "ts", "title": "stay-period.ts", "to": "ts/src/snippets/value-object/stay-period.ts" },
+    { "fiche": "patterns/ddd/value-object", "lang": "java", "title": "StayPeriod.java", "to": "java/core/src/main/java/snippets/value_object/StayPeriod.java", "prepend": "package snippets.value_object;" },
+    { "fiche": "patterns/ddd/value-object", "lang": "python", "title": "stay_period.py", "to": "python/snippets/value_object/stay_period.py" },
+    { "fiche": "patterns/ddd/value-object", "lang": "rust", "title": "stay_period.rs", "to": "rust/src/snippets/value_object.rs" },
+
+    { "fiche": "patterns/ddd/entity", "lang": "ts", "title": "booking.ts", "to": "ts/src/snippets/entity/booking.ts", "prepend": "import type { StayPeriod } from \"../value-object/stay-period\";" },
+    { "fiche": "patterns/ddd/entity", "lang": "java", "title": "Booking.java", "to": "java/core/src/main/java/snippets/entity/Booking.java", "prepend": "package snippets.entity;\n\nimport java.util.UUID;\nimport snippets.value_object.StayPeriod;" },
+    { "fiche": "patterns/ddd/entity", "lang": "python", "title": "booking.py", "nth": 1, "to": "python/snippets/entity/booking.py", "prepend": "from value_object.stay_period import StayPeriod" },
+    { "fiche": "patterns/ddd/entity", "lang": "rust", "title": "booking.rs", "to": "rust/src/snippets/entity.rs", "prepend": "use super::value_object::StayPeriod;" },
+
+    { "fiche": "patterns/ddd/aggregate", "lang": "ts", "title": "purchase-order.ts", "to": "ts/src/snippets/aggregate/purchase-order.ts" },
+    { "fiche": "patterns/ddd/aggregate", "lang": "ts", "title": "purchase-order.test.ts", "to": "ts/src/snippets/aggregate/purchase-order.fiche.test.ts", "prepend": "import { expect, test } from \"vitest\";\nimport { PurchaseOrder } from \"./purchase-order\";" },
+    { "fiche": "patterns/ddd/aggregate", "lang": "java", "title": "PurchaseOrder.java", "to": "java/core/src/main/java/snippets/aggregate/PurchaseOrder.java", "prepend": "package snippets.aggregate;\n\nimport java.util.ArrayList;\nimport java.util.List;" },
+    { "fiche": "patterns/ddd/aggregate", "lang": "python", "title": "purchase_order.py", "to": "python/snippets/aggregate/purchase_order.py" },
+    { "fiche": "patterns/ddd/aggregate", "lang": "rust", "title": "purchase_order.rs", "to": "rust/src/snippets/aggregate.rs" },
+
+    { "fiche": "patterns/ddd/domain-event", "lang": "ts", "title": "booking.ts", "to": "ts/src/snippets/domain-event/booking.ts" },
+    { "fiche": "patterns/ddd/domain-event", "lang": "ts", "title": "cancel-booking.ts", "nth": 1, "to": "ts/src/snippets/domain-event/cancel-booking.ts", "prepend": "import type { Booking, BookingCancelled } from \"./booking\";" },
+    { "fiche": "patterns/ddd/domain-event", "lang": "java", "title": "BookingCancelled.java", "to": "java/spring/src/main/java/snippets/domain_event/BookingCancelled.java", "prepend": "package snippets.domain_event;\n\nimport java.time.Instant;\nimport java.util.UUID;" },
+    { "fiche": "patterns/ddd/domain-event", "lang": "java", "title": "Booking.java", "to": "java/spring/src/main/java/snippets/domain_event/Booking.java", "prepend": "package snippets.domain_event;\n\nimport java.time.Instant;\nimport java.util.UUID;\nimport org.springframework.data.domain.AbstractAggregateRoot;" },
+    { "fiche": "patterns/ddd/domain-event", "lang": "java", "title": "RefundOnCancellation.java", "to": "java/spring/src/main/java/snippets/domain_event/RefundOnCancellation.java", "prepend": "package snippets.domain_event;\n\nimport org.springframework.stereotype.Component;\nimport org.springframework.transaction.event.TransactionalEventListener;" },
+    { "fiche": "patterns/ddd/domain-event", "lang": "python", "title": "booking.py", "to": "python/snippets/domain_event/booking.py" },
+    { "fiche": "patterns/ddd/domain-event", "lang": "rust", "title": "booking.rs", "to": "rust/src/snippets/domain_event.rs" },
+
+    { "fiche": "patterns/ddd/domain-service", "lang": "ts", "title": "quote-stay.ts", "to": "ts/src/snippets/domain-service/quote-stay.ts", "prepend": "import type { StayPeriod } from \"../value-object/stay-period\";" },
+    { "fiche": "patterns/ddd/domain-service", "lang": "java", "title": "StayQuoting.java", "to": "java/core/src/main/java/snippets/domain_service/StayQuoting.java", "prepend": "package snippets.domain_service;\n\nimport snippets.value_object.StayPeriod;" },
+    { "fiche": "patterns/ddd/domain-service", "lang": "python", "title": "quote_stay.py", "to": "python/snippets/domain_service/quote_stay.py", "prepend": "from value_object.stay_period import StayPeriod" },
+    { "fiche": "patterns/ddd/domain-service", "lang": "rust", "title": "quote_stay.rs", "to": "rust/src/snippets/domain_service.rs", "prepend": "use super::value_object::StayPeriod;" },
+
+    { "fiche": "patterns/modern/dependency-injection", "lang": "ts", "title": "cancel-subscription.ts", "nth": 1, "to": "ts/src/snippets/dependency-injection/cancel-subscription.ts" },
+    { "fiche": "patterns/modern/dependency-injection", "lang": "ts", "title": "cancel-subscription.test.ts", "to": "ts/src/snippets/dependency-injection/cancel-subscription.fiche.test.ts", "prepend": "import { expect, test } from \"vitest\";\nimport { CancelSubscription, type Subscription } from \"./cancel-subscription\";" },
+    { "fiche": "patterns/modern/dependency-injection", "lang": "java", "title": "CancelSubscription.java", "to": "java/core/src/main/java/snippets/dependency_injection/CancelSubscription.java", "prepend": "package snippets.dependency_injection;" },
+    { "fiche": "patterns/modern/dependency-injection", "lang": "python", "title": "cancel_subscription.py", "to": "python/snippets/dependency_injection/cancel_subscription.py" },
+    { "fiche": "patterns/modern/dependency-injection", "lang": "rust", "title": "cancel_subscription.rs", "to": "rust/src/snippets/dependency_injection.rs" },
+
+    { "fiche": "app/styles/functional-core-imperative-shell", "lang": "python", "title": "reminders/core.py", "to": "python/snippets/fcis/reminders/core.py" },
+    { "fiche": "app/styles/functional-core-imperative-shell", "lang": "python", "title": "reminders/shell.py", "to": "python/snippets/fcis/reminders/shell.py" },
+    { "fiche": "app/styles/functional-core-imperative-shell", "lang": "python", "title": "test_core.py", "to": "python/tests/snippets/test_fcis_core.py" },
+
+    { "fiche": "app/styles/unidirectional-data-flow", "lang": "ts", "title": "cart-reducer.ts", "to": "ts/src/snippets/unidirectional-data-flow/cart-reducer.ts" },
+    { "fiche": "app/styles/unidirectional-data-flow", "lang": "ts", "title": "cart-reducer.test.ts", "to": "ts/src/snippets/unidirectional-data-flow/cart-reducer.fiche.test.ts", "prepend": "import { expect, test } from \"vitest\";\nimport { cartReducer, totalCents } from \"./cart-reducer\";" },
+
+    { "fiche": "app/styles/clean", "lang": "ts", "title": "domain/user.ts", "to": "ts/src/snippets/clean/domain/user.ts" },
+    { "fiche": "app/styles/clean", "lang": "ts", "title": "application/register-user.ts", "to": "ts/src/snippets/clean/application/register-user.ts" },
+    { "fiche": "app/styles/clean", "lang": "ts", "title": "register-user.test.ts", "to": "ts/src/snippets/clean/register-user.fiche.test.ts", "prepend": "import { expect, test } from \"vitest\";\nimport { EmailAlreadyUsed, RegisterUser } from \"./application/register-user\";" },
+
+    { "fiche": "app/styles/mvc", "lang": "ts", "title": "login-presenter.ts", "to": "ts/src/snippets/mvc/login-presenter.ts" },
+    { "fiche": "app/styles/mvc", "lang": "ts", "title": "login-presenter.test.ts", "to": "ts/src/snippets/mvc/login-presenter.fiche.test.ts", "prepend": "import { expect, test, vi } from \"vitest\";\nimport { LoginPresenter } from \"./login-presenter\";" }
+  ]
+}
