@@ -2582,3 +2582,16 @@ azure-event-driven-style:
   url: https://learn.microsoft.com/en-us/azure/architecture/guide/architecture-styles/event-driven
   type: doc
   note: Producteurs et consommateurs découplés ; topologies broker et mediator ; quand l'éviter
+newman-2015-bff:
+  title: "Pattern: Backends For Frontends"
+  author: Sam Newman
+  year: 2015
+  url: https://samnewman.io/patterns/architectural/bff/
+  type: article
+  origin: true
+  note: « One experience, one BFF » ; modèles observés chez REA et SoundCloud ; nom dû à Phil Calçado
+azure-backends-for-frontends:
+  title: Backends for Frontends pattern (Azure Architecture Center)
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/architecture/patterns/backends-for-frontends
+  type: doc

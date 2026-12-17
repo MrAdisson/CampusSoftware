@@ -1,0 +1,136 @@
+---
+title: Backend for Frontend (BFF)
+description: "Un service côté serveur dédié à une seule expérience utilisateur (l'application mobile, le site web…), qui appelle les services du système et renvoie exactement ce dont cette interface a besoin."
+aka: [BFF, Backends for Frontends]
+tldr: "Une API unique pour le web, le mobile et les bornes finit par ne convenir à personne. On donne à chaque expérience son propre petit backend : il regroupe les appels, ne garde que les champs utiles et gère les pannes partielles. Il appartient à l'équipe de l'interface. Il ne contient pas de règles métier."
+signals:
+  - "L'application mobile fait six appels pour afficher un écran, sur un réseau lent"
+  - "L'API commune accumule des paramètres `?for=mobile` ou `?include=...` propres à chaque client"
+  - "L'équipe de l'interface attend l'équipe de l'API pour chaque changement d'écran"
+useWhen:
+  - "Plusieurs interfaces aux besoins vraiment différents : mobile, web, borne, partenaires"
+  - "Un écran combine les données de plusieurs services"
+  - "L'équipe qui fait l'interface peut aussi s'occuper de son backend"
+avoidWhen:
+  - "Une seule interface, ou des interfaces qui font les mêmes appels : une API commune suffit"
+  - "Y mettre les règles métier : elles seraient recopiées dans chaque BFF"
+contexts: [backend, frontend, mobile]
+seenIn:
+  - where: SoundCloud, REA
+    how: "Sam Newman y a observé le pattern ; le nom vient de Phil Calçado, alors chez SoundCloud. REA avait un BFF par plateforme mobile, SoundCloud un BFF partagé entre iOS et Android pour une même application."
+  - where: Frameworks web avec serveur
+    how: "Les routes serveur de Next.js, Remix ou SvelteKit jouent souvent ce rôle pour le site web : elles appellent les services et préparent les données de la page."
+tradeoffs:
+  team_autonomy: 5
+  performance: 4
+  flexibility: 4
+  simplicity: 3
+  operational_simplicity: 2
+related:
+  - { id: api-gateway, rel: confused-with, note: "la passerelle est commune à tous les clients (routage, authentification, quotas) ; le BFF est propre à une expérience" }
+  - { id: facade, rel: specializes, note: "une façade placée sur le réseau, taillée pour un client précis" }
+  - { id: dto, rel: combined-with, note: "les réponses d'un BFF sont des DTO pensés pour un écran" }
+  - { id: circuit-breaker, rel: combined-with, note: "un service secondaire en panne ne doit pas empêcher l'écran de s'afficher" }
+  - { id: conways-law, rel: combined-with, note: "un BFF par équipe d'interface : le découpage suit l'organisation" }
+  - { id: microservices, rel: combined-with, note: "plus il y a de services derrière, plus l'agrégation a d'intérêt" }
+sources: [newman-2015-bff, azure-backends-for-frontends]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : une API pour tout le monde
+
+L'hôtel a une API commune. L'écran « Mon séjour » de l'application mobile a besoin de la réservation, du menu du restaurant et des points de fidélité : trois appels, des réponses de 40 champs dont l'écran en affiche six. Le site web, lui, veut tout, avec l'historique. La borne de la réception veut autre chose encore.
+
+L'API commune grossit pour satisfaire chacun, et l'équipe qui la maintient devient un passage obligé : changer un écran mobile demande d'attendre son prochain créneau.
+
+## La solution : un backend par expérience
+
+Sam Newman décrit l'alternative observée chez REA et SoundCloud : au lieu d'une API généraliste, **un backend par expérience utilisateur**. Il est **étroitement lié à cette expérience**, et en général maintenu par **la même équipe que l'interface**, qui peut donc faire évoluer les deux ensemble.
+
+```mermaid
+flowchart LR
+  Mob[Application mobile] --> BM[BFF mobile]
+  Web[Site web] --> BW[BFF web]
+  BM --> R[Réservations]
+  BM --> Re[Restaurant]
+  BM --> F[Fidélité]
+  BW --> R
+  BW --> F
+```
+
+Le BFF fait trois choses :
+
+- **regrouper** : un appel du téléphone, trois appels rapides entre serveurs, en parallèle ;
+- **adapter** : ne renvoyer que les champs de l'écran, dans la forme attendue ;
+- **absorber les pannes partielles** : sans la fidélité, l'écran s'affiche quand même.
+
+## Code
+
+L'essentiel de l'écran (le séjour) est obligatoire. Le reste est facultatif : en cas d'échec, l'écran s'affiche sans.
+
+```ts title="my-stay-screen.ts"
+type Services = {
+  booking: (id: string) => Promise<{ room: string; checkOut: string; internalNotes: string }>;
+  menu: () => Promise<{ dishOfTheDay: string }>;
+  points: (id: string) => Promise<number>;
+};
+
+export type MyStayScreen = {
+  room: string;
+  checkOut: string;
+  dishOfTheDay: string | null; // null : service indisponible, l'écran masque le bloc
+  points: number | null;
+};
+
+export async function myStayScreen(id: string, services: Services): Promise<MyStayScreen> {
+  const [booking, menu, points] = await Promise.allSettled([
+    services.booking(id),
+    services.menu(),
+    services.points(id),
+  ]);
+  if (booking.status === "rejected") throw booking.reason; // sans séjour, pas d'écran
+  return {
+    room: booking.value.room, // internalNotes ne part jamais vers le téléphone
+    checkOut: booking.value.checkOut,
+    dishOfTheDay: menu.status === "fulfilled" ? menu.value.dishOfTheDay : null,
+    points: points.status === "fulfilled" ? points.value : null,
+  };
+}
+```
+
+`Promise.allSettled` lance les trois appels en même temps et attend qu'ils soient tous terminés, réussis ou non. Chaque appel doit donc avoir son <Ref id="timeout" /> : sinon, le plus lent retient tout l'écran.
+
+## Combien de BFF ?
+
+Newman cite une règle qu'il apprécie : **« une expérience, un BFF »**. Il a vu deux modèles :
+
+- **un par type de client** (REA : un pour iOS, un pour Android). C'est celui qu'il préfère : chaque BFF reste simple ;
+- **un par type d'interface** (SoundCloud : iOS et Android partagent le même pour une application donnée). Acceptable surtout si **une même équipe** s'occupe des deux applications.
+
+Plus un BFF sert de clients différents, plus il risque de redevenir l'API généraliste qu'on voulait éviter.
+
+## BFF ou passerelle d'API ?
+
+| | BFF | <Ref id="api-gateway" /> |
+|---|---|---|
+| Sert | une expérience | tous les clients |
+| Contient | agrégation et mise en forme pour des écrans | routage, authentification, quotas, journalisation |
+| Appartient à | l'équipe de l'interface | une équipe plateforme |
+
+Les deux se combinent : la passerelle devant, les BFF derrière.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : des écrans rapides, avec un seul appel ; une équipe d'interface autonome ; des données internes qui ne sortent pas.
+- **Payé** : un service de plus à déployer par expérience ; un saut réseau supplémentaire ; du code qui se répète d'un BFF à l'autre.
+- **Limite** : Azure conseille de s'en passer quand les interfaces font des requêtes identiques ou proches.
+
+## Pièges courants
+
+- **Les règles métier dans le BFF.** Le calcul des frais d'annulation écrit dans le BFF mobile, puis recopié dans le BFF web : ils finiront par diverger. La règle va dans un service.
+- **Le BFF partagé « pour éviter la duplication ».** Trois clients sur le même BFF, avec des `if (client === "kiosk")` : l'API généraliste est revenue. Un peu de duplication entre BFF est normal (<Ref id="premature-abstraction" />).
+- **Le BFF d'une autre équipe.** Confié à l'équipe backend, il redevient une file d'attente : on perd le principal bénéfice.
+- **Un échec qui bloque tout.** Avec `Promise.all`, la panne des points de fidélité fait échouer l'écran entier. On distingue l'indispensable du facultatif.

@@ -456,6 +456,12 @@
       "lang": "ts",
       "title": "booking-copy.ts",
       "to": "ts/src/snippets/event-driven/booking-copy.ts"
+    },
+    {
+      "fiche": "system/communication/backend-for-frontend",
+      "lang": "ts",
+      "title": "my-stay-screen.ts",
+      "to": "ts/src/snippets/backend-for-frontend/my-stay-screen.ts"
     }
   ]
 }
