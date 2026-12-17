@@ -1,0 +1,104 @@
+---
+title: Screaming Architecture
+description: "Le principe selon lequel la structure d'un projet doit révéler ce que fait l'application (son domaine, ses cas d'usage) plutôt que le framework avec lequel elle est construite."
+aka: [Architecture qui crie, Architecture qui hurle son intention]
+tldr: "En ouvrant `src/`, on doit lire « clinique vétérinaire » ou « facturation », pas « Spring » ou « Rails ». Le framework est un outil, pas l'architecture : on range le code par domaine et par cas d'usage, et le web, la base et le framework restent des détails en périphérie."
+signals:
+  - "Le premier niveau de l'arborescence est `controllers/`, `models/`, `views/` : il dit quel framework, pas quelle application"
+  - Un nouveau venu met une journée à trouver où vit une fonctionnalité
+  - "Changer de framework, ou même de version majeure, demanderait de réorganiser tout le projet"
+useWhen:
+  - "Toute application qui a un domaine métier : c'est une règle de rangement, peu coûteuse à suivre dès le départ"
+  - "On revoit l'organisation d'un projet qui a grandi en suivant le squelette du framework"
+avoidWhen:
+  - "Une bibliothèque ou un outil technique : son domaine est la technique, et il est normal que la structure en parle"
+  - "Un petit projet généré par un framework, qui restera petit : le squelette par défaut suffit et tout le monde le connaît"
+contexts: [backend, frontend, mobile]
+seenIn:
+  - where: Spring PetClinic
+    how: "L'application d'exemple de Spring range son code en `owner/`, `vet/` et `system/` : on y lit une clinique vétérinaire avant de lire Spring."
+  - where: Angular
+    how: "Le guide de style demande des dossiers par fonctionnalité et déconseille `components/`, `directives/`, `services/`."
+  - where: Rails, Django
+    how: "Le squelette par défaut crie le framework (`app/models`, `app/controllers`). Les gros projets ajoutent un découpage par domaine : moteurs Rails, packages Packwerk, apps Django par domaine."
+related:
+  - { id: package-by-feature, rel: combined-with, note: "le moyen le plus direct de faire crier le domaine : un dossier par fonctionnalité" }
+  - { id: clean, rel: combined-with, note: "même auteur, même idée : le framework et le web sont des détails en périphérie" }
+  - { id: bounded-context, rel: combined-with, note: "à grande échelle, ce que la structure doit crier, ce sont les contextes du domaine" }
+  - { id: layered, rel: alternative, note: "par couche, le premier niveau crie la technique" }
+  - { id: ubiquitous-language, rel: combined-with, note: "les noms de dossiers reprennent le vocabulaire du métier" }
+sources: [martin-2011-screaming, martin-2012-clean, spring-petclinic, angular-style-guide]
+---
+import { FileTree, TabItem, Tabs } from '@astrojs/starlight/components';
+import Ref from '../../../../components/Ref.astro';
+
+## L'idée
+
+Robert C. Martin (2011) part d'une image : devant les plans d'un bâtiment, on reconnaît tout de suite une bibliothèque (un grand hall d'entrée, un comptoir de prêt, des salles de lecture) ou une maison. Les plans **crient** leur usage. Il pose alors la question : que crie l'architecture de votre application ?
+
+Trop souvent, elle crie le framework. Martin répond que les architectures ne devraient pas être fournies par les frameworks : « les frameworks sont des outils à utiliser, pas des architectures auxquelles se conformer ». Le web lui-même est un **mécanisme de livraison**, et l'architecture devrait le traiter comme tel.
+
+## Deux projets, deux cris
+
+<Tabs>
+<TabItem label="Crie « Spring »">
+
+<FileTree>
+- src/main/java/com/clinic/
+  - controller/
+    - OwnerController.java
+    - PetController.java
+    - VetController.java
+    - VisitController.java
+  - repository/
+    - …
+  - model/
+    - …
+  - config/
+    - …
+</FileTree>
+
+On apprend que c'est une application Spring MVC. Pour savoir ce qu'elle fait, il faut ouvrir les fichiers.
+
+</TabItem>
+<TabItem label="Crie « clinique vétérinaire »">
+
+<FileTree>
+- src/main/java/org/springframework/samples/petclinic/
+  - owner/
+    - Owner.java
+    - OwnerController.java
+    - OwnerRepository.java
+    - Pet.java
+    - Visit.java
+    - …
+  - vet/
+    - Vet.java
+    - VetController.java
+    - VetRepository.java
+    - …
+  - system/ ce qui ne relève d'aucune fonctionnalité
+    - WebConfiguration.java
+    - CacheConfiguration.java
+  - PetClinicApplication.java
+</FileTree>
+
+L'arborescence réelle de Spring PetClinic (extrait). Les propriétaires et leurs animaux, les vétérinaires : le domaine se lit avant la technique.
+
+</TabItem>
+</Tabs>
+
+## Ce que ça change
+
+- **On trouve plus vite.** Une demande sur les visites mène dans `owner/`, sans chercher dans quatre dossiers techniques.
+- **Le framework reste à sa place.** Il est présent dans chaque fichier, mais il n'organise plus le projet. Le changer touche le contenu des fichiers, pas la carte du projet.
+- **Les tests suivent.** Martin insiste : on ne devrait avoir besoin ni du serveur web, ni de la base connectée pour exécuter les tests des cas d'usage. Une structure par domaine rend ce découplage visible.
+
+En pratique, crier le domaine revient à <Ref id="package-by-feature" /> au premier niveau, et, dans les applications plus riches, à des dossiers de cas d'usage explicites (une des idées de <Ref id="clean" />, du même auteur).
+
+## Pièges courants
+
+- **Crier le domaine dans le nom, la technique dans le contenu.** Un dossier `orders/` qui contient `controllers/`, `services/`, `repositories/`, `dtos/`, `mappers/` à parts égales. Le premier niveau crie bien le domaine, mais chaque fonctionnalité recrie la technique. Ce n'est pas faux, simplement incomplet : à l'intérieur aussi, on nomme d'abord ce que fait le code (`place-order`, `cancel-order`).
+- **Des noms de domaine inventés par les développeurs.** `OrderManagementModule` alors que le métier parle de « commandes clients » et de « bons de livraison ». La structure doit crier le vocabulaire du métier (<Ref id="ubiquitous-language" />).
+- **Combattre le framework.** Certains frameworks attendent un emplacement précis (migrations, templates, configuration). Inutile de les déplacer : le principe porte sur le code de l'application, pas sur les fichiers que le framework impose.
+- **Confondre avec une architecture complète.** Screaming Architecture dit comment **ranger** et **nommer**. Elle ne dit rien des dépendances entre ces dossiers : pour cela, voir <Ref id="module-boundaries" /> ou <Ref id="hexagonal" />.

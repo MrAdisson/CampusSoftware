@@ -1958,3 +1958,8 @@ react-thinking:
   author: React
   url: https://react.dev/learn/thinking-in-react
   type: doc
+spring-petclinic:
+  title: Spring PetClinic Sample Application
+  author: Spring
+  url: https://github.com/spring-projects/spring-petclinic
+  type: case-study
