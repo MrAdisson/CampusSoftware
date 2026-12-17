@@ -2525,3 +2525,16 @@ foote-yoder-1997-big-ball-of-mud:
   type: article
   origin: true
   note: « The de-facto standard software architecture » ; Throwaway Code, Piecemeal Growth, Keep It Working, Sweeping It Under the Rug, Reconstruction
+azure-cache-aside:
+  title: Cache-Aside pattern (Azure Architecture Center)
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside
+  type: doc
+  origin: true
+  note: Écrire en base puis invalider ; l'ordre compte ; pas de garantie de cohérence
+aws-elasticache-strategies:
+  title: Caching strategies (Amazon ElastiCache)
+  author: Amazon Web Services
+  url: https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html
+  type: doc
+  note: Lazy loading, write-through, TTL ; pénalité d'échec de cache

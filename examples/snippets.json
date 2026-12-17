@@ -444,6 +444,12 @@
       "lang": "ts",
       "title": "handlers.ts",
       "to": "ts/src/snippets/command-handler/handlers.ts"
+    },
+    {
+      "fiche": "system/data/cache-aside",
+      "lang": "python",
+      "title": "room_catalog.py",
+      "to": "python/snippets/cache_aside/room_catalog.py"
     }
   ]
 }

@@ -1,0 +1,129 @@
+---
+title: Cache-Aside
+description: "L'application gère elle-même un cache à côté de la base : elle y cherche d'abord la donnée, la charge depuis la base en cas d'absence et l'y place, puis invalide l'entrée quand elle modifie la donnée."
+aka: [Lazy loading, Chargement à la demande, Cache à la demande]
+tldr: "Lire : regarder dans le cache ; s'il n'y a rien, lire la base et remplir le cache, avec une durée de vie. Écrire : mettre à jour la base, puis supprimer l'entrée du cache. Simple et très répandu, mais sans garantie de cohérence : une lecture peut renvoyer une valeur périmée jusqu'à l'expiration ou l'invalidation."
+signals:
+  - "Les mêmes lectures coûteuses, répétées des milliers de fois avec le même résultat"
+  - "La base sature sous les lectures, alors que les données changent peu"
+  - "Une page lente parce qu'elle recalcule ou relit des données presque statiques"
+useWhen:
+  - "Des données lues bien plus souvent qu'écrites : catalogue de chambres, tarifs du jour, configuration"
+  - "Un léger retard de mise à jour est acceptable pour le métier"
+  - "Le cache n'offre pas de lecture ou d'écriture automatique vers la base (Redis, Memcached utilisés comme magasin clé-valeur)"
+avoidWhen:
+  - "Des données qui doivent être exactes à l'instant : stock de la dernière chambre, solde, verrou"
+  - "Des données lues une seule fois : chaque lecture est un échec de cache, plus coûteux que la base seule"
+  - "Avant d'avoir mesuré : un index manquant en base se corrige mieux qu'en ajoutant un cache"
+contexts: [backend, data]
+seenIn:
+  - where: Azure Architecture Center
+    how: "Charger les données dans le cache à la demande ; à la mise à jour, écrire dans la base puis invalider l'entrée ; le pattern ne garantit pas la cohérence entre la base et le cache."
+  - where: Amazon ElastiCache
+    how: "Appelé « lazy loading » ; ses défauts (pénalité d'échec de cache, données périmées) se compensent avec l'écriture directe (write-through) et une durée de vie (TTL)."
+tradeoffs:
+  performance: 5
+  scalability: 4
+  data_consistency: 2
+  simplicity: 4
+related:
+  - { id: proxy, rel: combined-with, note: "un proxy de cache peut masquer la logique d'accès au cache derrière l'interface du service" }
+  - { id: consistency-models, rel: part-of, note: "le cache ajoute une copie, donc une lecture potentiellement périmée" }
+  - { id: memoization, rel: specializes, note: "la mémoïsation met en cache le résultat d'une fonction, en mémoire ; le cache-aside, une donnée partagée entre instances" }
+  - { id: read-replicas, rel: alternative, note: "autre façon de soulager la base en lecture, avec un retard de réplication" }
+  - { id: fallacies-of-distributed-computing, rel: combined-with, note: "le cache est un système de plus, qui peut tomber ou être en retard" }
+sources: [azure-cache-aside, aws-elasticache-strategies]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : la même lecture, mille fois par minute
+
+Chaque visite de la page d'un hôtel relit la description des chambres, leurs photos et leurs équipements : une requête qui joint six tables. Ces données changent quelques fois par mois ; elles sont lues des milliers de fois par heure. La base passe son temps à recalculer la même réponse.
+
+## La solution : un cache géré par l'application
+
+Le Centre d'architecture Azure décrit le pattern : **charger les données dans le cache à la demande**. Quand l'application modifie l'information, elle **écrit le changement dans la base, puis invalide l'entrée correspondante** du cache.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+lire(clé)
+    valeur ← cache.obtenir(clé)
+    si présente : retourner valeur            // succès de cache
+    valeur ← base.lire(clé)                   // échec : on charge
+    cache.placer(clé, valeur, durée: 10 min)
+    retourner valeur
+
+modifier(clé, nouvelle)
+    base.écrire(clé, nouvelle)                // d'abord la base
+    cache.supprimer(clé)                      // puis l'invalidation
+```
+
+</div>
+
+**L'ordre compte**, et Azure le précise : mettre à jour la base **avant** de supprimer l'entrée. Si l'on supprime d'abord, un client peut relire l'ancienne valeur en base et la remettre dans le cache juste avant la mise à jour.
+
+## Code
+
+```python title="room_catalog.py"
+import time
+from collections.abc import Callable
+
+
+class RoomCatalog:
+    def __init__(
+        self,
+        load_from_db: Callable[[str], dict],
+        save_to_db: Callable[[str, dict], None],
+        ttl_s: float = 600,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._load = load_from_db
+        self._save = save_to_db
+        self._ttl = ttl_s
+        self._clock = clock
+        self._cache: dict[str, tuple[float, dict]] = {}  # en vrai : Redis, Memcached
+
+    def room_type(self, code: str) -> dict:
+        hit = self._cache.get(code)
+        if hit and hit[0] > self._clock():
+            return hit[1]
+        value = self._load(code)  # échec de cache : on lit la base
+        self._cache[code] = (self._clock() + self._ttl, value)
+        return value
+
+    def update_room_type(self, code: str, value: dict) -> None:
+        self._save(code, value)  # d'abord la base…
+        self._cache.pop(code, None)  # …puis l'invalidation
+```
+
+Le dictionnaire tient lieu de cache pour l'exemple ; avec Redis, on utiliserait `GET`, `SET` avec expiration et `DEL`. La durée de vie protège même si une invalidation est perdue : la valeur périmée disparaît au plus tard après dix minutes.
+
+## La cohérence n'est pas garantie
+
+Azure le dit clairement : le cache-aside **ne garantit pas la cohérence** entre la base et le cache. Une valeur peut rester périmée :
+
+- si l'invalidation échoue (le cache est injoignable au mauvais moment) ;
+- si une autre instance a relu l'ancienne valeur entre l'écriture et l'invalidation ;
+- si la base est modifiée par un autre chemin (un script, une autre application) qui ne connaît pas le cache.
+
+La durée de vie (TTL) borne la durée de ces écarts. Pour des données qui doivent être exactes, on lit la base.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : des lectures bien plus rapides, une base soulagée, une mise en place simple et sans dépendance du cache envers la base.
+- **Payé** : la première lecture de chaque donnée est plus lente (Amazon parle de pénalité d'échec de cache) ; des données parfois périmées ; un système de plus à exploiter.
+- **Limite** : un cache ne corrige pas une requête mal indexée, il la cache. Et s'il tombe, toute la charge revient sur la base d'un coup.
+
+## Pièges courants
+
+- **Invalider avant d'écrire.** L'entrée est supprimée, une lecture concurrente remet l'ancienne valeur, puis la base change : le cache garde l'ancienne valeur jusqu'à l'expiration.
+- **Pas de durée de vie.** Une invalidation perdue, et la valeur fausse reste pour toujours. Toujours une expiration, même longue.
+- **L'avalanche à l'expiration.** Des milliers de requêtes trouvent la même entrée expirée et interrogent toutes la base en même temps. On étale les expirations (un peu de hasard sur la durée) et l'on évite les rechargements simultanés de la même clé.
+- **Mettre en cache ce qui doit être exact.** Le nombre de chambres disponibles mis en cache dix minutes : deux clients réservent la même chambre. Les données de décision restent en base.
+- **Oublier les autres écrivains.** Une correction faite directement en base, par un script, ne vide pas le cache. Prévoir une invalidation manuelle, ou une durée de vie courte.
