@@ -1,4 +1,4 @@
-// Généré depuis la fiche decide/methode/fitness-functions (bloc « ArchitectureTest.java »).
+// Généré depuis la fiche decide/method/fitness-functions (bloc « ArchitectureTest.java »).
 // Ne pas modifier ici : corriger la fiche, puis lancer `pnpm snippets`.
 package snippets;
 

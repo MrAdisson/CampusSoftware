@@ -1,0 +1,157 @@
+---
+title: Single Responsibility Principle
+description: "Regrouper ce qui change pour les mêmes raisons, et séparer ce qui change pour des raisons différentes."
+aka: [SRP, Principe de responsabilité unique]
+tldr: "Un module ne doit avoir qu'**une raison de changer**, c'est-à-dire ne répondre qu'à un seul groupe de demandeurs (la comptabilité, l'accueil, l'exploitation…). Ce n'est pas « une classe ne fait qu'une chose ». C'est la [[coupling-cohesion|cohésion]], vue du côté de ceux qui demandent les changements."
+signals:
+  - "Une demande d'un service casse un chiffre ou un écran qu'un autre service utilise"
+  - "Deux méthodes d'une même classe partagent un calcul, mais leurs demandeurs n'ont pas les mêmes règles"
+  - "Un fichier est modifié dans presque toutes les demandes, pour des raisons sans rapport entre elles"
+  - "Deux équipes se gênent dans le même fichier (conflits de fusion, relectures croisées)"
+useWhen:
+  - "Deux groupes de personnes demandent des changements au même code, à des rythmes différents"
+  - "On sépare le métier des détails techniques : règles de calcul, SQL, HTML, format d'export"
+  - "On décide où ranger une nouvelle règle : à côté de ce qui change pour la même raison"
+avoidWhen:
+  - "Les parties changent toujours ensemble, pour la même demande. Les séparer ajoute des sauts entre fichiers sans rien protéger"
+  - "La séparation est faite « au cas où ». Martin lui-même : un axe de changement n'en est un que si les changements arrivent"
+  - "On le lit comme « une seule chose par classe » et on découpe en classes d'une méthode. Voir [[premature-abstraction]]"
+contexts: [backend, frontend, library]
+seenIn:
+  - where: React
+    how: "*Thinking in React* conseille de découper l'interface en composants selon la séparation des responsabilités : un composant qui grossit se décompose"
+  - where: Couches et architectures
+    how: "Métier, accès aux données et présentation séparés : SQL hors des pages, HTML hors des calculs ([[hexagonal]], [[layered]])"
+  - where: Organisation du code
+    how: "Ranger par fonctionnalité plutôt que par type technique ([[package-by-feature]]) applique la même idée à l'échelle des dossiers"
+related:
+  - { id: coupling-cohesion, rel: part-of, note: "Martin présente le SRP comme une autre façon de définir la cohésion et le couplage" }
+  - { id: separation-of-concerns, rel: specializes, note: "le SRP précise le critère de séparation : les raisons de changer, donc les demandeurs" }
+  - { id: information-hiding, rel: combined-with, note: "Parnas (1972) découpe autour des décisions susceptibles de changer ; le SRP découpe autour de ceux qui les demandent" }
+  - { id: solid-isp, rel: confused-with, note: "l'ISP sépare les interfaces vues par chaque client ; le SRP sépare le code qui change pour des raisons différentes" }
+  - { id: god-object, rel: alternative, note: "l'anti-pattern qui résulte d'un SRP ignoré : une classe qui répond à tout le monde" }
+  - { id: premature-abstraction, rel: confused-with, note: "découper avant d'avoir vu deux raisons de changer, c'est l'excès inverse" }
+  - { id: conways-law, rel: combined-with, note: "si les raisons de changer sont des personnes, la structure du code suit celle de l'organisation" }
+code:
+  ts: patterns/ts/src/principles/solid-srp/event-report.ts
+  java: patterns/java/core/src/main/java/patterns/principles/solid_srp/EventReports.java
+  python: patterns/python/src/patterns/principles/solid_srp.py
+  rust: patterns/rust/src/principles/solid_srp.rs
+sources: [martin-ppp-srp, martin-2014-srp, martin-ppp-csharp-srp, martin-ood-principles, wikipedia-srp, infoq-2018-martin-solid, north-2021-cupid-backstory, ousterhout-martin-2025, martin-2020-solid-relevance]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+**SOLID** regroupe cinq principes de conception orientée objet, que Robert C. Martin a réunis à partir de 1995 : responsabilité unique (S), <Ref id="solid-ocp">ouvert/fermé</Ref> (O), <Ref id="solid-lsp">substitution de Liskov</Ref> (L), <Ref id="solid-isp">ségrégation des interfaces</Ref> (I) et <Ref id="solid-dip">inversion des dépendances</Ref> (D). Martin ne les a pas tous inventés : le O vient de Bertrand Meyer, le L de Barbara Liskov. L'acronyme est venu après coup. Interrogé par InfoQ en 2018, Martin raconte que Michael Feathers lui a écrit, vers 2004, que les principes formaient le mot SOLID si on changeait leur ordre.
+
+## Problème
+
+La billetterie produit un rapport par événement. La **comptabilité** s'en sert pour verser sa part à l'organisateur. L'**accueil** s'en sert pour prévoir le nombre d'agents à l'entrée. Les deux calculs partagent une même méthode : « les billets qui comptent ».
+
+Un jour, la comptabilité demande qu'un billet annulé trop tard reste dû à l'organisateur. On modifie la méthode commune. Le versement devient juste, mais l'accueil attend maintenant des personnes qui ne viendront pas. Personne, à l'accueil, n'a demandé ce changement.
+
+<div class="pseudo">
+
+Avant : une classe, deux services qui en dépendent
+
+```pseudo
+classe RapportÉvénement
+    versement()    // la comptabilité
+        retourner somme des prix de billetsComptés()
+    affluence()    // l'accueil
+        retourner nombre de billetsComptés()
+
+    billetsComptés()
+        // modifié pour la comptabilité : l'annulation
+        // tardive est due… et compte aussi à l'entrée
+        retourner les billets non annulés
+```
+
+</div>
+
+La classe est courte et ses méthodes parlent toutes du même événement. Le problème n'est pas sa taille : elle répond à **deux** groupes de personnes, et un changement demandé par l'un touche l'autre.
+
+## Solution
+
+### Le principe, et comment sa formulation a changé
+
+Le principe vient de Robert C. Martin. Il l'a formulé plusieurs fois, de plus en plus précisément :
+
+1. **Fin des années 1990**, selon Martin lui-même. Dans son livre *Agile Software Development, Principles, Patterns, and Practices* (chapitre 9), le principe s'énonce ainsi : « Une classe ne devrait jamais avoir plus d'une raison de changer » (*There should never be more than one reason for a class to change*). Martin y précise qu'une responsabilité est « une raison de changer », et que DeMarco et Page-Jones décrivaient déjà l'idée sous le nom de **cohésion**.
+2. **2014.** Dans un billet de blog, il demande ce qu'est une « raison de changer », et répond : *This principle is about people*. Les raisons de changer viennent des personnes qui demandent les changements. Il le reformule ainsi : « Rassemblez les choses qui changent pour les mêmes raisons. Séparez celles qui changent pour des raisons différentes. » Et il ajoute que c'est une autre façon de définir la <Ref id="coupling-cohesion">cohésion et le couplage</Ref>.
+3. **2017.** Dans son livre <Ref id="clean">Clean Architecture</Ref>, la formulation devient : « Un module devrait être responsable devant un, et un seul, acteur » (*responsible to one, and only one, actor*). Un acteur est un groupe de personnes qui veut le même changement. Cette citation est reprise de Wikipedia : le livre n'a pas pu être consulté.
+
+Le principe ne parle donc pas du nombre de choses que fait une classe, mais de **qui** peut lui demander de changer.
+
+### L'après
+
+On sépare ce que chaque service demande. Le versement et l'affluence ont chacun leur règle, dans leur propre module. Le prix à payer : la boucle sur les billets apparaît deux fois. C'est voulu, car ces deux boucles ne changeront pas pour les mêmes raisons.
+
+```mermaid
+flowchart LR
+  C([Comptabilité]) -- demande --> P[payout]
+  A([Accueil]) -- demande --> H[headcount]
+  P --> T[(billets)]
+  H --> T
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+module versement        // ne change que pour la comptabilité
+    versement(billets) =
+        somme des prix des billets non annulés
+
+module affluence        // ne change que pour l'accueil
+    affluence(billets) =
+        nombre de billets valides
+
+// 2 billets valides, 1 annulé tard, 1 annulé ; 45 € chacun
+versement(billets)      // 135 €
+affluence(billets)      // 2 : l'accueil n'est plus touché
+```
+
+</div>
+
+## Code
+
+L'avant, testé : le test montre que l'affluence devient fausse (3 au lieu de 2) dès que la règle de la comptabilité change.
+
+<CodeTabs region="before" />
+
+L'après :
+
+<CodeTabs parts={['payout', 'headcount']}>
+	<Fragment slot="ts">
+		**En TypeScript**, l'unité naturelle est le **module** (un fichier) : deux fonctions exportées de deux fichiers suffisent, sans classe.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, chaque classe publique a son fichier : `Payout.java` et `Headcount.java`, souvent dans deux paquets, un par service demandeur. Dans le dépôt, elles sont imbriquées pour tenir dans un seul fichier de test.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, comme en TypeScript, le module est l'unité : deux fonctions dans deux modules, sans classe.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, chaque fichier est un **module** (`payout.rs`, `headcount.rs`), qui est aussi la frontière de visibilité.
+	</Fragment>
+</CodeTabs>
+
+Le langage ne change rien au principe. Il change seulement l'unité qu'on découpe : la classe en Java, le module ailleurs. Martin parle d'ailleurs de « module » depuis 2014.
+
+## Compromis
+
+- **Gagné** : une demande de la comptabilité ne peut plus casser l'accueil. Chaque règle se teste seule, et chaque service sait où regarder.
+- **Payé** : plus de fichiers, et des morceaux qui se ressemblent (ici, deux filtres sur les mêmes billets). La tentation sera de les « factoriser » à nouveau : c'est justement ce qu'il ne faut pas faire tant que les règles diffèrent.
+- **La limite** : il faut **connaître** les raisons de changer. Martin le dit dans l'édition C# de son livre : un axe de changement n'en est un que si les changements arrivent vraiment, et il n'est pas sage d'appliquer le SRP, ni aucun autre principe, sans symptôme. Avant la première demande divergente, une seule classe est souvent le meilleur choix.
+
+**Une critique sérieuse.** Dan North (2021) qualifie le principe de « vague » : n'importe quel code a de nombreuses raisons de changer, et l'on ne sait pas laquelle compter. Il propose à la place un critère : le code doit « tenir dans ma tête » (*fits in my head*), à chaque échelle, quitte à regrouper ce que le SRP séparerait. Martin lui a répondu en 2020 que le SRP est justement l'un des moyens de garder le code simple. Les deux points de vue se rejoignent sur un point : le principe ne dit pas où couper, il dit **selon quel critère** juger une coupe.
+
+## Pièges courants
+
+- **« Une classe ne fait qu'une chose. »** C'est le contresens le plus courant. Il mélange le SRP avec une autre règle de Martin, faite pour les **fonctions** : une méthode doit faire « une seule chose » (*One Thing*). Même pour les fonctions, cette règle est discutée : John Ousterhout, dans un débat écrit avec Martin (2025), la juge vague et source de découpage excessif. Appliquée aux classes, elle produit des classes d'une méthode qui se répondent entre elles.
+- **Découper par type technique, puis tout recoller.** Un `TicketValidator`, un `TicketMapper`, un `TicketService` qui changent tous ensemble à chaque demande : le code est dispersé, mais les raisons de changer, elles, sont restées mêlées.
+- **Factoriser du code qui se ressemble par hasard.** Deux calculs identiques aujourd'hui, demandés par deux services, divergeront. Les unir recrée le couplage que le SRP voulait éviter. C'est l'une des limites de DRY (voir <Ref id="dry-kiss-yagni" />).
+- **Confondre avec <Ref id="solid-isp" />.** Martin montre lui-même que les deux se rejoignent : un modem qui compose et qui transmet peut garder une seule implémentation, à condition d'offrir deux interfaces à ses clients. Le SRP parle de ce qui change ensemble ; l'ISP, de ce que chaque client voit.
+- **Croire que le principe ne vaut que pour les classes.** Il s'applique à une fonction, un module, un service. À l'échelle d'un système, la même question (« qui demande ce changement ? ») guide le découpage en services et en <Ref id="bounded-context">contextes</Ref>.

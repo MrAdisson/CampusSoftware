@@ -49,7 +49,7 @@ curl -XPOST localhost:3000/events/jazz-2027/reservations -d '{"quantity":2}'
 
 ## Ajouter une fiche
 
-Règles de fond et de forme, vérifications, travail en parallèle : [docs/guide-redaction.md](docs/guide-redaction.md).
+Règles de fond et de forme, vérifications, travail en parallèle : [docs/writing-guide.md](docs/writing-guide.md).
 
 1. Vérifier que le concept est dans `site/src/data/catalog.yaml`, ou l'y ajouter.
 2. Créer `site/src/content/docs/<niveau>/<famille>/<id>.mdx` en copiant une fiche existante (par exemple `patterns/gof-behavioral/strategy.mdx`).

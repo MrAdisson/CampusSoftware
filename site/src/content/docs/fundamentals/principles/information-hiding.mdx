@@ -1,0 +1,199 @@
+---
+title: Information Hiding
+description: "Découper un système selon les décisions de conception susceptibles de changer, chaque module cachant la sienne aux autres."
+aka: [Masquage d'information, Secret de module]
+tldr: "Parnas (1972) : on dresse la liste des décisions de conception difficiles ou susceptibles de changer, et chaque module en **cache une** aux autres. On ne découpe pas selon les étapes du traitement. Ce qui est caché, c'est une **décision** (un format, un algorithme, un prestataire), pas seulement des champs : un champ privé avec un getter qui livre sa structure ne cache rien."
+signals:
+  - "Un changement de format ou de stockage oblige à modifier tous les modules qui l'utilisent"
+  - "Les modules s'appellent « lecture », « traitement », « écriture » : ils suivent les étapes, pas les décisions"
+  - "Un getter renvoie la structure interne (tableau, liste, map modifiable) et les appelants en dépendent"
+  - "Remplacer une bibliothèque, un prestataire ou une base demande de toucher le code métier"
+useWhen:
+  - "Pour choisir où couper un module, une classe, un service : autour de ce qui risque de changer"
+  - "Quand une décision est incertaine : format de stockage, prestataire de paiement, algorithme de tarification"
+  - "Quand plusieurs équipes doivent avancer en parallèle : elles ne partagent que des interfaces"
+avoidWhen:
+  - "La décision ne changera pas, ou le code est jetable : une interface de plus est un coût sans retour"
+  - "La structure est justement le contrat : un message, un [[dto]], un fichier de configuration. La cacher derrière des méthodes n'apporte rien"
+  - "Croire qu'une interface cache tout : avec assez d'appelants, ils dépendent aussi de ce qu'elle ne promet pas (ordre, durée, erreurs)"
+contexts: [backend, frontend, library, data, infra]
+seenIn:
+  - where: Langages
+    how: "Les modules et la visibilité : `pub` en Rust (privé par défaut), paquet et `private` en Java, `#champ` en JavaScript, `_nom` par convention en Python"
+  - where: Bibliothèques
+    how: "Une petite API publique devant des modules internes ; tout le reste peut changer d'une version à l'autre"
+  - where: Architecture
+    how: "Les ports d'une [[hexagonal|architecture hexagonale]] cachent l'infrastructure ; un service cache sa base de données derrière son API ([[database-per-service]])"
+related:
+  - { id: coupling-cohesion, rel: combined-with, note: "cacher une décision, c'est réduire le couplage à cette décision ; le module qui la garde est cohésif" }
+  - { id: separation-of-concerns, rel: confused-with, note: "la séparation dit de traiter les aspects à part ; Parnas donne le critère pour couper : les décisions qui peuvent changer" }
+  - { id: law-of-demeter, rel: combined-with, note: "ses auteurs la présentent comme une forme de masquage : celui de la structure des objets" }
+  - { id: tell-dont-ask, rel: combined-with, note: "un objet à qui on dit quoi faire n'a pas à exposer l'état qui sert à décider" }
+  - { id: facade, rel: combined-with, note: "une façade cache l'orchestration de plusieurs sous-systèmes derrière une opération" }
+  - { id: hexagonal, rel: evolves-to, note: "le même critère à l'échelle d'une application : les décisions d'infrastructure derrière des ports" }
+  - { id: module-boundaries, rel: evolves-to, note: "une API publique par module, le reste interne et vérifié" }
+  - { id: anemic-domain-model, rel: confused-with, note: "des champs privés et un getter, un setter par champ : la forme de l'encapsulation, sans rien de caché" }
+code:
+  ts: patterns/ts/src/principles/information-hiding/seat-row.ts
+  java: patterns/java/core/src/main/java/patterns/principles/information_hiding/SeatRow.java
+  python: patterns/python/src/patterns/principles/information_hiding.py
+  rust: patterns/rust/src/principles/information_hiding.rs
+sources: [parnas-1972, parnas-2002-secret-history, fowler-2006-getter-eradicator, hyrums-law, typescript-classes-private, jls-access-control, python-private-variables, rust-reference-visibility]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Le plan de salle, le guichet et les statistiques ont besoin de savoir quelles places d'une rangée sont vendues. La classe `Rangée` garde un tableau de booléens, **privé**, et offre un getter qui le renvoie. Chaque appelant sait donc qu'il y a une case par place, et que la case 0 correspond à la place 1.
+
+Le jour où l'on veut un stockage plus compact (un bit par place, pour un stade de 80 000 places), ou une rangée qui commence à la place 101, il faut modifier tous les appelants. Pire : rien n'empêche un appelant de marquer une place vendue en écrivant dans le tableau, sans passer par les règles de vente.
+
+<div class="pseudo">
+
+Avant : le champ est privé, la décision ne l'est pas
+
+```pseudo
+classe Rangée
+    privé vendues ← tableau de booléens, une case par place
+    getVendues() → vendues            // livre la structure
+
+// Chez chaque appelant :
+estLibre ← non rangée.getVendues()[place − 1]
+rangée.getVendues()[2] ← vrai         // vente sans aucune règle
+```
+
+</div>
+
+## Solution
+
+### Le principe, tel qu'il a été formulé
+
+David Parnas, « On the Criteria To Be Used in Decomposing Systems into Modules » (*Communications of the ACM*, décembre 1972). La conclusion de l'article :
+
+> « Nous proposons de commencer par une liste des décisions de conception difficiles, ou susceptibles de changer. Chaque module est ensuite conçu pour cacher une telle décision aux autres. »
+> *We propose instead that one begins with a list of difficult design decisions or design decisions which are likely to change. Each module is then designed to hide such a decision from the others.*
+
+Parnas y appelle module une **affectation de responsabilité** (*a responsibility assignment rather than a subprogram*), pas un sous-programme. Et il rejette le découpage le plus naturel : *« it is almost always incorrect to begin the decomposition of a system into modules on the basis of a flowchart »*. Découper selon les étapes du traitement (lire, transformer, écrire) fait passer les formats intermédiaires dans toutes les interfaces.
+
+### L'exemple de Parnas : deux découpages du même programme
+
+L'article compare deux découpages d'un petit programme d'index KWIC (il produit toutes les permutations circulaires de lignes de texte, triées). Le premier suit les étapes : lecture, permutation, tri, sortie. Le second suit les décisions : un module cache le stockage des lignes, un autre la façon de calculer les permutations, un autre le moment du tri. Parnas examine ensuite cinq changements probables :
+
+| Changement | Découpage par étapes | Découpage par décisions |
+|---|---|---|
+| Format d'entrée | Un module | Un module |
+| Ne plus garder toutes les lignes en mémoire | **Tous** les modules | Le module de stockage |
+| Ne plus tasser quatre caractères par mot | **Tous** les modules | Le module de stockage |
+| Stocker les permutations au lieu d'un index | Permutation, tri et sortie | Le module des permutations |
+| Trier au fil de l'eau au lieu d'une fois | Difficile : la sortie attend un index complet | Le module de tri |
+
+Les deux systèmes peuvent être identiques une fois assemblés, note Parnas. Ils diffèrent dans ce qui compte pour les changer, les documenter et les comprendre.
+
+Parnas relève aussi sa propre erreur : l'interface des permutations imposait un **ordre** qui n'était pas nécessaire. *« By prescribing the order for the shifts we have given more information than necessary »*. Une interface qui en dit trop limite les changements futurs autant qu'un champ public.
+
+### L'après
+
+La rangée offre des questions et des actions (`isFree`, `sell`, `freeCount`) et ne dit rien de la façon dont elle retient les places vendues. On peut changer cette décision sans toucher aux appelants.
+
+```mermaid
+flowchart LR
+  P[Plan de salle] --> I
+  G[Guichet] --> I
+  S[Statistiques] --> I
+  I["SeatRow : isFree, sell, freeCount"]
+  I -.-> A["Décision 1 : ensemble des places vendues"]
+  I -.-> B["Décision 2 : un bit par place"]
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+interface Rangée                    // ce que les autres connaissent
+    estLibre(place)
+    vendre(place) → vrai / faux     // faux si inconnue ou vendue
+    placesLibres()
+
+// Le secret du module : comment on retient les places vendues.
+// Ensemble, bits, table en base : les appelants ne le savent pas.
+```
+
+</div>
+
+### Masquage d'information, encapsulation, champs privés
+
+Les trois sont souvent confondus.
+
+| Notion | Ce qu'elle dit | Ce qui peut encore fuir |
+|---|---|---|
+| **Masquage d'information** (Parnas) | Un module cache une **décision** susceptible de changer | Ce que l'interface promet en trop (un ordre, un format) |
+| **Encapsulation** | Regrouper des données et les opérations qui les manipulent | La décision, si les opérations la reflètent (`getSold()`) |
+| **Champ privé** | Le langage interdit l'accès direct au champ | Tout ce qu'un getter renvoie ; et selon le langage, le champ lui-même |
+
+Martin Fowler le dit à propos des getters : *« the point of encapsulation isn't really about hiding the data, but in hiding design decisions, particularly in areas where those decisions may have to change »*. Il propose de se demander *« what piece of variability are you hiding and why »* plutôt que *« am I exposing data »*.
+
+Et le mot « privé » ne veut pas dire la même chose partout :
+
+- **TypeScript** : `private` n'est vérifié qu'au typage ; à l'exécution, et même au typage avec `obj["champ"]`, le champ reste accessible. Le `#champ` de JavaScript reste privé à l'exécution.
+- **Java** : un membre `private` n'est accessible que depuis le corps de la classe de premier niveau qui le contient. Une classe sans `public` n'est visible que dans son paquet : c'est le moyen de cacher une implémentation entière.
+- **Python** : pas de variable privée. Le préfixe `_` est une convention ; `__nom` déclenche une transformation du nom (*name mangling*), pas une protection.
+- **Rust** : tout est privé par défaut, et un élément privé est accessible depuis son module et les modules descendants. La frontière est le **module**, pas le type.
+
+Parnas lui-même relativise la place du langage : dans ses diapositives sur l'histoire de l'idée, il écrit que les langages objet *« could be helpful but not really needed »* et que *« language is not the issue. Design is what matters »*.
+
+## Code
+
+L'avant : un champ privé, mais une décision exposée.
+
+<CodeTabs region="leaky" files={{ java: 'patterns/java/core/src/main/java/patterns/principles/information_hiding/LeakyRow.java' }}>
+	<Fragment slot="ts">
+		**En TypeScript**, `private` n'empêche rien ici : le getter renvoie le tableau lui-même, que l'appelant peut lire et modifier.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, un tableau est toujours modifiable : renvoyer `sold` donne à l'appelant le droit d'écrire dedans.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, `_sold` et la propriété sans setter n'empêchent pas `row.sold[2] = True` : la propriété renvoie la liste elle-même.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, le prêt `&[bool]` est en lecture seule : l'appelant ne peut pas vendre une place en contournant la rangée. Mais il connaît toujours la décision (un tableau, décalé d'une case), et en dépend.
+	</Fragment>
+</CodeTabs>
+
+L'après : une interface qui ne dit rien de la décision.
+
+<CodeTabs region="hidden">
+	<Fragment slot="ts">
+		**En TypeScript**, une fonction qui renvoie un objet : l'ensemble `sold` vit dans la fermeture et n'existe nulle part ailleurs. Il n'y a ni champ ni getter à cacher.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, l'interface est publique, l'implémentation n'a pas de modificateur : elle est invisible hors du paquet. Les appelants passent par `SeatRow.of(…)`.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, la classe n'expose que trois méthodes. Le `_sold` reste accessible à qui le veut vraiment : en Python, le masquage repose sur la convention.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, la fonction renvoie `impl SeatRow` : l'appelant ne peut même pas nommer le type concret, qui reste privé au module.
+	</Fragment>
+</CodeTabs>
+
+La décision change, les appelants et leurs tests ne bougent pas : les mêmes tests passent sur les deux versions.
+
+<CodeTabs region="swapped" />
+
+## Compromis
+
+- **Gagné** : une décision change en un seul endroit. Les équipes avancent en parallèle sur des interfaces. Chaque module se comprend seul : chez Parnas, comprendre le module de sortie du premier découpage demandait de comprendre en partie le tri, les permutations et la lecture.
+- **Payé** : il faut deviner ce qui changera, et une interface coûte à écrire et à faire évoluer. Parnas signale aussi un coût d'exécution : le découpage par décisions multiplie les appels entre modules, au point qu'il propose des outils pour les assembler autrement.
+- **La limite** : une interface ne cache jamais tout. La loi de Hyrum : *« With a sufficient number of users of an API, it does not matter what you promise in the contract: all observable behaviors of your system will be depended on by somebody. »* Un ordre de résultats, un temps de réponse, un message d'erreur deviennent des contrats implicites.
+
+## Pièges courants
+
+- **Un getter pour chaque champ privé.** C'est la forme de l'encapsulation sans le masquage. Le test : si la représentation change, les appelants changent-ils ? Si oui, rien n'est caché. Voir <Ref id="anemic-domain-model" />.
+- **Renvoyer une collection modifiable.** L'appelant peut contourner toutes les règles. Renvoyer une copie, une vue en lecture seule, ou mieux, une réponse à la question posée (`isFree(place)`).
+- **Découper selon les étapes.** Lecture, traitement, écriture : chaque format intermédiaire devient une interface partagée. C'est l'« instinct de l'organigramme » que Parnas cite parmi les raisons pour lesquelles le masquage est difficile à appliquer.
+- **Une interface qui en promet trop.** Un ordre garanti, un type concret (`ArrayList` au lieu de `List`), un identifiant qui révèle la base. Parnas a fait l'erreur dans son propre exemple.
+- **Confondre avec la séparation des préoccupations.** La <Ref id="separation-of-concerns" /> dit de traiter un aspect à la fois. Parnas dit **où couper** : autour des décisions qui peuvent changer. On peut séparer « lecture », « tri » et « sortie » et ne rien cacher du tout.
+- **Tout cacher par principe.** Une structure de données dont la forme **est** le contrat (un message échangé, un <Ref id="dto" />) n'a pas de secret à garder. Lui ajouter des méthodes d'accès ne protège rien.

@@ -68,6 +68,7 @@ jobs:
       - run: node scripts/snippets.mjs --check  # code des fiches = code testé dans examples/
       - run: pnpm --filter site refs --strict   # concept cité en texte brut au lieu de <Ref>
       - run: pnpm --filter site build
+      - run: pnpm --filter site links           # chaque lien interne et chaque ancre du site généré
       # Une page en cache dans un navigateur (10 min sur GitHub Pages) demande les CSS et JS de SA
       # version, dont le nom change à chaque build. On les garde 7 jours : sinon, page sans style.
       - uses: actions/cache@v6

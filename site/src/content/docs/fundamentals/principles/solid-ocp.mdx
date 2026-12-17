@@ -1,0 +1,169 @@
+---
+title: Open/Closed Principle
+description: "Pouvoir ajouter un comportement sans modifier le code qui marche déjà, aux endroits où l'on sait que ça va changer."
+aka: [OCP, Principe ouvert/fermé]
+tldr: "Un module doit être **ouvert à l'extension** et **fermé à la modification** : on ajoute un comportement en ajoutant du code, pas en rouvrant celui qui marche. Meyer (1988) le faisait par héritage ; Martin (1996) par une abstraction et le polymorphisme, comme [[strategy]]. Aucun code n'est fermé à tout : on choisit **contre quels changements** le fermer, là où ils arrivent vraiment."
+signals:
+  - "Chaque nouveau cas métier (tarif, règle, format) oblige à rouvrir la même fonction"
+  - "Le même `switch` sur un type ou un code revient dans plusieurs fichiers, et il faut les retrouver tous à chaque ajout"
+  - "Un ajout casse un cas existant qu'on n'a pas touché exprès"
+  - "Des utilisateurs de la bibliothèque doivent pouvoir ajouter leurs cas sans en modifier le code"
+useWhen:
+  - "Une famille de cas s'agrandit régulièrement (règles, tarifs, formats, moyens de paiement)"
+  - "Le code est publié à d'autres, qui ne peuvent pas le modifier : bibliothèque, framework, plugins"
+  - "Les cas sont écrits par d'autres équipes, ou chargés par configuration"
+avoidWhen:
+  - "La liste des cas est fermée par nature (états d'un billet, jours de la semaine). Un `switch` exhaustif est plus simple, et le compilateur signale l'oubli"
+  - "Le point d'extension est imaginé, pas constaté. Une abstraction « au cas où » coûte tout de suite et ne sert peut-être jamais ([[dry-kiss-yagni|YAGNI]])"
+  - "Le code est interne et facile à modifier, avec des tests : le changer directement reste souvent le plus simple"
+contexts: [backend, frontend, library]
+seenIn:
+  - where: Éditeurs et outils
+    how: "Eclipse, IntelliJ, Vim (cités par Martin en 2014), ESLint : le cœur reste fermé, des plugins l'étendent"
+  - where: Java
+    how: "`ServiceLoader` charge les implémentations d'une interface présentes dans l'application, sans les citer dans le code"
+  - where: Python
+    how: "Les points d'entrée (*entry points*) : un paquet installé déclare des composants qu'une application découvre et charge, comme les styles et analyseurs supplémentaires de Pygments"
+  - where: Rust
+    how: "Le crate `log` : les bibliothèques écrivent dans une façade, et l'application choisit l'implémentation"
+related:
+  - { id: strategy, rel: combined-with, note: "la forme la plus directe : un contrat, et une implémentation par variante" }
+  - { id: visitor, rel: combined-with, note: "l'expression problem : fermer contre les nouveaux types ouvre aux opérations, et inversement" }
+  - { id: plugin, rel: evolves-to, note: "Martin y voit l'aboutissement du principe : le système ne connaît pas ses plugins" }
+  - { id: information-hiding, rel: part-of, note: "Larman (2001) : OCP, Protected Variation et le masquage d'information de Parnas sont le même principe" }
+  - { id: solid-lsp, rel: combined-with, note: "l'extension ne marche que si chaque implémentation tient le contrat ; sinon les tests de type reviennent" }
+  - { id: solid-dip, rel: combined-with, note: "pour fermer un module, on le fait dépendre d'une abstraction plutôt que d'un détail" }
+  - { id: premature-abstraction, rel: confused-with, note: "ouvrir partout, sans variation constatée, est l'excès inverse" }
+  - { id: exhaustive-checks, rel: alternative, note: "quand l'ensemble des cas est fermé, un switch vérifié par le compilateur vaut mieux qu'une hiérarchie" }
+code:
+  ts: patterns/ts/src/principles/solid-ocp/booking-rules.ts
+  java: patterns/java/core/src/main/java/patterns/principles/solid_ocp/BookingRules.java
+  python: patterns/python/src/patterns/principles/solid_ocp.py
+  rust: patterns/rust/src/principles/solid_ocp.rs
+sources: [meyer-1988-oosc, martin-1996-ocp, martin-2014-ocp, meyer-2021-contributions, larman-2001-protected-variation, skeet-2013-ocp, north-2021-cupid-backstory, wadler-1998-expression-problem]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+Avant d'accepter une réservation, la billetterie vérifie des règles : 6 billets au maximum, certains concerts interdits aux mineurs. Puis arrive une prévente réservée aux abonnés, puis un plafond différent pour un festival. Chaque règle nouvelle rouvre **la même fonction**, que tous les événements utilisent.
+
+<div class="pseudo">
+
+Avant : une fonction qui grossit à chaque règle
+
+```pseudo
+fonction refus(réservation, événement)
+    motifs ← liste vide
+    si réservation.quantité > 6
+        ajouter "6 billets au maximum"
+    si événement.majeursSeulement et réservation.âge < 18
+        ajouter "Réservé aux 18 ans et plus"
+    // prévente abonnés, plafond du festival… : ici aussi
+    retourner motifs
+```
+
+</div>
+
+Chaque ajout modifie du code qui marche, et peut casser une règle déjà en place. Les règles d'un festival se retrouvent dans le code de tous les événements.
+
+## Solution
+
+### Le principe : deux formulations
+
+**Bertrand Meyer, 1988**, dans *Object-Oriented Software Construction*. Robert C. Martin cite sa définition en 2014 : un module est **ouvert** s'il est encore disponible pour l'extension (*available for extension*), par exemple pour ajouter des champs ou des fonctions ; il est **fermé** s'il est disponible pour d'autres modules (*available for use by other modules*), avec une description stable. Le moyen de Meyer est l'**héritage** : la classe d'origine reste telle quelle, utilisable par ses clients, et une classe fille lui ajoute ce qui manque. Meyer le résume ainsi en 2021 : un module à la fois fermé (utilisable tel quel) et ouvert à l'extension, par héritage.
+
+**Robert C. Martin, 1996**, dans sa chronique du *C++ Report*, en paraphrasant Meyer : « Les entités logicielles (classes, modules, fonctions, etc.) devraient être ouvertes à l'extension, mais fermées à la modification » (*Software entities (classes, modules, functions, etc.) should be open for extension, but closed for modification*). Le moyen change : le code dépend d'une **abstraction**, et chaque variante en est une implémentation. Son exemple est un `switch` sur le type des formes à dessiner, remplacé par une méthode `Draw` redéfinie dans chaque forme.
+
+La seconde version est celle qu'on enseigne aujourd'hui. C'est celle de <Ref id="strategy" /> : un contrat, des variantes, et un code appelant qui ne change pas quand une variante s'ajoute.
+
+### L'après
+
+Chaque règle devient une valeur qui répond « motif de refus » ou « rien ». La fonction qui vérifie une réservation ne fait que les appliquer : elle est **fermée**. La liste des règles est **ouverte** : chaque événement a la sienne, et une règle nouvelle s'y ajoute sans toucher au reste.
+
+```mermaid
+flowchart LR
+  R[refus] -- applique --> L[[règles de l'événement]]
+  L --> M[maxBillets 6]
+  L --> A[âgeMinimum 18]
+  L --> B[abonnésSeulement]
+  B -. ajoutée plus tard .-> L
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+type Règle = réservation → motif, ou rien
+
+maxBillets(n)  = r → si r.quantité > n alors "n billets au maximum"
+âgeMinimum(a)  = r → si r.âge < a alors "Réservé aux a ans et plus"
+
+fonction refus(règles, réservation)        // fermée
+    retourner les motifs non vides de chaque règle
+
+// ouverte : une règle de plus, sans rien modifier
+abonnésSeulement = r → si non r.abonné alors "Prévente abonnés"
+
+refus([maxBillets(10), abonnésSeulement], réservation)
+```
+
+</div>
+
+## Code
+
+Les règles, et la fonction qui ne change plus :
+
+<CodeTabs region="after">
+	<Fragment slot="ts">
+		**En TypeScript**, une règle est un simple type de fonction. Les règles paramétrées sont des fonctions qui fabriquent une règle (`maxTickets(6)`).
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, `BookingRule` est une `@FunctionalInterface` : une lambda est une règle. Les règles paramétrées sont des `record`, ce qui leur donne `equals` et un affichage lisible.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, une règle est un `Callable` : une fonction ou une `lambda` suffit, sans classe ni `Protocol`.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, une liste de règles différentes demande `Box<dyn Fn…>` : chaque closure a son propre type, et la liste doit les ranger derrière un même type.
+	</Fragment>
+</CodeTabs>
+
+### Quand un `switch` exhaustif vaut mieux
+
+Le principe ne dit pas qu'un `switch` est une faute. Les états d'un billet au contrôle d'entrée (valide, déjà scanné, annulé) sont fixés par le métier : il n'en viendra pas un nouveau chaque mois. En revanche, on leur ajoutera des **opérations** (message au portique, couleur sur l'écran, statistique). Un `switch` exhaustif sur un ensemble fermé est alors plus court et plus lisible qu'une hiérarchie, et le compilateur montre tous les endroits à compléter le jour où un état s'ajoute quand même.
+
+<CodeTabs region="closed">
+	<Fragment slot="ts">
+		**En TypeScript**, `status satisfies never` dans le `default` échoue à la compilation s'il reste un cas. Un test le vérifie avec `@ts-expect-error`.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, une expression `switch` doit couvrir tous les cas. Sans `default`, oublier une constante de l'`enum` empêche la compilation.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, `assert_never` ne vérifie rien à l'exécution avant d'être atteint : c'est un outil de typage (mypy, pyright) qui signale l'oubli.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, `match` est exhaustif par nature : sans bras `_`, une variante oubliée est une erreur de compilation.
+	</Fragment>
+</CodeTabs>
+
+C'est la question que pose la fiche <Ref id="visitor" /> avec l'**expression problem** (Wadler, 1998) : un code ne peut pas être fermé à la fois contre les nouveaux types et contre les nouvelles opérations. Le polymorphisme ferme contre les types ; le `switch` exhaustif ferme contre les opérations. Il faut savoir lequel des deux va changer.
+
+## Compromis
+
+- **Gagné** : un cas nouveau s'ajoute sans risque pour les anciens. Chaque règle se teste seule. Le code publié (bibliothèque, framework) peut être étendu par d'autres sans être modifié.
+- **Payé** : une indirection. Pour savoir ce que fait la vérification d'un événement, il faut aller voir quelles règles lui sont données. Et il faut un endroit pour **assembler** les règles (configuration, fabrique, conteneur).
+- **La limite** : Martin le dit dès 1996, aucun programme n'est fermé à 100 %. Il appelle cela la **fermeture stratégique** : le concepteur choisit les changements contre lesquels fermer, d'après ce qu'il sait du métier. Larman (2001) dit la même chose sous le nom de *Protected Variation* : identifier les points de variation prévus, et créer une interface stable autour d'eux. Il ajoute un avertissement : les débutants écrivent du code fragile, les développeurs intermédiaires du code trop généralisé, flexible d'une façon qui ne sert jamais.
+
+**Deux critiques sérieuses.** Jon Skeet (2013) trouve l'idée juste, mais ses mots obscurs : on ne sait pas bien ce qui est « ouvert », ni ce que veut dire « fermé ». La formule de Larman, *Protected Variation*, lui parle tout de suite. Dan North (2021) va plus loin : le principe datait d'une époque où modifier du code était cher et risqué, sans refactoring automatique ni tests. Son conseil : écrire du code simple, qu'on peut modifier directement.
+
+## Pièges courants
+
+- **Ouvrir partout « au cas où ».** Une interface, une fabrique et une configuration pour une règle qui ne variera jamais : c'est de l'<Ref id="premature-abstraction">abstraction prématurée</Ref>. Attendre la deuxième variante réelle avant de créer le point d'extension.
+- **Croire que « fermé » interdit de corriger.** Corriger un bogue ou renommer, c'est modifier, et c'est normal. Le principe vise l'**ajout** d'un comportement attendu : celui-là ne devrait pas obliger à rouvrir le code qui marche.
+- **Remplacer tous les `switch` par des classes.** Sur un ensemble fermé, la hiérarchie coûte plus cher et le compilateur ne vérifie plus rien. Garder le `switch` exhaustif, sans cas par défaut qui avale tout.
+- **Étendre par héritage d'implémentation.** C'était le moyen de Meyer en 1988. Aujourd'hui, une classe fille qui redéfinit le comportement de sa mère casse facilement ce que les clients attendaient (voir <Ref id="solid-lsp" /> et <Ref id="composition-over-inheritance" />).
+- **Oublier où se fait le choix.** Le `switch` ne disparaît pas toujours : il se déplace à l'endroit où l'on assemble les règles. C'est bien, à condition qu'il n'y en ait plus qu'un, sans logique métier.

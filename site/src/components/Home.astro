@@ -16,21 +16,21 @@ const DOORS = [
 		title: 'J’ai un problème',
 		text: 'Partez d’un symptôme que vous constatez dans votre code ou votre système, et trouvez le concept qui y répond.',
 		example: '« Impossible de tester sans démarrer une base de données »',
-		href: withBase('/probleme/'),
+		href: withBase('/problems/'),
 		cta: `Parcourir les ${signalCount} symptômes`,
 	},
 	{
 		title: 'J’hésite entre deux approches',
 		text: 'Les compromis côte à côte, sur les mêmes critères, avec ce qui fait vraiment la différence.',
 		example: '« Monolithe modulaire ou microservices ? »',
-		href: withBase('/comparer/'),
+		href: withBase('/compare/'),
 		cta: 'Voir les comparatifs',
 	},
 	{
 		title: 'Je veux une vue d’ensemble',
 		text: 'La carte de tous les concepts, du découpage d’un système jusqu’aux patterns de code, avec leurs liens.',
 		example: `${concepts.length} concepts, reliés entre eux`,
-		href: withBase('/explorer/'),
+		href: withBase('/explore/'),
 		cta: 'Explorer la carte',
 	},
 ];
@@ -80,7 +80,7 @@ const levelCards = levels.map((l) => ({
 
 	<section aria-labelledby="symptoms">
 		<h2 id="symptoms">Des symptômes fréquents</h2>
-		<RowList rows={problems} more={{ href: withBase('/probleme/'), label: `Voir les ${signalCount} symptômes` }} />
+		<RowList rows={problems} more={{ href: withBase('/problems/'), label: `Voir les ${signalCount} symptômes` }} />
 	</section>
 
 	<section aria-labelledby="levels">

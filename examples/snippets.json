@@ -427,7 +427,7 @@
       "to": "python/snippets/retry/retry.py"
     },
     {
-      "fiche": "decide/methode/fitness-functions",
+      "fiche": "decide/method/fitness-functions",
       "lang": "java",
       "title": "ArchitectureTest.java",
       "to": "java/core/src/test/java/snippets/ArchitectureTest.java",

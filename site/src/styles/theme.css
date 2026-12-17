@@ -8,7 +8,7 @@
 	--sl-font: var(--font-sans);
 
 	/* Teinte par niveau (HSL) */
-	--hue-fondamentaux: 215;
+	--hue-fundamentals: 215;
 	--hue-system: 205;
 	--hue-app: 262;
 	--hue-patterns: 168;
@@ -44,7 +44,7 @@
 
 /* Couleur du niveau courant, utilisable par tout élément porteur de data-level */
 [data-level] { --hue: 238; }
-[data-level='fondamentaux'] { --hue: var(--hue-fondamentaux); }
+[data-level='fundamentals'] { --hue: var(--hue-fundamentals); }
 [data-level='system'] { --hue: var(--hue-system); }
 [data-level='app'] { --hue: var(--hue-app); }
 [data-level='patterns'] { --hue: var(--hue-patterns); }

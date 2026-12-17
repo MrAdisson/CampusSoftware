@@ -48,7 +48,7 @@ C'est l'outil de travail d'un **consultant développeur IA** qui met en place de
 
 ## 5. Contenu d'une fiche (gabarit commun)
 
-Le gabarit est **au service de la pédagogie**, pas une contrainte : une section inutile pour une fiche donnée est retirée, et une fiche peut s'en écarter si elle explique mieux autrement. Les exemples suivent le cas d'usage le plus courant dans la vraie vie ; la billetterie sert de fil rouge quand elle éclaire, sans être forcée (voir docs/guide-redaction.md).
+Le gabarit est **au service de la pédagogie**, pas une contrainte : une section inutile pour une fiche donnée est retirée, et une fiche peut s'en écarter si elle explique mieux autrement. Les exemples suivent le cas d'usage le plus courant dans la vraie vie ; la billetterie sert de fil rouge quand elle éclaire, sans être forcée (voir docs/writing-guide.md).
 
 | Bloc | Contenu | Obligatoire |
 |---|---|---|
@@ -117,7 +117,7 @@ Cette arborescence est **la même** dans l'URL, dans le dossier des fiches et da
 
 | Niveau | URL | Fiches | Code exécutable |
 |---|---|---|---|
-| 0 · Fondamentaux | `/fondamentaux/<famille>/<id>/` | `site/src/content/docs/fondamentaux/<famille>/` | — |
+| 0 · Fondamentaux | `/fundamentals/<famille>/<id>/` | `site/src/content/docs/fundamentals/<famille>/` | — |
 | 1 · Système | `/system/<famille>/<id>/` | `…/docs/system/<famille>/` | `examples/system/` |
 | 2 · Application | `/app/<famille>/<id>/` | `…/docs/app/<famille>/` | `examples/app/<style>/<langage-framework>/` |
 | 3 · Code | `/patterns/<famille>/<id>/` | `…/docs/patterns/<famille>/` | `examples/patterns/<langage>/…/<famille>/` |

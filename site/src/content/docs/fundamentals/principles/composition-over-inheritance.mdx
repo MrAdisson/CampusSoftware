@@ -1,0 +1,218 @@
+---
+title: Composition over Inheritance
+description: Pour réutiliser du comportement, contenir un objet et lui déléguer le travail plutôt qu'hériter de sa classe.
+aka: [Composition plutôt qu'héritage, Favor object composition over class inheritance]
+tldr: "Hériter d'une classe lie au **fonctionnement interne** de cette classe. La contenir ne lie qu'à ce qu'elle promet. On préfère donc assembler de petits objets (ou des fonctions), et on garde l'héritage pour un vrai sous-type, d'une classe prévue pour cela. Préférer ne veut pas dire interdire."
+signals:
+  - "On hérite d'une classe pour récupérer deux ou trois méthodes, pas parce qu'on en est une variante"
+  - "Les noms de classes empilent des options (`StudentEarlyBirdTicket`)"
+  - Une mise à jour de la classe de base casse des sous-classes que personne n'a touchées
+  - "Pour comprendre une méthode, il faut remonter trois ou quatre niveaux de classes"
+  - Une sous-classe expose des méthodes qui n'ont pas de sens pour elle
+useWhen:
+  - On veut réutiliser du code sans promettre d'être un sous-type
+  - Plusieurs comportements varient séparément et doivent se combiner
+  - La classe à réutiliser vient d'une bibliothèque, et rien ne dit qu'elle est faite pour être étendue
+  - Le comportement doit pouvoir changer à l'exécution, ou être remplacé dans un test
+avoidWhen:
+  - "La sous-classe est un vrai sous-type, et la classe de base est conçue et documentée pour être étendue (point d'extension d'un framework, [[template-method]])"
+  - "La classe de base et ses sous-classes vivent dans le même module, sous la responsabilité de la même équipe, et changent ensemble"
+  - "L'enveloppe ne ferait que recopier vingt méthodes pour en changer une, dans un langage sans délégation automatique"
+contexts: [backend, frontend, library]
+seenIn:
+  - where: React
+    how: "Les composants s'assemblent par `props` et `children`. La documentation (ancienne version) dit n'avoir trouvé chez Facebook aucun cas où recommander une hiérarchie de composants"
+  - where: Java (bibliothèque standard)
+    how: "Le contre-exemple : `Properties` hérite de `Hashtable`. On peut donc y mettre autre chose que des chaînes avec `put`, ce que la documentation déconseille fortement"
+  - where: Rust
+    how: "Une `struct` n'hérite pas d'une autre. On partage du code par les méthodes par défaut des traits, et le polymorphisme passe par les traits"
+  - where: Go
+    how: "Pas d'héritage de types : un type satisfait une interface dès qu'il en a les méthodes"
+  - where: Python (bibliothèque standard)
+    how: "`collections.UserDict` enveloppe un dictionnaire, accessible par son attribut `data`, au lieu d'hériter de `dict`"
+tradeoffs:
+  flexibility: 5
+  testability: 5
+  simplicity: 3
+  boilerplate: 2
+related:
+  - { id: strategy, rel: combined-with, note: "l'exemple que donne Erich Gamma : un comportement qu'on branche, et qu'on peut changer à l'exécution" }
+  - { id: decorator, rel: combined-with, note: "l'enveloppe qui garde la même interface que l'objet contenu" }
+  - { id: bridge, rel: combined-with, note: "une référence à la place d'un héritage croisé entre deux axes" }
+  - { id: template-method, rel: alternative, note: "le bon usage de l'héritage : une classe de base conçue pour être étendue" }
+  - { id: solid-lsp, rel: combined-with, note: "le test à passer avant d'hériter : la sous-classe tient-elle toutes les promesses de la base ?" }
+  - { id: information-hiding, rel: combined-with, note: "l'héritage expose l'intérieur de la classe de base, la composition le laisse caché" }
+  - { id: dependency-injection, rel: combined-with, note: "l'objet contenu est fourni de l'extérieur, donc remplaçable" }
+  - { id: deref-polymorphism, rel: confused-with, note: "en Rust, détourner `Deref` pour imiter l'héritage : un anti-pattern, pas de la composition" }
+code:
+  ts: patterns/ts/src/principles/composition-over-inheritance/register.ts
+  java: patterns/java/core/src/main/java/patterns/principles/composition_over_inheritance/Registers.java
+  python: patterns/python/src/patterns/principles/composition_over_inheritance.py
+  rust: patterns/rust/src/principles/composition_over_inheritance.rs
+sources: [gof-1994, gamma-2005-composition, effective-java, mikhajlov-sekerinski-1998-fragile-base-class, jdk-abstract-collection, jdk-properties, rust-book-inheritance, typescript-mixins, react-composition-vs-inheritance]
+---
+import CodeTabs from '../../../../components/CodeTabs.astro';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Problème
+
+À l'entrée d'une salle, on enregistre les billets scannés. On veut aussi **compter les scans**, y compris les billets présentés deux fois. Un registre existe déjà. Le plus court semble d'en hériter, et de compter dans `ajouter` et dans `ajouterTous`.
+
+<div class="pseudo">
+
+Avant : une sous-classe qui compte
+
+```pseudo
+classe RegistreCompté hérite de Registre
+    scans ← 0
+    ajouter(billet)
+        scans ← scans + 1
+        super.ajouter(billet)
+    ajouterTous(billets)
+        scans ← scans + taille(billets)
+        super.ajouterTous(billets)
+
+registre.ajouterTous(["A1", "A2", "A3"])
+registre.scans    // 6, et non 3
+```
+
+</div>
+
+Chaque billet est compté deux fois : `super.ajouterTous` appelle `ajouter`, qui est **la version redéfinie**. Rien dans l'interface du registre ne l'annonçait. C'est l'exemple de l'ensemble qui compte ses ajouts, dans *Effective Java* de Joshua Bloch (Item 18).
+
+On peut retirer la redéfinition de `ajouterTous`. Le compte devient juste, mais il dépend toujours d'un détail interne : le jour où la classe de base écrit le lot sans passer par `ajouter`, il tombe à zéro. C'est le **problème de la classe de base fragile** : une modification qui semble sans danger dans la classe de base casse des sous-classes que son auteur ne connaît pas.
+
+L'autre coût est l'**explosion des combinaisons**. Un tarif étudiant, un tarif « prévente » et des frais de service donnent trois sous-classes. Et il en faut une de plus par combinaison : jusqu'à 2³ − 1 = 7 classes pour trois options.
+
+## Solution
+
+Le principe vient de l'introduction du livre du GoF (Gamma, Helm, Johnson et Vlissides, 1994) :
+
+> Favor object composition over class inheritance.
+
+« Préférer la composition d'objets à l'héritage de classe ». Deux mots comptent :
+
+- **Préférer** (*favor*) : c'est un choix par défaut, pas une interdiction.
+- Héritage **de classe** : le principe vise le code hérité. Implémenter une interface n'est pas en cause. Erich Gamma, un des quatre auteurs, parle d'un malentendu courant en 2005 : la composition utilise aussi l'héritage, mais d'une petite interface et non d'une grosse classe.
+
+On garde donc le registre dans un **champ**, et on lui **délègue** le travail.
+
+```mermaid
+classDiagram
+  direction LR
+  class TicketRegister {
+    <<interface>>
+    +add(code)
+    +addAll(codes)
+    +size
+  }
+  class CountingRegister {
+    -inner
+    +scans
+    +add(code)
+    +addAll(codes)
+  }
+  TicketRegister <|.. SimpleRegister
+  TicketRegister <|.. BulkRegister
+  TicketRegister <|.. CountingRegister
+  CountingRegister o--> TicketRegister : contient et délègue
+```
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+classe RegistreCompté(intérieur) implémente Registre
+    scans ← 0
+    ajouter(billet)
+        scans ← scans + 1
+        intérieur.ajouter(billet)
+    ajouterTous(billets)
+        scans ← scans + taille(billets)
+        intérieur.ajouterTous(billets)
+        // s'il appelle ajouter(), c'est le sien, pas le nôtre
+
+registre ← RegistreCompté(n'importe quel Registre)
+registre.ajouterTous(["A1", "A2", "A3"])    // scans = 3
+```
+
+</div>
+
+Pourquoi cela règle le problème : dans une sous-classe, `this` désigne l'objet entier, donc un appel interne de la base peut retomber dans le code redéfini. Dans un objet contenu, `this` désigne l'objet contenu. Il ne sait pas qu'on l'enveloppe.
+
+Ici, l'enveloppe garde la même interface : c'est un <Ref id="decorator" />. Ce n'est qu'une forme de composition parmi d'autres. Un objet peut aussi en contenir un autre sans reprendre son interface, et n'exposer que ce dont il a besoin.
+
+### Quand l'héritage reste juste
+
+Bloch donne deux conditions, et les deux comptent :
+
+1. **Un vrai sous-type.** « Tout B est-il vraiment un A ? » Sinon, B devrait contenir un A. C'est l'idée du <Ref id="solid-lsp" />.
+2. **Une classe de base sous contrôle ou prévue pour cela** : dans le même package et entre les mains des mêmes développeurs, ou conçue et documentée pour l'extension.
+
+Les points d'extension des frameworks entrent dans ce cas, comme le <Ref id="template-method" />.
+
+## Code
+
+Le comptage par héritage, qui trouve 6 scans pour trois billets. Rust n'a pas d'héritage entre `struct`, donc pas d'onglet ici :
+
+<CodeTabs region="inheritance" langs={['ts', 'java', 'python']}>
+	<Fragment slot="java">
+		**En Java**, l'exemple hérite directement de `HashSet`, comme dans *Effective Java*. `HashSet` reprend `addAll` d'`AbstractCollection`, dont la documentation précise qu'elle ajoute les éléments un par un.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, hériter d'un type natif donne le piège **inverse**. En CPython, `set.update` n'appelle pas un `add` redéfini : une sous-classe de `set` qui compte dans `add` trouve 0 après un `update` de trois billets. Un test de l'exemple le montre.
+	</Fragment>
+</CodeTabs>
+
+Le comptage par composition. Les tests l'essaient avec deux registres qui écrivent `addAll` différemment, et le compte est juste dans les deux cas :
+
+<CodeTabs region="composition">
+	<Fragment slot="ts">
+		**En TypeScript**, le typage est structurel : tout objet qui a `add`, `addAll` et `size` peut être enveloppé, même s'il ne déclare pas `implements TicketRegister`.
+	</Fragment>
+	<Fragment slot="java">
+		**En Java**, il faut écrire chaque méthode transmise : le langage n'a pas de délégation automatique. Pour une grande interface, on l'écrit une seule fois, dans une classe de transfert réutilisable.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, `TicketRegister` est un <Ref id="protocols">`Protocol`</Ref> : aucune des classes n'en hérite, il leur suffit d'avoir les bonnes méthodes.
+	</Fragment>
+	<Fragment slot="rust">
+		**En Rust**, l'enveloppe est générique (`CountingRegister<R>`), donc sans allocation ni appel dynamique. Le code commun se partage autrement : dans le trait, `add_all` a une **implémentation par défaut**, que chaque type peut garder ou remplacer.
+	</Fragment>
+</CodeTabs>
+
+Pour les combinaisons, les objets ne sont même pas nécessaires. Chaque règle de prix est une **fonction**, et un billet porte une liste de règles au lieu d'une classe par cas :
+
+<CodeTabs region="functions" />
+
+### Et les mixins ?
+
+Un **mixin** ajoute du comportement à une classe par morceaux. C'est pratique pour combiner, mais cela **reste de l'héritage**, avec la même fragilité. Le même mixin, qui ne compte que dans `add`, trouve 3 scans sur un registre et 0 sur l'autre :
+
+<CodeTabs region="mixin" langs={['ts', 'python']}>
+	<Fragment slot="ts">
+		**En TypeScript**, un mixin est une fonction qui reçoit une classe et renvoie une sous-classe.
+	</Fragment>
+	<Fragment slot="python">
+		**En Python**, un mixin s'utilise par héritage multiple. `super()` suit l'ordre de résolution des méthodes (MRO) : le mixin doit donc être écrit **avant** la classe qu'il complète.
+	</Fragment>
+</CodeTabs>
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : on ne dépend que de ce que l'objet contenu promet. Chaque morceau se teste seul, et se remplace par un faux dans un test. Les options se combinent sans nouvelle classe, et peuvent changer à l'exécution.
+- **Payé** : il faut écrire les méthodes qui transmettent. Il y a plus d'objets, et l'assemblage doit se faire quelque part. Un appel traverse plusieurs petites classes, ce qui se suit moins bien au débogage.
+- **La limite** : un objet contenu ne connaît pas son enveloppe. S'il donne sa propre référence à un autre objet (pour un *callback*), les rappels arrivent chez lui et **contournent l'enveloppe**. Bloch cite cette réserve, le *SELF problem*. Il juge en revanche faible le coût en performance et en mémoire des enveloppes.
+
+## Pièges courants
+
+- **Remplacer tout héritage par principe.** Transformer en composition une hiérarchie courte, stable et bien nommée ajoute du code sans rien régler. Le principe dit *préférer*.
+- **Hériter pour réutiliser.** « Cette classe a déjà la méthode qu'il me faut » n'est pas une relation de sous-type. `Properties` hérite de `Hashtable` et en a reçu toutes les méthodes, y compris celles qui cassent ses propres règles.
+- **Corriger la sous-classe en lisant le code de la base.** Ne pas redéfinir `addAll` parce que `HashSet` appelle `add` fonctionne aujourd'hui. Le lien avec l'intérieur de la base est toujours là, il est seulement devenu invisible.
+- **Exposer l'objet contenu.** Une méthode `getInner()` laisse les appelants contourner l'enveloppe, et le compte redevient faux.
+- **Croire que composer dispense de choisir l'ordre.** Sur 40 €, « −20 % puis −5 € » donne 27 €, et « −5 € puis −20 % » donne 28 €. L'ordre est une règle métier : il doit être écrit à un seul endroit.
+- **Confondre avec <Ref id="strategy" />.** Strategy est **un** pattern qui applique le principe, à un algorithme interchangeable. Le principe est plus large : il vaut aussi pour <Ref id="decorator" />, <Ref id="bridge" /> ou une simple fonction passée en paramètre.

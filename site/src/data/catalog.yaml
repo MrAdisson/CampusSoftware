@@ -13,12 +13,12 @@
 #   Le chargement (src/lib/catalog.ts) refuse toute entrée mal formée.
 
 levels:
-  - id: fondamentaux
+  - id: fundamentals
     num: 0
     label: Fondamentaux
     zoom: Les principes valables à tous les niveaux
     families:
-      - id: principes
+      - id: principles
         label: Principes de conception
         items:
           - { id: separation-of-concerns, title: Separation of Concerns, fr: Séparation des responsabilités, usage: essential }
@@ -33,12 +33,12 @@ levels:
           - { id: composition-over-inheritance, title: Composition over Inheritance, fr: Composition plutôt qu'héritage, usage: essential }
           - { id: law-of-demeter, title: Law of Demeter, fr: Loi de Déméter, usage: common }
           - { id: tell-dont-ask, title: "Tell, Don't Ask", usage: common }
-      - id: qualites
+      - id: qualities
         label: Qualités et organisation
         items:
           - { id: architecture-characteristics, title: Architecture Characteristics, fr: Caractéristiques d'architecture (« -ilities »), usage: essential }
           - { id: conways-law, title: Conway's Law, fr: Loi de Conway, usage: essential }
-      - id: distribue
+      - id: distributed
         label: Réalités du distribué
         items:
           - { id: fallacies-of-distributed-computing, title: Fallacies of Distributed Computing, fr: Les 8 illusions du distribué, usage: essential }
@@ -167,7 +167,7 @@ levels:
           - { id: vertical-slice, title: Vertical Slice Architecture, usage: common }
           - { id: functional-core-imperative-shell, title: "Functional Core, Imperative Shell", usage: common }
           - { id: unidirectional-data-flow, title: Unidirectional Data Flow (Flux · Redux · MVU), usage: common }
-      - id: organisation
+      - id: organization
         label: Organisation du code
         items:
           - { id: package-by-feature, title: Package by Feature vs by Layer, usage: essential }
@@ -324,14 +324,14 @@ levels:
     label: Interface et UX
     zoom: "Ce que l'utilisateur voit, comprend et manipule"
     families:
-      - id: heuristiques
+      - id: heuristics
         label: Heuristiques et principes
         items:
           - { id: nielsen-heuristics, title: Nielsen's 10 Usability Heuristics, fr: Les 10 heuristiques de Nielsen, usage: essential }
           - { id: norman-principles, title: "Affordances, Signifiers & Feedback", fr: Principes de Norman, usage: essential }
           - { id: shneiderman-golden-rules, title: Shneiderman's Eight Golden Rules, fr: Les 8 règles d'or de Shneiderman, usage: common }
           - { id: heuristic-evaluation, title: Heuristic Evaluation, fr: Évaluation heuristique, usage: common }
-      - id: lois
+      - id: laws
         label: Lois et perception
         items:
           - { id: gestalt-principles, title: Gestalt Principles, fr: Principes de la Gestalt, usage: essential }
@@ -362,7 +362,7 @@ levels:
           - { id: notifications-toasts, title: "Notifications (toast, banner, inline)", usage: common }
           - { id: autosave, title: Autosave, fr: Enregistrement automatique, usage: specialized }
           - { id: command-palette, title: Command Palette, fr: Palette de commandes, usage: specialized }
-      - id: accessibilite
+      - id: accessibility
         label: Accessibilité
         items:
           - { id: wcag, title: WCAG (POUR), fr: Règles d'accessibilité du W3C, usage: essential }
@@ -428,7 +428,7 @@ levels:
     label: Décider et documenter
     zoom: La méthode pour choisir, justifier et garder la trace
     families:
-      - id: methode
+      - id: method
         label: Méthode
         items:
           - { id: tradeoff-analysis, title: Trade-off Analysis, fr: Analyse de compromis, usage: essential }

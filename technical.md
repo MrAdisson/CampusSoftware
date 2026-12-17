@@ -41,7 +41,7 @@ Règle d'or : **un extrait de code n'est jamais copié dans une fiche.** La fich
 │       └── asyncapi.yaml          # contrat des événements (projets système)
 ├── site/                          # Astro + Starlight
 │   ├── src/content/docs/
-│   │   ├── fondamentaux/
+│   │   ├── fundamentals/
 │   │   ├── system/                # styles + patterns distribués
 │   │   ├── app/                   # architecture applicative
 │   │   ├── patterns/              # gof/ · enterprise/ · ddd/ · modern/ · concurrency/ · idioms/ · anti-patterns/

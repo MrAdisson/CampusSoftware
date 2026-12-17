@@ -19,6 +19,10 @@ const base = '/CampusSoftware';
  */
 const acronyms = parse(readFileSync(new URL('./src/data/acronyms.yaml', import.meta.url), 'utf8'));
 const catalog = parse(readFileSync(new URL('./src/data/catalog.yaml', import.meta.url), 'utf8'));
+/** Adresses d'avant le 17/12/2026, quand une partie des dossiers avait un nom français. */
+const redirects = Object.fromEntries(
+	Object.entries(JSON.parse(readFileSync(new URL('./src/data/redirects.json', import.meta.url), 'utf8'))).map(([from, to]) => [from, base + to]),
+);
 const hasFiche = (/** @type {string} */ path) =>
 	existsSync(new URL(`./src/content/docs/${path}.mdx`, import.meta.url));
 
@@ -51,6 +55,7 @@ const levelGroups = catalog.levels.map((/** @type {any} */ level) => {
 export default defineConfig({
 	site: 'https://mradisson.github.io',
 	base,
+	redirects,
 	markdown: { processor: unified({ remarkPlugins: [remarkMermaid], rehypePlugins: [[rehypeBase, { base }], [rehypeAcronyms, { acronyms }]] }) },
 	integrations: [
 		starlight({
@@ -73,9 +78,9 @@ export default defineConfig({
 				{
 					label: 'Trouver',
 					items: [
-						{ label: 'Par problème', link: '/probleme/' },
-						{ label: 'Comparer', link: '/comparer/' },
-						{ label: 'Explorer la carte', link: '/explorer/' },
+						{ label: 'Par problème', link: '/problems/' },
+						{ label: 'Comparer', link: '/compare/' },
+						{ label: 'Explorer la carte', link: '/explore/' },
 					],
 				},
 				...levelGroups,
@@ -83,8 +88,8 @@ export default defineConfig({
 					label: 'Annexes',
 					collapsed: true,
 					items: [
-						{ label: 'Bibliographie', link: '/bibliographie/' },
-						{ label: 'Comment lire une fiche', link: '/a-propos/' },
+						{ label: 'Bibliographie', link: '/bibliography/' },
+						{ label: 'Comment lire une fiche', link: '/about/' },
 					],
 				},
 			],
