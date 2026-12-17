@@ -4,7 +4,7 @@ description: Créer un objet en copiant un modèle existant, plutôt qu'en le re
 aka: [Clone]
 tldr: "On part d'un objet déjà configuré et on le copie, puis on change ce qui diffère. Tout l'enjeu est de savoir ce que la copie partage encore avec l'original."
 signals:
-  - "« Dupliquer » est une action du produit (dupliquer un événement, un modèle, un projet)"
+  - "« Dupliquer » est une action du produit (un modèle d'e-mail, une présentation, un projet)"
   - Créer l'objet de zéro demande beaucoup de configuration, alors qu'un objet presque identique existe déjà
   - Le code doit copier un objet dont il ne connaît que l'interface, pas la classe
   - Une modification sur une copie change aussi l'original (bug de copie superficielle)
@@ -41,8 +41,8 @@ related:
   - { id: flyweight, rel: alternative, note: "partager un objet immuable au lieu de le copier" }
   - { id: clone-to-satisfy-borrow-checker, rel: confused-with, note: "en Rust, `clone()` pour faire taire le compilateur est un anti-pattern" }
 code:
-  ts: patterns/ts/src/gof-creational/prototype/event.ts
-  java: patterns/java/core/src/main/java/patterns/gof_creational/prototype/TourDate.java
+  ts: patterns/ts/src/gof-creational/prototype/email-template.ts
+  java: patterns/java/core/src/main/java/patterns/gof_creational/prototype/EmailTemplate.java
   python: patterns/python/src/patterns/gof_creational/prototype.py
   rust: patterns/rust/src/gof_creational/prototype.rs
 sources: [gof-1994, refactoring-guru-prototype, python-patterns-prototype, effective-java]
@@ -53,19 +53,19 @@ import Ref from '../../../../components/Ref.astro';
 
 ## Problème
 
-Une tournée passe par dix villes. Chaque date reprend la configuration de la précédente (tarifs, étiquettes, conditions) et ne change que la ville, la date et la capacité. Reconstruire chaque date de zéro est long et source d'oublis. On veut **dupliquer**.
+Beaucoup d'applications ont un bouton **« Dupliquer »** : un modèle d'e-mail, une présentation, un tableau de projet, une campagne. On part d'un objet déjà configuré et on ne change que ce qui diffère. Reconstruire de zéro serait long et source d'oublis.
 
-La copie naïve a un piège : elle copie les champs, mais les objets imbriqués (la liste des tarifs) restent **partagés**.
+La copie naïve a un piège : elle copie les champs, mais les objets imbriqués (la liste des blocs d'un e-mail) restent **partagés**.
 
 <div class="pseudo">
 
 Avant : la copie superficielle
 
 ```pseudo
-lyon ← copie(paris)              // copie les champs du premier niveau
-lyon.ville ← "Lyon"              // OK : une chaîne, copiée
-lyon.tarifs[0].prix ← 39 €       // la liste est PARTAGÉE avec paris…
-paris.tarifs[0].prix             // → 39 € : Paris a changé aussi
+relance ← copie(bienvenue)        // copie le premier niveau
+relance.nom ← "Relance J+7"       // OK : une chaîne, copiée
+relance.blocs[0].texte ← "Revenez !"   // la liste est PARTAGÉE…
+bienvenue.blocs[0].texte    // → "Revenez !" : l'original a changé
 ```
 
 </div>
@@ -81,11 +81,11 @@ classDiagram
     <<interface>>
     +clone()
   }
-  class TourDate {
-    -tiers
+  class EmailTemplate {
+    -blocks
     +clone(changes)
   }
-  Prototype <|.. TourDate
+  Prototype <|.. EmailTemplate
   Client --> Prototype : copie sans connaître la classe
 ```
 
@@ -94,22 +94,22 @@ classDiagram
 L'essentiel, en pseudo-code
 
 ```pseudo
-classe DateDeTournée
-    ville, date, capacité, tarifs, étiquettes
+classe ModèleEmail
+    nom, objet, blocs, étiquettes
 
     cloner(changements)
-        retourner nouvelle DateDeTournée(
-            changements.ville ou ville, …,
-            copie de chaque tarif,         // ce qui est modifiable
+        retourner nouveau ModèleEmail(
+            changements.nom ou nom, …,
+            copie de chaque bloc,          // ce qui est modifiable
             copie des étiquettes)          // est dupliqué
 
-lyon ← paris.cloner(ville: "Lyon", capacité: 800)
-lyon.tarifs[0].prix ← 39 €               // paris ne bouge pas
+relance ← bienvenue.cloner(nom: "Relance J+7")
+relance.blocs[0].texte ← "Revenez !"     // bienvenue ne bouge pas
 ```
 
 </div>
 
-**Et si l'objet est immuable ?** Le problème disparaît. Un objet immuable peut être **partagé** sans risque, puisque personne ne peut le modifier. La « copie » devient une **copie modifiée** : `withCity("Lyon")` en Java, `replace(...)` en Python, `copy(city = "Lyon")` en Kotlin. C'est la forme moderne la plus fréquente du pattern.
+**Et si l'objet est immuable ?** Le problème disparaît. Un objet immuable peut être **partagé** sans risque, puisque personne ne peut le modifier. La « copie » devient une **copie modifiée** : `withName("Relance")` en Java, `replace(...)` en Python, `copy(name = "Relance")` en Kotlin. C'est la forme moderne la plus fréquente du pattern.
 
 ## Code
 
