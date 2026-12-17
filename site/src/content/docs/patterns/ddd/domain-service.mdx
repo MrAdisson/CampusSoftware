@@ -1,0 +1,267 @@
+---
+title: Domain Service
+description: "Une opération du métier qui n'appartient naturellement à aucune entité ni valeur, exposée comme un service sans état, nommé dans la langue du domaine."
+aka: [Service du domaine, Service métier]
+tldr: "Quand une règle métier fait intervenir plusieurs objets sans appartenir à aucun (le prix d'un séjour dépend du tarif, du statut du client et de la taxe de la commune), on en fait une opération à part : sans état, nommée avec les mots du métier, souvent une simple fonction. À ne pas confondre avec le service d'application, qui orchestre sans décider."
+signals:
+  - "On hésite : cette méthode va-t-elle dans `Booking`, dans `RatePlan` ou dans `Guest` ?"
+  - "Une entité reçoit en paramètre une autre entité seulement pour faire un calcul qui ne la concerne pas"
+  - "Une règle métier dans un service d'application, entre un `findById` et un `save`"
+  - "Une règle qui a besoin d'une information externe, comme un taux de change ou l'unicité d'un e-mail"
+useWhen:
+  - "Un calcul ou une décision métier qui combine plusieurs agrégats ou valeurs, sans en modifier un en particulier"
+  - "Une règle qui dépend d'une capacité externe, déclarée comme interface dans le domaine (taux de change, vérification d'unicité)"
+  - "Les experts du métier nomment l'opération comme une activité (« établir un devis », « calculer la remise ») plutôt que comme le comportement d'un objet"
+avoidWhen:
+  - "L'opération ne touche qu'un objet et ses données : c'est une méthode de cet objet"
+  - "Elle orchestre (charger, appeler, enregistrer, publier) sans règle métier : c'est un service d'application"
+  - "Par habitude, un `XxxService` pour chaque entité : le comportement quitte les objets et le modèle devient anémique"
+contexts: [backend]
+seenIn:
+  - where: Evans, DDD Reference
+    how: "« Parfois, ce n'est tout simplement pas une chose » : une opération autonome, déclarée comme service, avec un contrat et un nom tirés du langage du contexte."
+  - where: Moteurs de tarification
+    how: "Prix, remises et taxes calculés à partir du tarif, du client et du contexte : aucune entité ne les porte seule."
+  - where: Spring
+    how: "La Javadoc de `@Service` cite la définition d'Evans (une opération autonome, sans état encapsulé), mais l'annotation sert aussi aux façades métier : c'est le contenu qui fait la différence."
+tradeoffs:
+  readability: 4
+  testability: 5
+  simplicity: 4
+  flexibility: 3
+related:
+  - { id: service-layer, rel: confused-with, note: "le service d'application orchestre (transaction, chargement, enregistrement) ; le service du domaine décide" }
+  - { id: entity, rel: alternative, note: "si la règle concerne un seul objet et ses données, elle va dans l'entité" }
+  - { id: anemic-domain-model, rel: evolves-to, note: "multiplier les services vide les entités de leur comportement" }
+  - { id: value-object, rel: combined-with, note: "le service reçoit et renvoie des valeurs : un devis, un montant, une période" }
+  - { id: strategy, rel: combined-with, note: "une règle qui varie (taxe par commune, remise par programme) s'injecte comme une stratégie" }
+  - { id: functional-core-imperative-shell, rel: combined-with, note: "un service du domaine sans entrée-sortie est un morceau du cœur fonctionnel" }
+sources: [evans-2015-ddd-reference, evans-ddd-book, fowler-2003-anemic-domain-model, spring-service-annotation]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : à qui appartient le prix d'un séjour ?
+
+Un hôtel établit un devis. Le prix dépend de trois choses :
+
+- le **tarif** de la chambre pour ces nuits (un `RatePlan`, géré par le service commercial) ;
+- le **statut de fidélité** du client (un `Guest`), qui donne une remise ;
+- la **taxe de séjour**, par adulte et par nuit, fixée par la commune.
+
+Où mettre ce calcul ? `booking.price(ratePlan, guest, tax)` fait dépendre la réservation de tout le reste. `ratePlan.quote(guest, ...)` oblige le tarif à connaître la fidélité. `guest.quote(...)` n'a aucun sens. Le plus souvent, il finit dans le service d'application, mêlé au chargement et à l'enregistrement, et recopié dans le service qui affiche les prix.
+
+## La solution : une opération du domaine, sans état
+
+Evans (*DDD Reference*) : « parfois, ce n'est tout simplement pas une chose ». Quand un processus ou une transformation importante du domaine n'est la responsabilité naturelle d'aucune entité ni valeur, on l'ajoute au modèle comme **une opération autonome, déclarée comme un service**. On lui donne un contrat, et un **nom** qui entre dans le langage du domaine.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+service du domaine ÉtablirDevis           // aucun état
+    devis(séjour, tarif, fidélité, taxe, adultes)
+        sousTotal ← tarif.totalPour(séjour)
+        remise    ← sousTotal × fidélité.pourcentage
+        taxe      ← taxe.parAdulteParNuit
+                    × adultes × séjour.nuits()
+        retourner Devis(sousTotal, remise, taxe)
+
+service d'application DemanderUnDevis     // orchestre
+    tarif  ← tarifs.charger(chambre)
+    client ← clients.charger(idClient)
+    retourner ÉtablirDevis.devis(séjour, tarif, client.fidélité, …)
+```
+
+</div>
+
+Trois caractéristiques :
+
+- **Sans état** : il ne garde rien entre deux appels. Tout ce dont il a besoin lui est passé.
+- **Nommé par le métier** : « établir un devis », pas `PriceManager` ni `BookingHelper`.
+- **Dans le domaine** : il ne charge rien, n'enregistre rien, ne gère pas de transaction. C'est le service d'application qui s'en charge.
+
+## Code
+
+Dans beaucoup de langages, un service du domaine est simplement **une fonction**. La classe n'apporte quelque chose que si le service a des dépendances à recevoir.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="quote-stay.ts"
+export type LoyaltyTier = "standard" | "silver" | "gold";
+export type Quote = { subtotalCents: number; discountCents: number; taxCents: number; totalCents: number };
+
+export interface RatePlan {
+  totalFor(stay: StayPeriod): number; // en centimes
+}
+
+const LOYALTY_DISCOUNT_PCT: Record<LoyaltyTier, number> = { standard: 0, silver: 5, gold: 10 };
+
+export function quoteStay(
+  stay: StayPeriod,
+  plan: RatePlan,
+  tier: LoyaltyTier,
+  touristTaxCentsPerAdultNight: number,
+  adults: number,
+): Quote {
+  const subtotalCents = plan.totalFor(stay);
+  const discountCents = Math.floor((subtotalCents * LOYALTY_DISCOUNT_PCT[tier]) / 100);
+  const taxCents = touristTaxCentsPerAdultNight * adults * stay.nights();
+  return { subtotalCents, discountCents, taxCents, totalCents: subtotalCents - discountCents + taxCents };
+}
+```
+
+Une fonction pure : elle se teste avec des valeurs, sans base ni mock.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="StayQuoting.java"
+public final class StayQuoting {
+    public enum LoyaltyTier {
+        STANDARD(0), SILVER(5), GOLD(10);
+        final int discountPct;
+        LoyaltyTier(int discountPct) { this.discountPct = discountPct; }
+    }
+
+    public interface RatePlan { long totalFor(StayPeriod stay); }
+
+    public record Quote(long subtotalCents, long discountCents, long taxCents) {
+        public long totalCents() { return subtotalCents - discountCents + taxCents; }
+    }
+
+    private StayQuoting() {}
+
+    public static Quote quote(StayPeriod stay, RatePlan plan, LoyaltyTier tier,
+                              long touristTaxCentsPerAdultNight, int adults) {
+        long subtotal = plan.totalFor(stay);
+        long discount = subtotal * tier.discountPct / 100;
+        long tax = touristTaxCentsPerAdultNight * adults * stay.nights();
+        return new Quote(subtotal, discount, tax);
+    }
+}
+```
+
+Sans dépendance à recevoir, une méthode statique suffit. Si la taxe venait d'un référentiel des communes, on en ferait une classe qui reçoit ce référentiel par son constructeur (<Ref id="dependency-injection" />).
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="quote_stay.py"
+from dataclasses import dataclass
+from enum import Enum
+from typing import Protocol
+
+
+class LoyaltyTier(Enum):
+    STANDARD = 0
+    SILVER = 5
+    GOLD = 10
+
+
+class RatePlan(Protocol):
+    def total_for(self, stay: StayPeriod) -> int: ...
+
+
+@dataclass(frozen=True)
+class Quote:
+    subtotal_cents: int
+    discount_cents: int
+    tax_cents: int
+
+    @property
+    def total_cents(self) -> int:
+        return self.subtotal_cents - self.discount_cents + self.tax_cents
+
+
+def quote_stay(stay: StayPeriod, plan: RatePlan, tier: LoyaltyTier,
+               tourist_tax_cents_per_adult_night: int, adults: int) -> Quote:
+    subtotal = plan.total_for(stay)
+    discount = subtotal * tier.value // 100
+    tax = tourist_tax_cents_per_adult_night * adults * stay.nights
+    return Quote(subtotal, discount, tax)
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="quote_stay.rs"
+#[derive(Debug, Clone, Copy)]
+pub enum LoyaltyTier {
+    Standard,
+    Silver,
+    Gold,
+}
+
+impl LoyaltyTier {
+    fn discount_pct(self) -> u64 {
+        match self {
+            LoyaltyTier::Standard => 0,
+            LoyaltyTier::Silver => 5,
+            LoyaltyTier::Gold => 10,
+        }
+    }
+}
+
+pub trait RatePlan {
+    fn total_for(&self, stay: &StayPeriod) -> u64;
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Quote {
+    pub subtotal_cents: u64,
+    pub discount_cents: u64,
+    pub tax_cents: u64,
+}
+
+pub fn quote_stay(
+    stay: &StayPeriod,
+    plan: &impl RatePlan,
+    tier: LoyaltyTier,
+    tourist_tax_cents_per_adult_night: u64,
+    adults: u64,
+) -> Quote {
+    let subtotal_cents = plan.total_for(stay);
+    let discount_cents = subtotal_cents * tier.discount_pct() / 100;
+    let nights = stay.nights() as u64;
+    let tax_cents = tourist_tax_cents_per_adult_night * adults * nights;
+    Quote { subtotal_cents, discount_cents, tax_cents }
+}
+```
+
+Une fonction libre dans le module du domaine : Rust n'oblige pas à créer un type pour porter une opération.
+
+</TabItem>
+</Tabs>
+
+## Service du domaine ou service d'application ?
+
+C'est la confusion la plus fréquente, d'autant que les frameworks les annotent pareil (`@Service`).
+
+| | Service du domaine | Service d'application (<Ref id="service-layer" />) |
+|---|---|---|
+| Contient | une règle métier | l'enchaînement d'un cas d'usage |
+| Fait | calcule, décide | charge, appelle le domaine, enregistre, publie |
+| Connaît | des entités, des valeurs, des interfaces du domaine | les dépôts, la transaction, la sécurité, les messages |
+| Nommé | par le métier : `quoteStay`, `transferPoints` | par le cas d'usage : `RequestQuote`, `CancelBooking` |
+| Testé | avec des valeurs | avec des doublures des dépôts |
+
+Fowler cite Evans à ce sujet : la couche application « définit les tâches que le logiciel doit accomplir et dirige les objets du domaine pour résoudre les problèmes ». Elle reste **mince** : toute la logique importante est dans la couche domaine.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : une règle transverse a un endroit, un nom et des tests ; les entités ne se chargent pas de calculs qui ne les concernent pas ; le service d'application redevient un simple enchaînement.
+- **Payé** : un concept de plus à distinguer du service d'application. La tentation de tout y mettre est forte.
+- **Limite** : chaque service du domaine retire potentiellement un comportement à une entité. S'il y en a plus que de méthodes métier sur les entités, le modèle glisse vers l'<Ref id="anemic-domain-model" />.
+
+## Pièges courants
+
+- **Un service par entité.** `BookingService`, `GuestService`, `RoomService`, chacun avec `cancel`, `update`, `validate` : les entités ne sont plus que des données. Une règle qui ne concerne qu'une réservation va dans `Booking`.
+- **Un service du domaine qui fait des entrées-sorties.** Il charge le tarif, appelle l'API de la commune, enregistre le devis : c'est un service d'application, et le calcul n'est plus testable seul. On lui passe les valeurs, ou des interfaces du domaine.
+- **Un service avec un état.** Un champ `currentGuest` rempli par un appel et lu par le suivant : le service n'est plus réutilisable ni sûr en parallèle. Tout passe en paramètre.
+- **Un nom technique.** `PricingManager`, `BookingHelper`, `QuoteUtils` ne disent pas ce que fait le métier. Si les experts disent « établir un devis », le service s'appelle ainsi.

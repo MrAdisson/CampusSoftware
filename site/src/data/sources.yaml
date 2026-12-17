@@ -2147,3 +2147,9 @@ spring-transactional-events:
   url: https://docs.spring.io/spring-framework/reference/data-access/transaction/event.html
   type: doc
   note: "@TransactionalEventListener, phase AFTER_COMMIT par défaut"
+spring-service-annotation:
+  title: "Annotation Interface Service (Spring Framework API)"
+  author: Spring
+  url: https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/stereotype/Service.html
+  type: doc
+  note: Cite la définition d'Evans ; peut aussi désigner une façade métier
