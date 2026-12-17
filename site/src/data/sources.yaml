@@ -1772,3 +1772,20 @@ jdk-driver-manager:
   author: Oracle
   url: https://docs.oracle.com/en/java/javase/25/docs/api/java.sql/java/sql/DriverManager.html
   type: doc
+
+# ── Architecture applicative (suite) ──────────────────────────────
+ms-common-web-architectures:
+  title: Common web application architectures
+  author: Microsoft (.NET Architecture Guides)
+  url: https://learn.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures
+  type: doc
+ms-n-tier:
+  title: N-tier architecture style
+  author: Microsoft (Azure Architecture Center)
+  url: https://learn.microsoft.com/en-us/azure/architecture/guide/architecture-styles/n-tier
+  type: doc
+spring-stereotypes:
+  title: Classpath Scanning and Managed Components (Spring Framework Reference)
+  author: Spring
+  url: https://docs.spring.io/spring-framework/reference/core/beans/classpath-scanning.html
+  type: doc

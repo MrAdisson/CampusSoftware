@@ -1,0 +1,254 @@
+---
+title: Layered Architecture
+description: Organiser une application en couches empilées (présentation, métier, accès aux données), chacune n'utilisant que les couches situées en dessous.
+aka: [Architecture en couches, N-Layer, Controller · Service · Repository]
+tldr: "Chaque couche a un rôle (afficher, décider, stocker) et n'appelle que vers le bas. C'est la structure par défaut de Spring, NestJS ou ASP.NET : connue de tous et simple à démarrer, mais le métier y dépend de l'accès aux données."
+signals:
+  - Les requêtes SQL, les règles métier et le formatage HTTP sont mélangés dans les mêmes fonctions
+  - "Le framework propose déjà contrôleurs, services et dépôts, et l'équipe a besoin d'une convention que tout le monde connaît"
+  - Un nouveau projet de gestion, avec une logique métier encore modeste
+useWhen:
+  - Application de gestion où la logique métier reste simple
+  - Équipe nombreuse ou changeante, qui gagne à suivre la convention du framework
+  - "Point de départ, quitte à inverser la dépendance vers la base ([[hexagonal]]) quand le métier grossit"
+avoidWhen:
+  - Le métier est riche et doit se tester sans base de données
+  - "La plupart des requêtes traversent les couches sans rien y faire (le « gouffre », voir plus bas)"
+  - "L'application grossit : des dossiers `services/` et `repositories/` géants. Mieux vaut découper d'abord par fonctionnalité ([[package-by-feature]])"
+contexts: [backend, frontend, mobile]
+seenIn:
+  - where: Spring
+    how: "Les stéréotypes `@Controller`, `@Service` et `@Repository` sont des `@Component` dédiés à la présentation, au service et à la persistance."
+  - where: NestJS
+    how: Contrôleurs, services injectables et dépôts TypeORM. Le CLI génère cette structure.
+  - where: ASP.NET
+    how: "Le guide d'architecture .NET de Microsoft la décrit comme « Traditional N-Layer » : UI, BLL (logique métier), DAL (accès aux données)."
+  - where: Django
+    how: "`views.py` et `models.py`, souvent complétés à la main par un `services.py` pour sortir le métier des vues."
+  - where: Réseaux
+    how: "Le même principe hors application : TCP/IP, où chaque couche ne s'appuie que sur celle du dessous."
+tradeoffs:
+  simplicity: 4
+  onboarding: 5
+  boilerplate: 3
+  testability: 2
+  evolvability: 2
+  framework_independence: 2
+related:
+  - { id: hexagonal, rel: evolves-to, note: "on inverse la dépendance vers la base : le métier déclare l'interface du dépôt, la persistance l'implémente" }
+  - { id: onion, rel: confused-with, note: "dessinée en couches elle aussi, mais toutes les dépendances vont vers le centre, pas vers le bas" }
+  - { id: clean, rel: alternative, note: "mêmes rôles disposés en cercles, avec le métier au centre et indépendant" }
+  - { id: package-by-feature, rel: combined-with, note: "les couches à l'intérieur de chaque fonctionnalité, plutôt qu'en tête de l'arborescence" }
+  - { id: vertical-slice, rel: alternative, note: "une tranche par requête, qui choisit elle-même son accès aux données" }
+  - { id: service-layer, rel: part-of, note: "la couche métier prend souvent cette forme" }
+  - { id: separation-of-concerns, rel: specializes, note: "la séparation des préoccupations appliquée par rôle technique" }
+  - { id: transaction-script, rel: combined-with, note: "quand le métier est simple, chaque méthode de service est un script" }
+sources: [fowler-2002-peaa, fowler-2015-presentation-domain-data, richards-ford-fundamentals, ms-common-web-architectures, ms-n-tier, spring-stereotypes]
+---
+import { FileTree, TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas que tout le monde a rencontré
+
+On génère un projet Spring Boot ou NestJS, et on obtient trois sortes de classes : des **contrôleurs**, des **services** et des **dépôts** (*repositories*). Une requête `POST /orders` les traverse dans l'ordre :
+
+```mermaid
+flowchart TB
+  C[Présentation · OrderController<br/>lit la requête HTTP, renvoie du JSON]
+  S[Métier · OrderService<br/>applique les règles, ouvre la transaction]
+  R[Accès aux données · OrderRepository<br/>lit et écrit en base]
+  DB[(Base de données)]
+  C --> S --> R --> DB
+```
+
+<Tabs syncKey="lang">
+<TabItem label="Spring">
+
+```java title="OrderController.java"
+@RestController
+@RequestMapping("/orders")
+class OrderController {
+    private final OrderService orders;
+
+    OrderController(OrderService orders) { this.orders = orders; }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    OrderResponse place(@RequestBody PlaceOrderRequest body) {
+        return OrderResponse.from(orders.place(body.customerId(), body.lines()));
+    }
+}
+```
+
+```java title="OrderService.java"
+@Service
+class OrderService {
+    private final OrderRepository repository;
+
+    OrderService(OrderRepository repository) { this.repository = repository; }
+
+    @Transactional
+    Order place(long customerId, List<OrderLine> lines) {
+        if (lines.isEmpty()) throw new IllegalArgumentException("Commande vide");
+        return repository.save(new Order(customerId, lines));
+    }
+}
+```
+
+```java title="OrderRepository.java"
+// Spring Data génère l'implémentation ; Order est une @Entity JPA
+interface OrderRepository extends JpaRepository<Order, Long> {
+    List<Order> findByCustomerId(long customerId);
+}
+```
+
+</TabItem>
+<TabItem label="NestJS">
+
+```ts title="orders.controller.ts"
+@Controller('orders')
+export class OrdersController {
+  constructor(private readonly orders: OrdersService) {}
+
+  @Post() // 201 par défaut
+  place(@Body() body: PlaceOrderDto) {
+    return this.orders.place(body.customerId, body.lines);
+  }
+}
+```
+
+```ts title="orders.service.ts"
+@Injectable()
+export class OrdersService {
+  constructor(
+    @InjectRepository(Order) private readonly repository: Repository<Order>,
+  ) {}
+
+  place(customerId: number, lines: OrderLine[]) {
+    if (lines.length === 0) throw new Error('Commande vide');
+    return this.repository.save(this.repository.create({ customerId, lines }));
+  }
+}
+```
+
+Ici, le dépôt est fourni par TypeORM : `Repository<Order>`, où `Order` est une `@Entity`.
+
+</TabItem>
+</Tabs>
+
+Chaque classe a un seul rôle, et l'on sait où chercher : le format JSON est dans le contrôleur, la règle « pas de commande vide » dans le service, la requête SQL derrière le dépôt.
+
+## Le principe
+
+Martin Fowler décrit la forme la plus courante en **trois couches** : présentation, logique métier (*domain*) et accès aux données. « Les dépendances vont en général de haut en bas : la présentation dépend du domaine, qui dépend de la source de données » (*PresentationDomainDataLayering*, 2015).
+
+Deux règles suffisent :
+
+1. **Chaque couche a une responsabilité.** La présentation ne fait pas de SQL, l'accès aux données ne décide pas d'une remise. Chaque couche change pour une raison différente (<Ref id="solid-srp" />).
+2. **On n'appelle que vers le bas.** Une couche ne connaît jamais celle du dessus.
+
+Les couches peuvent être **fermées** ou **ouvertes**. Une couche fermée ne peut être que traversée : la présentation passe obligatoirement par le service, même pour une simple lecture. Une couche ouverte peut être sautée. Mark Richards et Neal Ford appellent l'effet recherché par les couches fermées les **couches d'isolation** : changer la persistance ne touche pas la présentation, puisqu'elle ne la voit jamais.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+couche Présentation   // connaît Métier
+    POST /orders → métier.passerCommande(client, lignes) → JSON
+
+couche Métier         // connaît Données
+    passerCommande(client, lignes)
+        si lignes est vide → erreur
+        renvoyer dépôt.enregistrer(Commande(client, lignes))
+
+couche Données        // ne connaît que la base
+    enregistrer(commande) → INSERT … ; renvoyer commande
+```
+
+</div>
+
+## Ce que ça coûte : le métier dépend de la base
+
+La règle « on n'appelle que vers le bas » place le métier **au-dessus** de l'accès aux données, donc **dépendant** de lui. Dans l'exemple Spring, `Order` est une entité JPA : la classe métier est définie par la couche de persistance. Le guide d'architecture .NET de Microsoft résume le problème : la couche métier, « qui contient en général la logique la plus importante de l'application, dépend des détails d'implémentation de l'accès aux données ». Pour la tester, il faut souvent une base de test.
+
+La correction tient en un geste : **le métier déclare l'interface dont il a besoin**, et l'accès aux données l'implémente. La flèche entre les deux couches s'inverse.
+
+```mermaid
+flowchart TB
+  subgraph inv[Dépendance inversée]
+    direction TB
+    P2[Présentation] --> M2[Métier<br/>déclare l'interface OrderRepository]
+    D2[Données<br/>implémente OrderRepository] --> M2
+  end
+  subgraph classic[En couches classique]
+    direction TB
+    P1[Présentation] --> M1[Métier] --> D1[Données]
+  end
+```
+
+Fowler note que cette variante est « souvent appelée architecture hexagonale ». C'est le point de départ de <Ref id="hexagonal" />, <Ref id="onion" /> et <Ref id="clean" />.
+
+## Quand l'application grossit
+
+Fowler ajoute une limite : la séparation présentation, domaine, données « ne devrait s'appliquer qu'à une granularité assez fine ». Quand chaque couche devient grosse, ce n'est en général pas la bonne découpe de premier niveau. On découpe d'abord par fonctionnalité, puis en couches à l'intérieur (voir <Ref id="package-by-feature" />) :
+
+<Tabs>
+<TabItem label="Par couche">
+
+<FileTree>
+- src/
+  - controllers/
+    - OrderController
+    - InvoiceController
+    - CustomerController
+    - …
+  - services/
+    - OrderService
+    - InvoiceService
+    - …
+  - repositories/
+    - …
+</FileTree>
+
+Pour modifier les commandes, on touche trois dossiers.
+
+</TabItem>
+<TabItem label="Par fonctionnalité, puis par couche">
+
+<FileTree>
+- src/
+  - orders/
+    - OrderController
+    - OrderService
+    - OrderRepository
+  - invoices/
+    - InvoiceController
+    - InvoiceService
+    - InvoiceRepository
+  - customers/
+    - …
+</FileTree>
+
+Les couches restent, mais à l'intérieur de chaque module.
+
+</TabItem>
+</Tabs>
+
+L'organisation des équipes pèse dans le même sens : des équipes découpées par couche (front, back, base de données) produisent un code découpé par couche (<Ref id="conways-law" />).
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : une organisation que tout développeur reconnaît, que les frameworks génèrent, et qui sépare déjà l'essentiel (HTTP, règles, SQL). Peu de concepts à expliquer.
+- **Payé** : le métier dépend de la persistance, donc des tests plus lents et des choix techniques plus difficiles à changer. Une fonctionnalité se répartit sur plusieurs dossiers.
+- **Limite** : tant que le métier tient dans des services courts, c'est souvent le meilleur choix. Quand les règles se multiplient, on inverse la dépendance vers la base avant de tout réorganiser.
+
+## Pièges courants
+
+- **Le gouffre** (*architecture sinkhole*). Richards et Ford appellent ainsi les requêtes qui traversent les couches sans traitement : `OrderService.findById` ne fait qu'appeler `repository.findById`. Quelques-unes, c'est normal. Si c'est la majorité, les couches fermées coûtent sans rien apporter. On peut ouvrir la couche service pour les lectures simples, ou passer à <Ref id="vertical-slice" />.
+- **Le domaine anémique.** Les entités ne sont que des getters et setters, et toute la logique est dans les services. Fowler y voit un anti-pattern : on revient à des scripts de transaction sans les bénéfices d'un modèle du domaine (voir <Ref id="anemic-domain-model" />). Pour un métier simple, des <Ref id="transaction-script" /> assumés restent un bon choix (Fowler, *PoEAA*).
+- **Les fuites entre couches.** Une `HttpException` levée dans un service, ou une entité JPA renvoyée telle quelle en JSON (champs internes exposés, chargement paresseux déclenché à la sérialisation). La réponse passe par un <Ref id="dto" /> et le service lève des erreurs métier, que le contrôleur traduit.
+- **Confondre couche et tier.** Une couche est une séparation **logique** dans le code. Un *tier* est une séparation **physique** : navigateur, serveur, base sur des machines différentes. « Une application 3-tier » ne dit rien de son nombre de couches. On peut avoir plusieurs couches sur le même tier.
