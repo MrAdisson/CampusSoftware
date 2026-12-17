@@ -19,15 +19,20 @@ Pour toute personne, ou tout agent, qui écrit une fiche. Le gabarit est décrit
 - **Une URL ajoutée à `sources.yaml` répond 200** et son contenu a été lu.
 - Nuancer ce qui dépend d'une version ou d'une implémentation (CPython, V8, Spring Boot ou Spring Framework).
 
-## 3. Le code
+## 3. Les exemples et le code
 
-- Domaine fil rouge : la billetterie (événements, places, commandes). Montants en **centimes**.
-- Un petit cas réaliste, **le même dans les 4 langages**, avec les mêmes noms et les mêmes valeurs dans les tests.
-- **Idiomatique dans chaque langage.** Si le pattern disparaît ou change de forme (fonction en Python, `enum` en Rust, `sealed interface` en Java), le montrer et le dire.
-- Pas de `class` inutile en TypeScript quand une fonction suffit ; la forme du GoF reste montrée quand elle aide à comprendre.
+**La pédagogie d'abord.** Un exemple est là pour que le lecteur reconnaisse le pattern dans **son** code. On choisit donc le cas d'usage le plus fréquent dans la vraie vie, pas le plus proche du fil rouge.
+
+- **Le cas réel d'abord.** Factory : se connecter à une base sans écrire `new PostgresClient` partout. Adapter : brancher le SDK d'un prestataire. Observer : un clic, un store, un événement métier. Se demander : « où un développeur a-t-il déjà croisé ça ? ».
+- **Plusieurs cas quand il y en a plusieurs.** Si un pattern sert dans deux ou trois situations fréquentes et différentes, les montrer : un exemple principal développé, les autres en quelques lignes.
+- **La billetterie quand elle éclaire.** Elle reste le fil rouge des architectures et des projets exécutables, et sert quand elle rend le cas plus clair (un stock de places, une commande et son cycle de vie). Jamais forcée.
+- **L'essence avant le contexte.** Un exemple porte le pattern, rien d'autre : pas de règle métier à comprendre avant de voir l'idée. Cela vaut aussi pour le pseudo-code.
+- **Extraits libres permis.** Un extrait court (une quinzaine de lignes) peut être écrit directement dans la fiche, sans venir d'un projet du dépôt, s'il est plus clair ainsi. Il doit rester juste : du code qui compilerait, des API qui existent. Ce qui porte une affirmation (« l'ordre compte », « chargé une seule fois ») reste prouvé par un test dans `examples/`.
+- **Un fichier, un bloc.** Quand l'exemple réel tient en plusieurs fichiers (deux modules, un port et son adaptateur), chacun a son bloc et son titre : `<CodeTabs parts={['payout', 'headcount']} />`, une région par fichier. Jamais un commentaire « fichier x » au milieu d'un bloc.
+- **Idiomatique dans chaque langage.** Si le pattern disparaît ou change de forme (fonction en Python, `enum` en Rust, `sealed interface` en Java), le montrer et le dire. Pas de `class` inutile en TypeScript quand une fonction suffit.
 - Variante React ou Spring **seulement** si on rencontre vraiment le pattern là.
-- Régions `#region nom` / `#endregion nom`. En Python : `# #region nom`. Ne pas afficher l'échafaudage (faux services, imports) : il reste hors région.
-- Commentaires en français, qui expliquent le pourquoi. Identifiants en anglais.
+- Régions `#region nom` / `#endregion nom`. En Python : `# #region nom`. L'échafaudage (faux services, imports) reste hors région. Chaque bloc affiché renvoie au fichier complet sur GitHub.
+- Commentaires en français, qui expliquent le pourquoi. Identifiants en anglais. Montants en centimes quand il y a des montants.
 
 | Langage | Code | Tests |
 |---|---|---|
@@ -41,8 +46,10 @@ Pour toute personne, ou tout agent, qui écrit une fiche. Le gabarit est décrit
 
 ## 4. Le texte
 
+**La structure sert la pédagogie, elle ne s'impose pas.** Le gabarit est un point de départ commun pour qu'on s'y retrouve d'une fiche à l'autre. Une section qui n'apporte rien à **cette** fiche est retirée : pas de code pour un théorème, pas de schéma qui répète le texte, pas d'« Avant » artificiel. Une fiche peut aussi prendre une autre forme (tableau comparatif, cas successifs) si elle explique mieux ainsi. Seuls restent obligatoires : la carte mémo du haut, les sources, et des affirmations justes.
+
 - Français simple, phrases courtes, voix active. Pas de jargon inutile, pas de superlatif.
-- Ordre : Problème (avec « Avant » en pseudo-code), Solution (schéma Mermaid, puis « L'essentiel, en pseudo-code »), Code, Compromis, Pièges courants.
+- Ordre habituel : Problème, Solution (schéma, puis « L'essentiel, en pseudo-code »), Code, Compromis, Pièges courants.
 - Pseudo-code en français, **70 caractères au plus par ligne**, dans un bloc `<div class="pseudo">`, avec la coloration ```` ```pseudo ````.
 - La note propre à un langage dit ce que **ce** langage change, pas ce que fait le code.
 - Compromis : *Gagné*, *Payé*, puis la limite ou le passage à l'échelle.

@@ -48,6 +48,8 @@ C'est l'outil de travail d'un **consultant développeur IA** qui met en place de
 
 ## 5. Contenu d'une fiche (gabarit commun)
 
+Le gabarit est **au service de la pédagogie**, pas une contrainte : une section inutile pour une fiche donnée est retirée, et une fiche peut s'en écarter si elle explique mieux autrement. Les exemples suivent le cas d'usage le plus courant dans la vraie vie ; la billetterie sert de fil rouge quand elle éclaire, sans être forcée (voir docs/guide-redaction.md).
+
 | Bloc | Contenu | Obligatoire |
 |---|---|---|
 | **En-tête** | Nom (anglais, usage pro) + nom français, famille, niveau d'usage, alias | ✅ |
