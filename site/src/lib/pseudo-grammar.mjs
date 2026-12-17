@@ -7,8 +7,10 @@ const KEYWORDS = [
 	'pour chaque', 'tant que', 'jusqu’à', "jusqu'à", 'hérite de', 'implémente', 'est un', 'est une',
 	'si', 'sinon', 'alors', 'répéter', 'renvoyer', 'retourner', 'essayer', 'sur erreur',
 	'fonction', 'classe', 'interface', 'contrat', 'abstrait', 'module', 'privé', 'public',
-	'et', 'ou', 'non', 'dans', 'de', 'vrai', 'faux', 'rien', 'nouveau',
+	'vrai', 'faux', 'rien', 'nouveau',
 ];
+// Pas de « de », « et », « ou », « non », « dans » : ce sont aussi les mots de liaison de toute
+// phrase française, et les colorer au milieu d'une explication ajoute du bruit, pas de la structure.
 const words = (list) => list.map((w) => w.replace(/[’']/g, "['’]").replace(/ /g, '\\s+')).join('|');
 
 export default {
@@ -24,7 +26,11 @@ export default {
 		},
 		{ name: 'keyword.control.pseudo', match: `(?<![\\p{L}\\p{N}_])(${words(KEYWORDS)})(?![\\p{L}\\p{N}_])` },
 		{ name: 'entity.name.function.pseudo', match: '[\\p{L}_][\\p{L}\\p{N}_]*(?=\\()' },
-		{ name: 'constant.numeric.pseudo', match: '(?<![\\p{L}\\p{N}_])\\d[\\d\\s,.]*(?:\\s?(?:%|€|ms|s))?' },
+		// Un nombre (« 60 000 », « 1,5 »), suivi au besoin d'une unité isolée : « 2 s » oui, « 2 services » non.
+		{
+			name: 'constant.numeric.pseudo',
+			match: '(?<![\\p{L}\\p{N}_])\\d+(?:[\\u0020\\u00a0\\u202f]\\d{3})*(?:[.,]\\d+)?(?:\\s?(?:%|€|ms|s)(?![\\p{L}\\p{N}_]))?',
+		},
 		{ name: 'keyword.operator.pseudo', match: '←|→|⇒|≥|≤|≠|×|÷|=' },
 	],
 };
