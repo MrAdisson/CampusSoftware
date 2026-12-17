@@ -324,6 +324,34 @@
       "title": "booking_repository.rs",
       "to": "rust/src/snippets/repository.rs",
       "prepend": "use super::entity::{Booking, BookingId};"
+    },
+    {
+      "fiche": "patterns/enterprise/dto",
+      "lang": "ts",
+      "title": "booking-response.ts",
+      "to": "ts/src/snippets/dto/booking-response.ts",
+      "prepend": "import type { Booking } from \"../entity/booking\";"
+    },
+    {
+      "fiche": "patterns/enterprise/dto",
+      "lang": "java",
+      "title": "BookingResponse.java",
+      "to": "java/core/src/main/java/snippets/dto/BookingResponse.java",
+      "prepend": "package snippets.dto;\n\nimport java.time.LocalDate;\nimport java.util.UUID;\nimport snippets.entity.Booking;"
+    },
+    {
+      "fiche": "patterns/enterprise/dto",
+      "lang": "python",
+      "title": "booking_response.py",
+      "to": "python/snippets/dto/booking_response.py",
+      "prepend": "from dataclasses import dataclass\n\nfrom entity.booking import Booking"
+    },
+    {
+      "fiche": "patterns/enterprise/dto",
+      "lang": "rust",
+      "title": "booking_response.rs",
+      "to": "rust/src/snippets/dto.rs",
+      "prepend": "use super::entity::{Booking, Status};"
     }
   ]
 }

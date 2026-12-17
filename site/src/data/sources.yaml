@@ -2233,3 +2233,18 @@ spring-transaction-rollback:
   url: https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/rolling-back.html
   type: doc
   note: Par défaut, annulation sur exception non vérifiée uniquement
+fowler-dto:
+  title: Data Transfer Object
+  author: Martin Fowler
+  year: 2002
+  url: https://martinfowler.com/eaaCatalog/dataTransferObject.html
+  type: doc
+  origin: true
+  note: « An object that carries data between processes in order to reduce the number of method calls »
+fowler-2004-local-dto:
+  title: LocalDTO
+  author: Martin Fowler
+  year: 2004
+  url: https://martinfowler.com/bliki/LocalDTO.html
+  type: article
+  note: Dans un même processus, le mapping coûte plus qu'il ne rapporte ; exception pour une présentation très différente du domaine

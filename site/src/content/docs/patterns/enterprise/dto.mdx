@@ -1,0 +1,217 @@
+---
+title: Data Transfer Object
+description: "Un objet sans comportement qui transporte des données d'un processus à un autre (ou à travers une frontière comme une API), sous une forme pensée pour le transport et non pour le domaine."
+aka: [DTO, Objet de transfert de données]
+tldr: "À l'origine (Fowler), un DTO regroupe en un seul appel ce qui en aurait demandé dix à travers le réseau. Aujourd'hui, son usage le plus utile est le contrat d'une API : ce qu'on expose et ce qu'on accepte, découplé du modèle interne. Entre les couches d'un même processus, il coûte souvent plus de mapping qu'il ne rapporte."
+signals:
+  - "Une API renvoie directement l'entité de la base, y compris des champs internes (jeton de paiement, notes du personnel)"
+  - "Renommer un champ du domaine casse les clients de l'API"
+  - "Le client d'une API distante fait dix appels pour afficher un écran"
+  - "Des entités annotées à la fois pour l'ORM, pour la validation et pour le JSON"
+useWhen:
+  - "À une frontière de processus : API HTTP, message dans une file, appel distant"
+  - "Pour figer un contrat public qui évolue à son rythme (versions d'API), indépendamment du modèle interne"
+  - "Quand l'écran ou le client a besoin d'une forme très différente du modèle (agrégation, aplatissement)"
+avoidWhen:
+  - "Entre les couches d'un même processus, par principe (« une classe DTO par couche ») : Fowler juge que le coût du mapping dépasse alors le bénéfice"
+  - "Quand la donnée exposée est déjà une valeur simple et stable : une copie à l'identique n'apporte rien"
+contexts: [backend, frontend, mobile]
+seenIn:
+  - where: APIs HTTP
+    how: "Les objets de requête et de réponse (`BookingResponse`, `CreateBookingRequest`) d'une API REST ou [[graphql|GraphQL]] sont des DTO : ils définissent le contrat public."
+  - where: Validation à l'entrée
+    how: "zod (TypeScript), pydantic (Python), Bean Validation (Java), serde (Rust) : le DTO d'entrée est validé à la frontière, puis converti en objets du domaine."
+  - where: Messages et événements d'intégration
+    how: "Le message publié dans une file est un DTO versionné, distinct de l'événement interne au domaine."
+tradeoffs:
+  evolvability: 5
+  flexibility: 4
+  simplicity: 3
+  boilerplate: 2
+related:
+  - { id: value-object, rel: confused-with, note: "une valeur appartient au domaine et garantit des règles ; un DTO transporte des données, sans règle" }
+  - { id: service-layer, rel: combined-with, note: "la couche service reçoit et renvoie des DTO, pas des entités" }
+  - { id: anti-corruption-layer, rel: combined-with, note: "les DTO d'un système externe sont traduits en objets du domaine par la couche anti-corruption" }
+  - { id: backend-for-frontend, rel: combined-with, note: "un BFF produit des DTO taillés pour un écran ou un client précis" }
+  - { id: data-mapper, rel: alternative, note: "le mapper convertit entre objets et base ; le DTO, entre objets et contrat de transport" }
+  - { id: from-into, rel: combined-with, note: "en Rust, la conversion entité → DTO s'écrit naturellement avec `From`" }
+sources: [fowler-dto, fowler-2004-local-dto, fowler-2002-peaa]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : l'entité exposée telle quelle
+
+L'API de l'hôtel renvoie une réservation. Le plus court est de sérialiser l'entité :
+
+```ts title="bookings.controller.ts"
+app.get("/bookings/:id", async (req, res) => {
+  res.json(await bookings.byId(req.params.id)); // l'entité entière part en JSON
+});
+```
+
+Trois ennuis arrivent vite :
+
+- **Des fuites** : l'entité contient le jeton de la carte de garantie et les notes internes de la réception. Ils partent dans la réponse.
+- **Un contrat fragile** : renommer `period` en `stay` dans le domaine casse l'application mobile, qui lisait `period.checkIn`.
+- **Une forme inadaptée** : le client veut le nombre de nuits ; il doit le recalculer, avec ses propres règles.
+
+## La solution : une forme pensée pour le transport
+
+Fowler (*PoEAA*) définit le DTO comme un objet qui **transporte des données entre processus pour réduire le nombre d'appels**. Son motif d'origine : à travers une interface distante, chaque appel coûte cher ; mieux vaut un seul appel qui rapporte tout ce qu'il faut.
+
+Aujourd'hui, la raison la plus fréquente de l'utiliser est voisine : la frontière d'une API. Le DTO est **le contrat public**, distinct du modèle interne :
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+// sortie : ce que le client voit
+RéponseRéservation { id, arrivée, départ, nuits, statut }
+    depuis(résa) = RéponseRéservation(résa.id,
+        résa.séjour.arrivée, résa.séjour.départ,
+        résa.séjour.nuits(), résa.statut)
+
+// entrée : ce que le client envoie, validé à la frontière
+DemandeRéservation { chambre, arrivée, départ }
+    → valider → Séjour(arrivée, départ) → domaine
+```
+
+</div>
+
+Le domaine peut évoluer : seule la fonction de conversion change, le contrat reste.
+
+## Code
+
+La réponse de l'API, construite à partir de la réservation des fiches <Ref id="entity" /> et <Ref id="value-object" />. Un DTO n'a pas de comportement, seulement une conversion.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="booking-response.ts"
+export type BookingResponse = {
+  id: string;
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  status: "confirmed" | "cancelled";
+};
+
+export const toBookingResponse = (b: Booking): BookingResponse => ({
+  id: b.id,
+  checkIn: b.period.checkIn,
+  checkOut: b.period.checkOut,
+  nights: b.period.nights(),
+  status: b.status,
+});
+```
+
+Un simple type et une fonction : `res.json(toBookingResponse(booking))`. Ce qui n'est pas dans le type ne part pas.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="BookingResponse.java"
+public record BookingResponse(
+        UUID id, LocalDate checkIn, LocalDate checkOut, long nights, String status) {
+
+    public static BookingResponse from(Booking b) {
+        return new BookingResponse(
+                b.id(),
+                b.period().checkIn(),
+                b.period().checkOut(),
+                b.period().nights(),
+                b.status().name().toLowerCase());
+    }
+}
+```
+
+Un `record` : immuable, sans setter, sérialisé tel quel par Jackson dans une application Spring.
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="booking_response.py"
+@dataclass(frozen=True)
+class BookingResponse:
+    id: str
+    check_in: str
+    check_out: str
+    nights: int
+    status: str
+
+    @classmethod
+    def from_booking(cls, b: Booking) -> "BookingResponse":
+        return cls(
+            id=str(b.id),
+            check_in=b.period.check_in.isoformat(),
+            check_out=b.period.check_out.isoformat(),
+            nights=b.period.nights,
+            status=b.status.value,
+        )
+```
+
+`dataclasses.asdict(response)` donne le dictionnaire à sérialiser en JSON. Avec FastAPI, on déclarerait plutôt un modèle pydantic, qui valide aussi les entrées.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="booking_response.rs"
+#[derive(Debug, PartialEq)]
+pub struct BookingResponse {
+    pub id: String,
+    pub check_in: String,
+    pub check_out: String,
+    pub nights: i64,
+    pub cancelled: bool,
+}
+
+impl From<&Booking> for BookingResponse {
+    fn from(b: &Booking) -> Self {
+        Self {
+            id: b.id().0.to_string(),
+            check_in: b.period().check_in().to_string(),
+            check_out: b.period().check_out().to_string(),
+            nights: b.period().nights(),
+            cancelled: b.status() == Status::Cancelled,
+        }
+    }
+}
+```
+
+`From` est la conversion idiomatique : `BookingResponse::from(&booking)` ou `(&booking).into()`. Dans une vraie API, on ajouterait `#[derive(Serialize)]` (serde).
+
+</TabItem>
+</Tabs>
+
+## DTO entre les couches : souvent de trop
+
+Un schéma fréquent : une entité, un DTO pour la couche service, un autre pour le contrôleur, un troisième pour la vue, et un mapper entre chaque. Fowler (*LocalDTO*, 2004) y répond directement : dans un même processus, il ne pense pas que cela vaille **le coût de tout ce mapping**, qu'il juge important et pénible, peut-être juste après celui du mapping objet-relationnel.
+
+Il cite une exception : quand le modèle de la **présentation** est très différent du modèle du domaine, une façade propre à la présentation, qui convertit le domaine, a du sens.
+
+En pratique :
+
+| Frontière | DTO ? |
+|---|---|
+| API publique, message dans une file, appel distant | **oui** : c'est un contrat |
+| Écran qui a besoin d'une forme très différente du domaine | oui, une fois, au bord |
+| D'une couche à l'autre dans le même processus, par principe | **non** : on passe les objets du domaine, ou des valeurs |
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : le contrat public est explicite, stable, versionnable ; rien d'interne ne fuit ; le domaine évolue sans casser les clients.
+- **Payé** : une conversion à écrire et à tester pour chaque DTO ; deux représentations à garder alignées.
+- **Limite** : plus il y a de couches qui recopient les mêmes champs, plus le coût monte sans bénéfice. Un DTO se justifie par une frontière, pas par une couche.
+
+## Pièges courants
+
+- **L'entité sérialisée directement.** Le moindre champ ajouté au domaine devient public. Le DTO de sortie liste explicitement ce qui sort.
+- **Le DTO qui prend du comportement.** Des règles métier dans `BookingResponse` ou `CreateBookingRequest` : elles sont dupliquées avec celles du domaine. Le DTO transporte ; le domaine décide.
+- **Valider trop tard.** Une requête invalide traverse le service avant d'échouer. Le DTO d'entrée se valide à la frontière, puis devient des objets du domaine qui, eux, garantissent leurs règles.
+- **Confondre avec un <Ref id="value-object" />.** Les deux sont souvent immuables et sans identité. Mais une valeur porte des règles et des calculs du domaine (`StayPeriod.nights()`) ; un DTO n'est qu'une forme de transport.
+- **Le mapping automatique qui cache les fuites.** Un outil qui copie tous les champs de même nom (`ModelMapper`, `AutoMapper`) recopie aussi le nouveau champ sensible. Pour un contrat public, une conversion écrite à la main est plus sûre.

@@ -132,3 +132,17 @@ fn repository_en_memoire() {
     );
     assert!(repo.by_id(BookingId(9)).is_none());
 }
+
+#[test]
+fn dto_depuis_reservation() {
+    use super::dto::BookingResponse;
+    let b = Booking::new(BookingId(7), stay(14, 17));
+    let expected = BookingResponse {
+        id: "7".into(),
+        check_in: "2026-07-14".into(),
+        check_out: "2026-07-17".into(),
+        nights: 3,
+        cancelled: false,
+    };
+    assert_eq!(BookingResponse::from(&b), expected);
+}
