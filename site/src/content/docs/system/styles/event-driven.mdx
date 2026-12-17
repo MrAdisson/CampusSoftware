@@ -1,0 +1,136 @@
+---
+title: Event-Driven Architecture
+description: "Un style d'architecture où les parties d'un système communiquent en publiant des événements (« la réservation est confirmée ») auxquels d'autres réagissent, sans que l'émetteur sache qui écoute."
+aka: [EDA, Architecture orientée événements, Architecture événementielle]
+tldr: "Le service des réservations publie `BookingConfirmed`. Le ménage, la fidélité et les e-mails réagissent chacun de leur côté ; en ajouter un quatrième ne touche pas à l'émetteur. Le prix : le déroulement complet n'est écrit nulle part, les données sont cohérentes à terme, et il faut gérer doublons et désordre. Avant d'en parler, préciser de quoi on parle : Fowler distingue quatre sens du terme."
+signals:
+  - "Un service appelle cinq autres services en chaîne après chaque action, et tombe avec le plus fragile"
+  - "Chaque nouvelle réaction à un fait (« quand une réservation est confirmée… ») oblige à modifier le service qui le produit"
+  - "Des pics de charge qu'il faudrait absorber plutôt que refuser"
+useWhen:
+  - "Un même fait intéresse plusieurs services, et la liste évolue"
+  - "Les réactions peuvent avoir lieu un peu plus tard, sans bloquer l'utilisateur"
+  - "Un service doit continuer à fonctionner quand un autre est en panne"
+avoidWhen:
+  - "L'appelant a besoin de la réponse pour continuer : un appel direct est plus simple et plus clair"
+  - "Des échanges simples entre deux composants : le courtier, les erreurs asynchrones et la cohérence à terme ne se justifient pas"
+  - "Le métier ne tolère aucun écart, même bref, entre deux parties du système"
+contexts: [backend, infra]
+seenIn:
+  - where: Fowler (2017)
+    how: "« What do you mean by Event-Driven? » : le même mot recouvre la notification, le transfert d'état par événement, l'[[event-sourcing|Event Sourcing]] et le [[cqrs|CQRS]]."
+  - where: Azure Architecture Center
+    how: "Les producteurs ignorent quels consommateurs écoutent, et les consommateurs sont découplés entre eux ; deux topologies, avec ou sans médiateur."
+  - where: Courtiers de messages
+    how: "Kafka, RabbitMQ, Amazon EventBridge ou Google Pub/Sub transportent les événements entre les services."
+tradeoffs:
+  evolvability: 5
+  fault_isolation: 4
+  scalability: 5
+  simplicity: 2
+  data_consistency: 2
+  operational_simplicity: 2
+related:
+  - { id: publish-subscribe, rel: combined-with, note: "le mécanisme de diffusion sur lequel le style repose le plus souvent" }
+  - { id: event-carried-state-transfer, rel: combined-with, note: "l'événement transporte les données, pour que le consommateur n'ait plus à rappeler la source" }
+  - { id: domain-event, rel: combined-with, note: "l'événement métier naît dans un service ; il devient un message quand il en sort" }
+  - { id: saga, rel: combined-with, note: "quand un vrai processus traverse plusieurs événements, la saga le rend explicite" }
+  - { id: transactional-outbox, rel: combined-with, note: "publier l'événement si et seulement si la donnée a été enregistrée" }
+  - { id: delivery-semantics, rel: combined-with, note: "au moins une fois : les consommateurs doivent supporter les doublons" }
+  - { id: microservices, rel: combined-with, note: "un moyen de faire dialoguer les services sans les enchaîner" }
+  - { id: observer, rel: confused-with, note: "même idée, mais à l'intérieur d'un processus" }
+sources: [fowler-2017-event-driven, azure-event-driven-style]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : l'appel en chaîne
+
+À la confirmation d'une réservation, le service des réservations appelle les paiements, puis le ménage, puis la fidélité, puis les e-mails. Si la fidélité ralentit, la confirmation ralentit. Et quand le restaurant veut proposer une table aux nouveaux arrivants, il faut modifier le service des réservations, qui n'a pourtant rien à voir avec le restaurant.
+
+## La solution : annoncer, au lieu d'appeler
+
+Le service des réservations **publie un fait** et continue son travail. Chaque service intéressé s'abonne.
+
+```mermaid
+flowchart LR
+  R[Réservations] -->|BookingConfirmed| B[[Courtier de messages]]
+  B --> M[Ménage]
+  B --> F[Fidélité]
+  B --> E[E-mails]
+  B -.->|ajouté plus tard| T[Restaurant]
+```
+
+Le Centre d'architecture Azure résume le découplage : un producteur **ne sait pas quels consommateurs écoutent**, et les consommateurs sont aussi découplés **les uns des autres**.
+
+## De quoi parle-t-on ? Les quatre sens
+
+Deux personnes qui disent « orienté événements » pensent souvent à des choses différentes. Fowler (2017) en distingue quatre :
+
+| Sens | Ce que porte l'événement | Ce que ça change |
+|---|---|---|
+| **Notification** | presque rien : un identifiant, un lien | le consommateur rappelle la source s'il veut des détails |
+| **Transfert d'état** (<Ref id="event-carried-state-transfer" />) | les données modifiées | le consommateur garde sa copie, et n'a plus besoin de la source |
+| **<Ref id="event-sourcing" />** | chaque changement d'état | le journal des événements est la source de vérité |
+| **<Ref id="cqrs" />** | (souvent associé) | modèles de lecture et d'écriture séparés |
+
+Les deux premiers se choisissent événement par événement :
+
+- la **notification** est simple et peu couplante, mais chaque consommateur rappelle la source ;
+- le **transfert d'état** rend les consommateurs plus résistants (ils fonctionnent même si la source est en panne) et plus rapides, au prix de données copiées et d'un état à tenir à jour chez chacun.
+
+## Code : tenir une copie à jour
+
+Le service du ménage garde une copie des réservations. Les événements peuvent arriver **deux fois** ou **dans le désordre** : la version portée par l'événement permet d'ignorer ce qui est dépassé.
+
+```ts title="booking-copy.ts"
+export type BookingChanged = {
+  bookingId: string;
+  version: number; // augmente à chaque changement, chez l'émetteur
+  room: string;
+  checkOut: string;
+};
+
+export class BookingCopy {
+  private readonly rows = new Map<string, BookingChanged>();
+
+  /** Renvoie false si l'événement est un doublon, ou plus ancien que la copie. */
+  apply(event: BookingChanged): boolean {
+    const known = this.rows.get(event.bookingId);
+    if (known && known.version >= event.version) return false;
+    this.rows.set(event.bookingId, event);
+    return true;
+  }
+
+  roomsToCleanOn(day: string): string[] {
+    return [...this.rows.values()].filter((b) => b.checkOut === day).map((b) => b.room).sort();
+  }
+}
+```
+
+Le planning du ménage se calcule sur cette copie : il reste disponible même si le service des réservations est arrêté.
+
+## Avec ou sans chef d'orchestre
+
+Azure décrit deux topologies :
+
+- **Courtier** (*broker*) : chacun réagit aux événements et en publie d'autres. Très découplé, mais personne ne connaît l'ensemble.
+- **Médiateur** (*mediator*) : un composant connaît le processus et envoie des commandes aux bonnes destinations. Plus de contrôle et de gestion d'erreurs, plus de couplage à ce composant.
+
+C'est le même choix qu'entre chorégraphie et orchestration pour une <Ref id="saga" />.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : on ajoute une réaction sans toucher à l'émetteur ; la panne d'un consommateur ne bloque pas les autres ; le courtier absorbe les pics.
+- **Payé** : un courtier à exploiter ; des erreurs asynchrones à traiter (nouvelles tentatives, messages rejetés) ; des données cohérentes à terme ; des contrats d'événements à versionner.
+- **Limite** : le déroulement d'ensemble n'est écrit nulle part. Fowler prévient : souvent, la seule façon de le comprendre est d'observer le système en marche. Il est facile d'obtenir des services bien découplés **sans voir qu'on a perdu de vue le flux global**.
+
+## Pièges courants
+
+- **La commande passive-agressive.** L'expression est de Fowler : l'émetteur attend qu'un destinataire précis agisse, mais déguise sa demande en événement. `InvoiceNeeded` est un ordre : envoyer une <Ref id="command-handler">commande</Ref>, et l'assumer.
+- **Le processus invisible.** Sept événements en cascade pour traiter une commande, et personne ne sait dire où elle est bloquée. Dès qu'il y a un vrai processus, le rendre explicite, et propager un identifiant de corrélation dans tous les messages.
+- **Compter sur l'ordre et l'unicité.** Beaucoup de courtiers livrent au moins une fois, et l'ordre n'est garanti que sous conditions. Un consommateur se protège : version, ou identifiants déjà traités (<Ref id="idempotency" />).
+- **Publier son modèle interne.** Un événement qui recopie la table `bookings` couple tous les consommateurs à ce schéma. L'événement est un contrat public : on choisit ce qu'il contient.
+- **Tout passer en événements.** Afficher le prix d'une chambre n'a rien d'un événement. Une question qui attend une réponse reste un appel.

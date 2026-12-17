@@ -2576,3 +2576,9 @@ newman-monolith-to-microservices:
   year: 2019
   url: https://samnewman.io/books/monolith-to-microservices/
   type: book
+azure-event-driven-style:
+  title: Event-driven architecture style (Azure Architecture Center)
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/architecture/guide/architecture-styles/event-driven
+  type: doc
+  note: Producteurs et consommateurs découplés ; topologies broker et mediator ; quand l'éviter

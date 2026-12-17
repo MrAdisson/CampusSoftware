@@ -450,6 +450,12 @@
       "lang": "python",
       "title": "room_catalog.py",
       "to": "python/snippets/cache_aside/room_catalog.py"
+    },
+    {
+      "fiche": "system/styles/event-driven",
+      "lang": "ts",
+      "title": "booking-copy.ts",
+      "to": "ts/src/snippets/event-driven/booking-copy.ts"
     }
   ]
 }
