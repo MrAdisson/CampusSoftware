@@ -5,6 +5,7 @@ import starlight from '@astrojs/starlight';
 import { unified } from '@astrojs/markdown-remark';
 import { parse } from 'yaml';
 import remarkMermaid from './src/lib/remark-mermaid.mjs';
+import pseudo from './src/lib/pseudo-grammar.mjs';
 import rehypeAcronyms from './src/lib/acronyms.mjs';
 import rehypeBase from './src/lib/rehype-base.mjs';
 
@@ -64,7 +65,7 @@ export default defineConfig({
 				MarkdownContent: './src/components/overrides/MarkdownContent.astro',
 			},
 			tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 2 },
-			expressiveCode: { defaultProps: { wrap: true } },
+			expressiveCode: { defaultProps: { wrap: true }, shiki: { langs: [pseudo] } },
 			// Une référence se consulte dans le désordre : pas de « page précédente / suivante ».
 			pagination: false,
 			sidebar: [

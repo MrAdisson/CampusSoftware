@@ -42,7 +42,7 @@ La réservation d'une place appelle trois services : le catalogue (prix), le pai
 
 Avant : des appels réseau écrits comme des appels locaux
 
-```text
+```pseudo
 réserver(place)
     prix ← catalogue.prix(place)        // attend sans limite
     paiement.débiter(prix)              // réponse perdue : débité ?
@@ -92,7 +92,7 @@ Ce qu'on peut dire sans se tromper : la liste vient de Sun, au début des année
 
 L'essentiel, en règles
 
-```text
+```pseudo
 tout appel réseau peut     échouer, tarder, arriver deux fois,
                            être lu ou falsifié en route
 donc, pour chaque appel    un délai maximal

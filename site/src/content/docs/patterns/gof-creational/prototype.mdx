@@ -61,7 +61,7 @@ La copie naïve a un piège : elle copie les champs, mais les objets imbriqués 
 
 Avant : la copie superficielle
 
-```text
+```pseudo
 lyon ← copie(paris)              // copie les champs du premier niveau
 lyon.ville ← "Lyon"              // OK : une chaîne, copiée
 lyon.tarifs[0].prix ← 39 €       // la liste est PARTAGÉE avec paris…
@@ -93,7 +93,7 @@ classDiagram
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 classe DateDeTournée
     ville, date, capacité, tarifs, étiquettes
 

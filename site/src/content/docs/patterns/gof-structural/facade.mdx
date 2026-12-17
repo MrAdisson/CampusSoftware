@@ -61,7 +61,7 @@ Acheter des billets touche quatre sous-systèmes : le **stock** (bloquer des pla
 
 Avant : chaque appelant refait l'orchestration
 
-```text
+```pseudo
 // dans le contrôleur web, et à nouveau dans l'appli, et au guichet…
 si non stock.bloquer(n) → erreur "complet"
 réf ← paiement.débiter(n × prix)
@@ -99,7 +99,7 @@ La relation est **à sens unique** : la façade connaît les sous-systèmes, eux
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 classe Caisse(stock, paiement, billets, mail)
     acheter(événement, n, client)
         si non stock.bloquer(n)               → Échec("complet")

@@ -62,7 +62,7 @@ La réponse classique est de rendre la classe responsable de son unicité, et de
 
 La forme GoF
 
-```text
+```pseudo
 classe Métriques
     privé statique instance
     privé constructeur()          // personne d'autre ne peut créer
@@ -110,7 +110,7 @@ On garde le besoin (une seule instance) et on abandonne l'accès global. La clas
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 classe Métriques                   // ordinaire, constructeur public
     incrémenter(nom, n)
 

@@ -52,7 +52,7 @@ Le site web lit le solde et la date d'expiration de la carte, décide du montant
 
 Avant : chaque appelant demande, décide, modifie
 
-```text
+```pseudo
 // site web
 si aujourd'hui > carte.expiration → couvert ← 0
 sinon
@@ -104,7 +104,7 @@ sequenceDiagram
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 classe CarteCadeau
     privé solde, expiration
     payer(total, aujourd'hui) → montant couvert

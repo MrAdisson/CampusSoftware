@@ -53,7 +53,7 @@ Avant d'accepter une réservation, la billetterie vérifie des règles : 6 bille
 
 Avant : une fonction qui grossit à chaque règle
 
-```text
+```pseudo
 fonction refus(réservation, événement)
     motifs ← liste vide
     si réservation.quantité > 6
@@ -95,7 +95,7 @@ flowchart LR
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 type Règle = réservation → motif, ou rien
 
 maxBillets(n)  = r → si r.quantité > n alors "n billets au maximum"

@@ -51,7 +51,7 @@ Quand une commande est payée, le service de commande publie « commande 42 pay�
 
 Avant : l'accusé de réception placé sans y penser
 
-```text
+```pseudo
 message ← broker.recevoir()
 broker.acquitter(message)     // le broker l'oublie
 émettre_billet(message)       // panne ici : billet perdu
@@ -94,7 +94,7 @@ D'où une formule souvent employée :
 
 L'essentiel, en règles
 
-```text
+```pseudo
 au plus une fois     acquitter, PUIS traiter     perte possible
 au moins une fois    traiter, PUIS acquitter     doublon possible
 « exactement une fois » de l'effet =

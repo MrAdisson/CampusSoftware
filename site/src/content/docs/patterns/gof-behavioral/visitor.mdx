@@ -63,7 +63,7 @@ Une commande contient des lignes de plusieurs types : billet, produit de la bout
 
 Avant : chaque opération modifie toutes les classes
 
-```text
+```pseudo
 classe Billet     taxe()  reçu()  compte()  // + export PDF ?
 classe Produit    taxe()  reçu()  compte()  // + export PDF ?
 classe Don        taxe()  reçu()  compte()  // + export PDF ?
@@ -95,7 +95,7 @@ Le code exécuté dépend de **deux** types : celui de la ligne et celui du visi
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 interface Visiteur
     visiterBillet(b) ; visiterProduit(p) ; visiterDon(d) ; …
 

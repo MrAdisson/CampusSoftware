@@ -53,7 +53,7 @@ Au guichet, l'agent tape `rock-25 12` pour obtenir un devis de groupe : 45,00 �
 
 Avant : quatre préoccupations dans une fonction
 
-```text
+```pseudo
 devis(saisie, journal)
     événement, nombre ← découper(saisie, " ")       // lire
     si nombre illisible → journal + "demande illisible"
@@ -104,7 +104,7 @@ flowchart TB
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 lire(saisie)         → Demande(événement, nombre) ou rien
 prixGroupe(nombre)   → centimes            // règle seule, sans texte
 afficher(demande, centimes) → texte

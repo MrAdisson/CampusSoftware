@@ -58,7 +58,7 @@ Le plan d'un stade compte des dizaines de milliers de places. Chaque place a un 
 
 Avant : chaque place copie sa catégorie
 
-```text
+```pseudo
 pour chaque rang r, pour chaque numéro n
     place ← Place(r, n,
                   catégorie = "Cat. 1", prix = 6500,
@@ -101,7 +101,7 @@ flowchart LR
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 classe Catégorie(nom, prix, couleur)   // immuable, partagée
     étiquette(rang, numéro)    // l'extrinsèque arrive en argument
         → nom + " · rang " + rang + ", place " + numéro

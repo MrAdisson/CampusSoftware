@@ -63,7 +63,7 @@ La billetterie appelle un prestataire de paiement. On veut **tracer** chaque pai
 
 Avant : une sous-classe par combinaison
 
-```text
+```pseudo
 classe PasserelleAvecJournal            hérite de Passerelle
 classe PasserelleAvecRelance            hérite de Passerelle
 classe PasserelleAvecJournalEtRelance   hérite de Passerelle
@@ -109,7 +109,7 @@ Le point clé : le décorateur **est** un `PaymentGateway` et **contient** un `P
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 classe Journal(intérieur) implémente Passerelle
     débiter(commande, montant)
         noter("→ " + commande)

@@ -53,7 +53,7 @@ La billetterie ajoute 5 % de frais de service. Le panier les calcule billet par 
 
 Avant : une règle, deux écritures
 
-```text
+```pseudo
 panier.frais   ← somme(arrondi(prix × 5 %) pour chaque billet)
 facture.frais  ← arrondi(somme(prix) ÷ 20)
 
@@ -122,7 +122,7 @@ flowchart TD
 
 L'essentiel, en règles
 
-```text
+```pseudo
 même connaissance, écrite deux fois      une seule définition
 même texte, raisons de changer distinctes  on laisse les deux
 fonction partagée pleine de drapeaux     on la redécoupe

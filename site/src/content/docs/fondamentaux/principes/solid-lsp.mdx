@@ -55,7 +55,7 @@ Puis un contingent « club » est ajouté. Il compile, ses tests passent. Mais i
 
 Avant : une implémentation qui exige plus que le contrat
 
-```text
+```pseudo
 contrat Contingent
     réservables() → n
     réserver(n)   // si n ≤ réservables() : réussit
@@ -118,7 +118,7 @@ classDiagram
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 classe ContingentClub est un Contingent
     réservables() → min(4, salle.réservables())   // annoncé
     réserver(n)   → salle.réserver(n)

@@ -54,7 +54,7 @@ Un jour, la comptabilité demande qu'un billet annulé trop tard reste dû à l'
 
 Avant : une classe, deux services qui en dépendent
 
-```text
+```pseudo
 classe RapportÉvénement
     versement()    // la comptabilité
         retourner somme des prix de billetsComptés()
@@ -99,7 +99,7 @@ flowchart LR
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 module versement        // ne change que pour la comptabilité
     versement(billets) =
         somme des prix des billets non annulés

@@ -61,7 +61,7 @@ Des partenaires envoient leurs listes de participants. L'un envoie un CSV, l'aut
 
 Avant : une copie par format
 
-```text
+```pseudo
 classe ImportCsv
     lancer(texte)
         lignes ← lire le CSV
@@ -111,7 +111,7 @@ Trois sortes d'étapes :
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 abstrait Import
     lancer(texte)                    // LE template method
         lignes ← lire(texte)         // étape abstraite
@@ -165,7 +165,7 @@ Le nom prête à confusion. Le `JdbcTemplate` de Spring garde l'**idée** : il s
 
 <div class="pseudo">
 
-```text
+```pseudo
 // Template Method : on hérite, la classe de base nous appelle
 classe ImportCsv hérite de Import
     lire(texte) = …

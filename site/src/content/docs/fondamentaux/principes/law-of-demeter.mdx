@@ -52,7 +52,7 @@ Puis arrivent les comités d'entreprise. Un comité achète, mais il désigne un
 
 Avant : l'appelant traverse les objets
 
-```text
+```pseudo
 rappel(commande)
     email ← commande.client.contact.email   // trois objets traversés
     envoyer(email, "rappel pour " + commande.événement)
@@ -100,7 +100,7 @@ flowchart LR
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 Client.emailDeNotification()
     si contactDésigné → contactDésigné.emailDeNotification()
     sinon → email

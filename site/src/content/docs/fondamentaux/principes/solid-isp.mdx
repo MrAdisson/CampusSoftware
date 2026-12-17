@@ -52,7 +52,7 @@ Le guichet de la billetterie vend, rembourse et contrôle des billets. Son inter
 
 Avant : le portique dépend de toute la billetterie
 
-```text
+```pseudo
 interface Billetterie
     vendre(événement) → code
     rembourser(code)
@@ -106,7 +106,7 @@ classDiagram
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 interface Contrôleur              // écrite pour le portique
     contrôler(code) → oui ou non
 

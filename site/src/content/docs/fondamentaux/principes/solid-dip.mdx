@@ -54,7 +54,7 @@ La billetterie envoie un rappel la veille de chaque événement. La règle (« l
 
 Avant : la règle dépend du détail, même injecté
 
-```text
+```pseudo
 module rappels
     importer ClientSmtp depuis "smtp"     // le métier connaît SMTP
 
@@ -111,7 +111,7 @@ flowchart TB
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 module rappels                   // n'importe rien
     interface Rappeleur
         rappeler(réservation)

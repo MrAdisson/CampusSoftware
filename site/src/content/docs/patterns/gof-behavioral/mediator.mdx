@@ -63,7 +63,7 @@ L'écran de choix des places a un filtre de catégorie, un plan, un compteur et 
 
 Avant : chaque composant connaît les autres
 
-```text
+```pseudo
 classe Filtre(plan, compteur, bouton)
     choisir(c)  plan.afficher(c)
                 compteur.zéro() ; bouton.désactiver()
@@ -98,7 +98,7 @@ Dans les termes du GoF, les composants sont les **collègues** : chacun connaît
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 classe Plan(signaler)                  // ne connaît que "signaler"
     cliquer(place)      basculer(place) ; signaler(SélectionChangée)
     afficher(catégorie) …              // un ordre : aucun signal

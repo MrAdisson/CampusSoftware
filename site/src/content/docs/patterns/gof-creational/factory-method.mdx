@@ -63,7 +63,7 @@ La billetterie émet des billets : en PDF au début, puis dans le wallet du tél
 
 Avant : l'émission connaît tous les formats
 
-```text
+```pseudo
 fonction émettre(format, places)
     vérifier(places)                       // la logique commune
     pour chaque place
@@ -110,7 +110,7 @@ Quatre rôles :
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 abstrait ÉmetteurDeBillets
     créerBillet(place) → Billet      // LA factory method, à fournir
 

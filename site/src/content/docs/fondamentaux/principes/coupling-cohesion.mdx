@@ -54,7 +54,7 @@ Un jour, l'équipe billetterie ajoute une colonne « porte » au fichier. Rien n
 
 Avant : le tourniquet connaît le format de l'autre
 
-```text
+```pseudo
 pour chaque ligne du fichier, sauf l'en-tête
     colonnes ← découper(ligne, ";")
     si colonnes[2] ≠ "2"           // position + sens du chiffre
@@ -98,7 +98,7 @@ flowchart LR
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 lireBillets(fichier)
     entête ← première ligne
     iCode ← position(entête, "code")        // échoue si absente

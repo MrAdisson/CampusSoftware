@@ -53,7 +53,7 @@ Le jour où l'on veut un stockage plus compact (un bit par place, pour un stade 
 
 Avant : le champ est privé, la décision ne l'est pas
 
-```text
+```pseudo
 classe Rangée
     privé vendues ← tableau de booléens, une case par place
     getVendues() → vendues            // livre la structure
@@ -110,7 +110,7 @@ flowchart LR
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 interface Rangée                    // ce que les autres connaissent
     estLibre(place)
     vendre(place) → vrai / faux     // faux si inconnue ou vendue

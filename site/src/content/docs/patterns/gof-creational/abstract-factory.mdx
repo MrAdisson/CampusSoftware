@@ -59,7 +59,7 @@ La billetterie accepte le paiement par carte et par virement, via deux prestatai
 
 Avant : le choix du prestataire est éparpillé
 
-```text
+```pseudo
 fonction démarrer(commande)
     si prestataire = "carte"    → SessionCarte(commande)
     sinon                       → SessionVirement(commande)
@@ -103,7 +103,7 @@ classDiagram
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 interface Prestataire                  // la fabrique abstraite
     créerSession(commande, montant) → Session
     créerVérificateur()             → Vérificateur

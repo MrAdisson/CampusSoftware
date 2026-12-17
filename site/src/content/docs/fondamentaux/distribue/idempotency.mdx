@@ -52,7 +52,7 @@ Au moment de payer sa commande de 90 €, le client clique sur « Payer ». Le s
 
 Avant : un nouvel essai qui refait l'effet
 
-```text
+```pseudo
 payer(commande)
     essayer
         prestataire.débiter(commande.montant)   // débite, puis la
@@ -125,7 +125,7 @@ sequenceDiagram
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 payer(clé, requête)
     ligne ← clés.réserver(clé, requête)   // atomique, AVANT l'effet
     si ligne existait

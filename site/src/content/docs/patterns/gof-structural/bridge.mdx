@@ -56,7 +56,7 @@ La billetterie envoie des **notifications** (confirmation de commande, rappel av
 
 Avant : une classe par combinaison
 
-```text
+```pseudo
 Notification
 ├── ConfirmationEmail     ├── RappelEmail
 ├── ConfirmationSms       ├── RappelSms
@@ -101,7 +101,7 @@ classDiagram
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 interface Canal                     // côté implémentation
     longueurMax
     livrer(destinataire, texte)

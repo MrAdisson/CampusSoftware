@@ -93,7 +93,7 @@ console.log(bold(`\n4. Lignes de pseudo-code de plus de ${PSEUDO_MAX} caractère
 let wide = 0;
 for (const f of walk(docsDir)) {
 	const text = readFileSync(f, 'utf8');
-	for (const block of text.matchAll(/<div class="pseudo">[\s\S]*?```text\n([\s\S]*?)```/g))
+	for (const block of text.matchAll(/<div class="pseudo">[\s\S]*?```(?:text|pseudo)\n([\s\S]*?)```/g))
 		for (const line of block[1].split('\n'))
 			if ([...line].length > PSEUDO_MAX) {
 				wide++;

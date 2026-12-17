@@ -60,7 +60,7 @@ Un organisateur prépare la configuration d'une salle : des prix par zone, des p
 
 Avant : l'historique fouille dans le brouillon
 
-```text
+```pseudo
 classe Historique
     sauver(brouillon)
         copie ← { prix: copier(brouillon.prix),
@@ -101,7 +101,7 @@ La photo a donc **deux visages**. Le gardien n'en voit presque rien, par exemple
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 classe Brouillon
     privé état                      // remplacé, jamais modifié
     sauver(nom)      → Photo(nom, état)

@@ -62,7 +62,7 @@ Sur le panier, l'utilisateur ajoute des billets, applique un code promo, change 
 
 Avant : des appels directs, sans mémoire
 
-```text
+```pseudo
 bouton "Ajouter"  → panier.ajouter("rock-25", 2)
 bouton "Promo"    → panier.remise ← 10
 bouton "Annuler"  → ???  // défaire quoi ? dans quel ordre ?
@@ -110,7 +110,7 @@ Les quatre rôles du GoF :
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 classe AppliquerPromo(panier, pourcentage)
     avant ← 0
     exécuter()  avant ← panier.remise ; panier.remise ← pourcentage

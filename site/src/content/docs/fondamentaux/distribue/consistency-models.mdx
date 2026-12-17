@@ -54,7 +54,7 @@ La billetterie écrit sur une base primaire et lit sur des <Ref id="read-replica
 
 Avant : on lit n'importe où, juste après avoir écrit
 
-```text
+```pseudo
 primaire.écrire("order-42", "payée")    // réponse immédiate
 réplica ← répartiteur.choisir()          // en retard de 200 ms
 afficher(réplica.lire("order-42"))       // "en attente"
@@ -121,7 +121,7 @@ sequenceDiagram
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 session.vu ← 0                       // position minimale exigée
 
 écrire(clé, valeur)

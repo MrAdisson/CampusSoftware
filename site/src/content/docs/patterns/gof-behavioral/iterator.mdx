@@ -59,7 +59,7 @@ L'API des commandes renvoie les résultats **par pages** de 50. Pour exporter le
 
 Avant : la pagination dans chaque appelant
 
-```text
+```pseudo
 page ← api.page(0)
 tant que vrai
     pour chaque commande de page.éléments
@@ -96,7 +96,7 @@ L'itérateur est **séparé de la collection**. On peut donc avoir plusieurs par
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 classe ItérateurCommandes(api)
     réserve ← vide ; pageSuivante ← 0
     suivant()

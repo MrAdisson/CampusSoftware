@@ -61,7 +61,7 @@ La billetterie travaille en **centimes** et attend des résultats clairs : « pa
 
 Avant : le SDK s'invite dans le code métier
 
-```text
+```pseudo
 fonction payerCommande(commande)
     euros ← formater(commande.total / 100)      // conversion recopiée
     réponse ← sdk.makePayment(euros, commande.id)
@@ -104,7 +104,7 @@ Le GoF décrit deux variantes. L'**adaptateur d'objet** *contient* l'adapté (co
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 interface PasserelleDePaiement             // ce que NOUS voulons
     débiter(commande, centimes) → Payé(réf) | Refusé(raison)
 

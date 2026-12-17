@@ -43,7 +43,7 @@ Pour toute personne, ou tout agent, qui écrit une fiche. Le gabarit est décrit
 
 - Français simple, phrases courtes, voix active. Pas de jargon inutile, pas de superlatif.
 - Ordre : Problème (avec « Avant » en pseudo-code), Solution (schéma Mermaid, puis « L'essentiel, en pseudo-code »), Code, Compromis, Pièges courants.
-- Pseudo-code en français, **70 caractères au plus par ligne**, dans un bloc `<div class="pseudo">`.
+- Pseudo-code en français, **70 caractères au plus par ligne**, dans un bloc `<div class="pseudo">`, avec la coloration ```` ```pseudo ````.
 - La note propre à un langage dit ce que **ce** langage change, pas ce que fait le code.
 - Compromis : *Gagné*, *Payé*, puis la limite ou le passage à l'échelle.
 - Pièges : des erreurs réelles et leur correction. Au moins une confusion avec un pattern voisin.

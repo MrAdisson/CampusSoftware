@@ -57,7 +57,7 @@ Une commande est en attente, payée, utilisée, annulée ou remboursée. **La m�
 
 Avant : le même test dans chaque méthode
 
-```text
+```pseudo
 classe Commande
     annuler()
         si état = "en attente"   → état ← "annulée"
@@ -100,7 +100,7 @@ Dans la forme du GoF, chaque état devient un objet qui répond à toutes les ac
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 classe État                          // par défaut, tout est refusé
     payer(), annuler(), scanner()  → erreur "impossible"
 

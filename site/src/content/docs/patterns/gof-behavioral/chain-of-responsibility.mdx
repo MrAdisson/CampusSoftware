@@ -64,7 +64,7 @@ Un client demande un remboursement. Si l'événement est passé, le règlement r
 
 Avant : une fonction qui connaît tous les décideurs
 
-```text
+```pseudo
 fonction rembourser(demande)
     si demande.joursAvant < 0     → refuser("règlement")
     si demande.montant ≤ 50 €     → accepter("automatique")
@@ -96,7 +96,7 @@ flowchart LR
 
 L'essentiel, en pseudo-code
 
-```text
+```pseudo
 maillon(demande) → décision, ou RIEN pour transmettre
 
 événementPassé(d) = si d.joursAvant < 0 → refus("règlement")
