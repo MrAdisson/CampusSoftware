@@ -1,60 +1,50 @@
-"""Memento · Billetterie : le brouillon d'une configuration de salle, avec points de restauration.
+"""Memento · un éditeur de texte avec points de restauration.
 
-Le brouillon prend lui-même la photo de son état. L'historique garde les photos, sans les lire.
+L'éditeur prend lui-même la photo de son état. L'historique garde les photos, sans les lire.
 """
 
 import copy
-from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
-from types import MappingProxyType
 
 
 # #region originator
 @dataclass(frozen=True)
-class _RoomState:
+class _EditorState:
     """Jamais modifié sur place : chaque changement crée un nouvel état."""
 
-    prices: Mapping[str, int] = field(default_factory=lambda: MappingProxyType({}))
-    blocked: frozenset[str] = frozenset()
+    lines: tuple[str, ...] = ()
+    bookmarks: frozenset[int] = frozenset()
 
 
 @dataclass(frozen=True)
 class Snapshot:
-    """La photo. Le `_` dit « ne pas lire hors de RoomDraft » : c'est une convention."""
+    """La photo. Le `_` dit « ne pas lire hors d'Editor » : c'est une convention."""
 
     label: str
-    _state: _RoomState = field(repr=False)
+    _state: _EditorState = field(repr=False)
 
 
-class RoomDraft:
+class Editor:
     def __init__(self) -> None:
-        self._state = _RoomState()
+        self._state = _EditorState()
 
     @property
-    def prices(self) -> Mapping[str, int]:
-        return self._state.prices
+    def lines(self) -> tuple[str, ...]:
+        return self._state.lines
 
     @property
-    def blocked(self) -> frozenset[str]:
-        return self._state.blocked
+    def bookmarks(self) -> frozenset[int]:
+        return self._state.bookmarks
 
-    def _set_prices(self, prices: dict[str, int]) -> None:
-        self._state = replace(self._state, prices=MappingProxyType(prices))
+    def append(self, line: str) -> None:
+        self._state = replace(self._state, lines=(*self.lines, line))
 
-    def set_price(self, zone: str, cents: int) -> None:
-        self._set_prices({**self.prices, zone: cents})
+    def bookmark(self, line: int) -> None:
+        self._state = replace(self._state, bookmarks=self.bookmarks | {line})
 
-    def block_seat(self, seat: str) -> None:
-        self._state = replace(self._state, blocked=self.blocked | {seat})
-
-    def raise_prices(self, percent: int) -> None:
-        """Arrondi à l'euro supérieur : aucun calcul ne permet de retrouver les anciens prix."""
-        self._set_prices(
-            {
-                zone: -(-cents * (100 + percent) // 10_000) * 100
-                for zone, cents in self.prices.items()
-            }
-        )
+    def replace_all(self, old: str, new: str) -> None:
+        """Sans inverse : après coup, on ne sait plus quels `new` existaient déjà."""
+        self._state = replace(self._state, lines=tuple(l.replace(old, new) for l in self.lines))
 
     def save(self, label: str) -> Snapshot:
         return Snapshot(label, self._state)
@@ -70,12 +60,12 @@ class RoomDraft:
 class RestorePoints:
     """Le gardien : il sait quand sauver et quand revenir, pas ce que contient une photo."""
 
-    def __init__(self, draft: RoomDraft, limit: int = 20) -> None:
-        self._draft, self._limit = draft, limit
+    def __init__(self, editor: Editor, limit: int = 20) -> None:
+        self._editor, self._limit = editor, limit
         self._points: list[Snapshot] = []
 
     def save(self, label: str) -> None:
-        self._points.append(self._draft.save(label))
+        self._points.append(self._editor.save(label))
         if len(self._points) > self._limit:
             self._points.pop(0)  # la plus ancienne est oubliée
 
@@ -83,7 +73,7 @@ class RestorePoints:
         if not self._points:
             return None
         point = self._points.pop()
-        self._draft.restore(point)
+        self._editor.restore(point)
         return point.label
 
     @property
@@ -96,18 +86,18 @@ class RestorePoints:
 
 # #region shallow
 @dataclass
-class MutableRoom:
-    name: str
-    prices: dict[str, int]
+class Doc:
+    title: str
+    lines: list[str]
 
 
-def shallow_photo() -> MutableRoom:
-    """Le piège : `copy.copy` copie le nom, mais partage le dictionnaire des prix."""
-    draft = MutableRoom("Grande salle", {"balcon": 2990})
-    photo = copy.copy(draft)  # copy.deepcopy copierait aussi le dictionnaire
-    draft.name = "Petite salle"
-    draft.prices["balcon"] = 3300
-    return photo  # le nom est l'ancien, mais le prix est le nouveau
+def shallow_photo() -> Doc:
+    """Le piège : `copy.copy` copie le titre, mais partage la liste des lignes."""
+    doc = Doc("Notes", ["première ligne"])
+    photo = copy.copy(doc)  # copy.deepcopy copierait aussi la liste
+    doc.title = "Brouillon"
+    doc.lines.append("ajoutée après la photo")
+    return photo  # le titre est l'ancien, mais les lignes sont les nouvelles
 
 
 # #endregion shallow

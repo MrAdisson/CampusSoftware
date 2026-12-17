@@ -1,27 +1,27 @@
-//! Memento · Billetterie : le brouillon d'une configuration de salle, avec points de restauration.
-//! Le brouillon prend lui-même la photo de son état. L'historique garde les photos, sans les lire :
+//! Memento · un éditeur de texte avec points de restauration.
+//! L'éditeur prend lui-même la photo de son état. L'historique garde les photos, sans les lire :
 //! il est dans un autre module, donc les champs privés de `Snapshot` lui sont fermés.
 //!
 //! ```compile_fail,E0616
-//! use campus_patterns::gof_behavioral::memento::draft::RoomDraft;
-//! let snapshot = RoomDraft::default().save("v1");
+//! use campus_patterns::gof_behavioral::memento::editor::Editor;
+//! let snapshot = Editor::default().save("v1");
 //! let _ = snapshot.state; // champ privé
 //! ```
 
 use std::collections::VecDeque;
 
-use draft::{RoomDraft, Snapshot};
+use editor::{Editor, Snapshot};
 
 // #region originator
-pub mod draft {
-    use std::collections::{BTreeMap, BTreeSet};
+pub mod editor {
+    use std::collections::BTreeSet;
     use std::rc::Rc;
 
     /// Cloner cet état copie deux pointeurs `Rc`, pas les collections.
     #[derive(Clone, Default)]
     struct State {
-        prices: Rc<BTreeMap<String, u32>>,
-        blocked: Rc<BTreeSet<String>>,
+        lines: Rc<Vec<String>>,
+        bookmarks: Rc<BTreeSet<usize>>,
     }
 
     /// La photo. Hors de ce module, seul son nom est lisible.
@@ -37,32 +37,32 @@ pub mod draft {
     }
 
     #[derive(Default)]
-    pub struct RoomDraft {
+    pub struct Editor {
         state: State,
     }
 
-    impl RoomDraft {
-        pub fn prices(&self) -> &BTreeMap<String, u32> {
-            &self.state.prices
+    impl Editor {
+        pub fn lines(&self) -> &Vec<String> {
+            &self.state.lines
         }
 
-        pub fn blocked(&self) -> &BTreeSet<String> {
-            &self.state.blocked
+        pub fn bookmarks(&self) -> &BTreeSet<usize> {
+            &self.state.bookmarks
         }
 
-        pub fn set_price(&mut self, zone: &str, cents: u32) {
+        pub fn append(&mut self, line: &str) {
             // `make_mut` ne copie la collection que si une photo la partage encore.
-            Rc::make_mut(&mut self.state.prices).insert(zone.into(), cents);
+            Rc::make_mut(&mut self.state.lines).push(line.into());
         }
 
-        pub fn block_seat(&mut self, seat: &str) {
-            Rc::make_mut(&mut self.state.blocked).insert(seat.into());
+        pub fn bookmark(&mut self, line: usize) {
+            Rc::make_mut(&mut self.state.bookmarks).insert(line);
         }
 
-        /// Arrondi à l'euro supérieur : aucun calcul ne permet de retrouver les anciens prix.
-        pub fn raise_prices(&mut self, percent: u32) {
-            for cents in Rc::make_mut(&mut self.state.prices).values_mut() {
-                *cents = (*cents * (100 + percent)).div_ceil(10_000) * 100;
+        /// Sans inverse : après coup, on ne sait plus quels `to` existaient déjà.
+        pub fn replace_all(&mut self, from: &str, to: &str) {
+            for line in Rc::make_mut(&mut self.state.lines) {
+                *line = line.replace(from, to);
             }
         }
 
@@ -96,17 +96,17 @@ impl RestorePoints {
         }
     }
 
-    pub fn save(&mut self, draft: &RoomDraft, label: &str) {
-        self.points.push_back(draft.save(label));
+    pub fn save(&mut self, editor: &Editor, label: &str) {
+        self.points.push_back(editor.save(label));
         if self.points.len() > self.limit {
             self.points.pop_front(); // la plus ancienne est oubliée
         }
     }
 
-    pub fn undo(&mut self, draft: &mut RoomDraft) -> Option<String> {
+    pub fn undo(&mut self, editor: &mut Editor) -> Option<String> {
         let point = self.points.pop_back()?;
         let label = point.label().to_owned();
-        draft.restore(point);
+        editor.restore(point);
         Some(label)
     }
 
@@ -121,62 +121,63 @@ mod tests {
     use super::*;
     use std::ptr;
 
-    fn draft_with_prices() -> RoomDraft {
-        let mut draft = RoomDraft::default();
-        draft.set_price("orchestre", 4500);
-        draft.set_price("balcon", 2990);
-        draft
+    fn editor_with(lines: &[&str]) -> Editor {
+        let mut editor = Editor::default();
+        for line in lines {
+            editor.append(line);
+        }
+        editor
     }
 
     #[test]
     fn revient_a_l_etat_exact_de_la_photo() {
-        let mut draft = draft_with_prices();
+        let mut editor = editor_with(&["the colour", "the color"]);
         let mut points = RestorePoints::new(20);
-        points.save(&draft, "avant la hausse");
-        draft.raise_prices(10);
-        draft.block_seat("A1");
-        assert_eq!(draft.prices()["orchestre"], 5000);
-        assert_eq!(draft.prices()["balcon"], 3300);
+        points.save(&editor, "avant « Remplacer tout »");
+        editor.replace_all("colour", "color");
+        editor.bookmark(0);
+        assert_eq!(editor.lines(), &["the color", "the color"]);
 
-        assert_eq!(points.undo(&mut draft).as_deref(), Some("avant la hausse"));
-        assert_eq!(draft.prices()["orchestre"], 4500);
-        assert_eq!(draft.prices()["balcon"], 2990);
-        assert!(draft.blocked().is_empty());
-        assert_eq!(points.undo(&mut draft), None);
+        assert_eq!(
+            points.undo(&mut editor).as_deref(),
+            Some("avant « Remplacer tout »")
+        );
+        assert_eq!(editor.lines(), &["the colour", "the color"]);
+        assert!(editor.bookmarks().is_empty());
+        assert_eq!(points.undo(&mut editor), None);
     }
 
     #[test]
-    fn la_hausse_arrondie_ne_s_inverse_pas() {
-        let mut draft = RoomDraft::default();
-        draft.set_price("orchestre", 4500);
-        draft.set_price("loge", 4540);
-        draft.raise_prices(10);
-        assert!(draft.prices().values().all(|cents| *cents == 5000));
+    fn remplacer_tout_ne_s_inverse_pas() {
+        let mut editor = editor_with(&["the colour", "the color"]);
+        editor.replace_all("colour", "color");
+        editor.replace_all("color", "colour");
+        assert_eq!(editor.lines(), &["the colour", "the colour"]);
     }
 
     #[test]
     fn la_photo_partage_ce_qui_n_a_pas_change() {
-        let mut draft = draft_with_prices();
-        let (prices, blocked) = (
-            ptr::from_ref(draft.prices()),
-            ptr::from_ref(draft.blocked()),
+        let mut editor = editor_with(&["a", "b"]);
+        let (lines, bookmarks) = (
+            ptr::from_ref(editor.lines()),
+            ptr::from_ref(editor.bookmarks()),
         );
-        draft.set_price("balcon", 3000);
-        assert!(ptr::eq(draft.prices(), prices)); // aucune photo : modifié sur place
+        editor.replace_all("b", "B");
+        assert!(ptr::eq(editor.lines(), lines)); // aucune photo : modifié sur place
 
-        let _photo = draft.save("v1");
-        assert!(ptr::eq(draft.prices(), prices)); // prendre la photo ne copie rien
-        draft.set_price("balcon", 3300);
-        assert!(!ptr::eq(draft.prices(), prices)); // seuls les prix sont copiés
-        assert!(ptr::eq(draft.blocked(), blocked));
+        let _photo = editor.save("v1");
+        assert!(ptr::eq(editor.lines(), lines)); // prendre la photo ne copie rien
+        editor.replace_all("a", "A");
+        assert!(!ptr::eq(editor.lines(), lines)); // seules les lignes sont copiées
+        assert!(ptr::eq(editor.bookmarks(), bookmarks));
     }
 
     #[test]
     fn l_historique_est_borne() {
-        let draft = RoomDraft::default();
+        let editor = Editor::default();
         let mut points = RestorePoints::new(2);
         for label in ["a", "b", "c"] {
-            points.save(&draft, label);
+            points.save(&editor, label);
         }
         assert_eq!(points.labels(), ["b", "c"]);
     }

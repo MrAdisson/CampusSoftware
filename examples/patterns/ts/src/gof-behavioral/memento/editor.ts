@@ -1,6 +1,6 @@
 /**
- * Memento · Billetterie : le brouillon d'une configuration de salle, avec points de restauration.
- * Le brouillon prend lui-même la photo de son état. L'historique garde les photos, sans les lire.
+ * Memento · un éditeur de texte avec points de restauration.
+ * L'éditeur prend lui-même la photo de son état. L'historique garde les photos, sans les lire.
  */
 
 // #region originator
@@ -10,33 +10,31 @@ export interface Snapshot {
 	restore(): void;
 }
 
-interface RoomState {
-	readonly prices: ReadonlyMap<string, number>; // zone → centimes
-	readonly blocked: ReadonlySet<string>; // places retirées de la vente
+interface EditorState {
+	readonly lines: readonly string[];
+	readonly bookmarks: ReadonlySet<number>; // numéros de lignes
 }
 
-export class RoomDraft {
-	#state: RoomState = { prices: new Map(), blocked: new Set() };
+export class Editor {
+	#state: EditorState = { lines: [], bookmarks: new Set() };
 
-	get prices(): ReadonlyMap<string, number> {
-		return this.#state.prices;
+	get lines(): readonly string[] {
+		return this.#state.lines;
 	}
-	get blocked(): ReadonlySet<string> {
-		return this.#state.blocked;
+	get bookmarks(): ReadonlySet<number> {
+		return this.#state.bookmarks;
 	}
 
 	// Chaque changement remplace l'état, sans modifier l'ancien : les photos restent justes.
-	setPrice(zone: string, cents: number): void {
-		this.#state = { ...this.#state, prices: new Map(this.prices).set(zone, cents) };
+	append(line: string): void {
+		this.#state = { ...this.#state, lines: [...this.lines, line] };
 	}
-	blockSeat(seat: string): void {
-		this.#state = { ...this.#state, blocked: new Set(this.blocked).add(seat) };
+	bookmark(line: number): void {
+		this.#state = { ...this.#state, bookmarks: new Set(this.bookmarks).add(line) };
 	}
-	/** Arrondi à l'euro supérieur : aucun calcul ne permet de retrouver les anciens prix. */
-	raisePrices(percent: number): void {
-		const raise = (cents: number) => Math.ceil((cents * (100 + percent)) / 10_000) * 100;
-		const prices = new Map([...this.prices].map(([zone, cents]) => [zone, raise(cents)]));
-		this.#state = { ...this.#state, prices };
+	/** Sans inverse : après coup, on ne sait plus quels « to » existaient déjà. */
+	replaceAll(from: string, to: string): void {
+		this.#state = { ...this.#state, lines: this.lines.map((l) => l.replaceAll(from, to)) };
 	}
 
 	save(label: string): Snapshot {
@@ -57,12 +55,12 @@ export class RestorePoints {
 	private readonly points: Snapshot[] = [];
 
 	constructor(
-		private readonly draft: RoomDraft,
+		private readonly editor: Editor,
 		private readonly limit = 20,
 	) {}
 
 	save(label: string): void {
-		this.points.push(this.draft.save(label));
+		this.points.push(this.editor.save(label));
 		if (this.points.length > this.limit) this.points.shift(); // la plus ancienne est oubliée
 	}
 
@@ -104,12 +102,12 @@ export const redo = <T>(h: History<T>): History<T> =>
 // #endregion history
 
 // #region shallow
-/** Le piège : `{ ...draft }` copie le nom, mais partage la Map des prix. */
+/** Le piège : `{ ...doc }` copie le titre, mais partage le tableau des lignes. */
 export function shallowPhoto() {
-	const draft = { name: 'Grande salle', prices: new Map([['balcon', 2990]]) };
-	const photo = { ...draft };
-	draft.name = 'Petite salle';
-	draft.prices.set('balcon', 3300);
-	return photo; // le nom est l'ancien, mais le prix est le nouveau
+	const doc = { title: 'Notes', lines: ['première ligne'] };
+	const photo = { ...doc };
+	doc.title = 'Brouillon';
+	doc.lines.push('ajoutée après la photo');
+	return photo; // le titre est l'ancien, mais les lignes sont les nouvelles
 }
 // #endregion shallow
