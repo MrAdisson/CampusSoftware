@@ -1,0 +1,131 @@
+---
+title: Newtype
+description: "A full-fledged type that wraps a single existing value, to give it a meaning the compiler checks: `GuestId(42)` is no longer just any number."
+aka: [Single-field tuple struct, Wrapper type]
+tldr: "`struct GuestId(u32);` and `struct BookingId(u32);` hold the same kind of number, but you can no longer pass one in place of the other: the program does not compile. You can attach rules to it (a card number that is always valid) or hide data (never print it in the logs). It costs nothing at runtime in Rust, at the price of some repetitive code."
+signals:
+  - "A function that takes two or three `u32` or `String` in a row, which can be swapped without an error"
+  - "Mixed units: meters and feet, cents and euros, seconds and milliseconds"
+  - "The same check (“is this a valid email?”) repeated in several functions"
+useWhen:
+  - "Two values of the same type must never be confused: identifiers, units"
+  - "A value has a rule: check it once, when it is created"
+  - "You need to control what is shown: passwords, card numbers"
+  - "You want to implement an external trait for an external type"
+avoidWhen:
+  - "The value is local and used over three lines: the wrapper gets in the way more than it helps"
+  - "You only want a shorthand: `type Rooms = Vec<Room>` is enough, but protects against nothing"
+seenIn:
+  - where: Rust standard library
+    how: "`Wrapping(u32)` changes the arithmetic, `Reverse(x)` reverses the sort order: same content, different behavior."
+  - where: Rust API Guidelines
+    how: "Rule C-NEWTYPE: newtypes statically distinguish between different interpretations of an underlying type, such as miles and kilometers."
+  - where: Other languages
+    how: "Branded types in TypeScript, a one-field record in Java, `typing.NewType` in Python."
+notes:
+  value-object: "a value object reduced to a single field; the idea comes from the language rather than from the business"
+  branded-types: "the same protection in TypeScript, where it only exists for the compiler"
+  from-into: "to convert cleanly between the wrapper and its content"
+  extension-traits: "to add methods to an external type without wrapping it"
+  records: "a one-field Java record plays this part, but creates an object at runtime"
+translationOf: "7644eb6f90a1"
+---
+import Tradeoffs from '../../../../../components/Tradeoffs.astro';
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: two swapped numbers
+
+A function refunds a booking to a guest:
+
+```rust title="refund.rs"
+fn refund(booking: u32, guest: u32) { /* … */ }
+
+refund(guest_id, booking_id); // compiles, and refunds the wrong person
+```
+
+Both are `u32`. Neither the compiler nor a quick review sees the swap.
+
+## The solution: one type per meaning
+
+```rust title="newtypes.rs"
+use std::fmt;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct BookingId(pub u32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct GuestId(pub u32);
+
+pub fn refund(booking: BookingId, guest: GuestId) -> String {
+    format!("booking {} refunded to guest {}", booking.0, guest.0)
+}
+
+/// A card number: always valid, never printed in full.
+#[derive(Clone, PartialEq, Eq)]
+pub struct CardNumber(String); // private field: you have to go through `parse`
+
+impl CardNumber {
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let digits: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+        let valid = (12..=19).contains(&digits.len()) && digits.chars().all(|c| c.is_ascii_digit());
+        if valid {
+            Ok(Self(digits))
+        } else {
+            Err("invalid card number".into())
+        }
+    }
+}
+
+impl fmt::Debug for CardNumber {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "CardNumber(**** {})", &self.0[self.0.len() - 4..])
+    }
+}
+```
+
+Three uses in this file:
+
+1. **Distinguish.** `refund(guest, booking)` no longer compiles: a `BookingId` is expected.
+2. **Guarantee.** Holding a `CardNumber` proves that the number was checked. Other functions do not have to do it again.
+3. **Hide.** `println!("{card:?}")` prints `CardNumber(**** 4242)`. The full number cannot leak into a log by accident.
+
+And it costs **nothing at runtime**: `GuestId` takes exactly the space of a `u32`.
+
+## The fourth use: the orphan rule
+
+Rust does not let you implement an external trait for an external type, for example `Display` for `Vec<String>`: this is the “orphan rule”. Wrapping the type makes it **yours**, and lifts the restriction:
+
+```rust title="guest_list.rs"
+struct GuestList(Vec<String>);
+
+impl std::fmt::Display for GuestList {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0.join(", "))
+    }
+}
+```
+
+## In other languages
+
+| Language | Form | Protects |
+|---|---|---|
+| **Rust** | `struct GuestId(u32);` | at compile time, at no cost |
+| **TypeScript** | <Ref id="branded-types" /> | at compile time; at runtime it is an ordinary number |
+| **Java** | `record GuestId(int value) {}` | at compile time; an object is created |
+| **Python** | `GuestId = NewType("GuestId", int)` | only if mypy or pyright runs |
+
+## Trade-offs
+
+<Tradeoffs />
+
+- **Gained**: swaps become impossible; signatures explain themselves; you stay free to change the inner type later, if the field is private.
+- **Paid**: “there is no special language support”. Every method and every trait of the original type you want to keep has to be rewritten or derived.
+- **Limit**: the type says what the value **is**, not that it exists. A well-formed `GuestId(999)` may match nobody.
+
+## Common pitfalls
+
+- **Taking an alias for a type.** `type GuestId = u32;` creates **no** new type: the two can still be swapped. You need `struct`.
+- **A public field on a type that has a rule.** `CardNumber(pub String)` lets anyone build an invalid number. Public for a plain identifier, private as soon as there is a check.
+- **`Deref` to avoid writing methods.** The wrapper then behaves like its content almost everywhere, and the protection evaporates.
+- **Deriving `Debug` on sensitive data.** The log will show the password. Write it by hand, as above.
+- **Unwrapping too early.** `let id = guest.0;` at the top of the function, and you are back to bare numbers. Keep the type all the way through.

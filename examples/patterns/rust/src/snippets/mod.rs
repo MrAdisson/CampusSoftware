@@ -3,13 +3,37 @@
 
 pub mod aggregate;
 pub mod dependency_injection;
+pub mod discriminated_unions;
 pub mod domain_event;
 pub mod domain_service;
 pub mod dto;
 pub mod entity;
+pub mod newtype;
 pub mod repository;
 pub mod specification;
 pub mod value_object;
+
+/// What the Newtype and Discriminated Unions pages promise must NOT compile.
+///
+/// Swapped identifiers:
+/// ```compile_fail,E0308
+/// use campus_patterns::snippets::newtype::{refund, BookingId, GuestId};
+/// refund(GuestId(7), BookingId(42));
+/// ```
+/// An unchecked card number (private field):
+/// ```compile_fail,E0423
+/// let card = campus_patterns::snippets::newtype::CardNumber("x".into());
+/// ```
+/// A forgotten case:
+/// ```compile_fail,E0004
+/// use campus_patterns::snippets::discriminated_unions::RoomSearch;
+/// fn f(s: &RoomSearch) -> u8 {
+///     match s {
+///         RoomSearch::Idle => 0,
+///     }
+/// }
+/// ```
+pub mod compile_errors {}
 
 #[cfg(test)]
 mod tests;

@@ -512,6 +512,52 @@
       "lang": "ts",
       "title": "strangler-route.ts",
       "to": "ts/src/snippets/strangler-fig/strangler-route.ts"
+    },
+    {
+      "fiche": "patterns/enterprise/active-record",
+      "lang": "python",
+      "title": "room.py",
+      "to": "python/snippets/active_record/room.py"
+    },
+    {
+      "fiche": "patterns/idioms-java/static-factory",
+      "lang": "java",
+      "title": "Temperature.java",
+      "to": "java/core/src/main/java/snippets/static_factory/Temperature.java",
+      "nth": 1,
+      "prepend": "package snippets.static_factory;"
+    },
+    {
+      "fiche": "patterns/idioms-rust/newtype",
+      "lang": "rust",
+      "title": "newtypes.rs",
+      "to": "rust/src/snippets/newtype.rs"
+    },
+    {
+      "fiche": "patterns/idioms-ts/discriminated-unions",
+      "lang": "ts",
+      "title": "room-search.ts",
+      "to": "ts/src/snippets/discriminated-unions/room-search.ts",
+      "nth": 1
+    },
+    {
+      "fiche": "patterns/idioms-ts/discriminated-unions",
+      "lang": "java",
+      "title": "RoomSearch.java",
+      "to": "java/core/src/main/java/snippets/discriminated_unions/RoomSearch.java",
+      "prepend": "package snippets.discriminated_unions;\n\nimport java.util.List;"
+    },
+    {
+      "fiche": "patterns/idioms-ts/discriminated-unions",
+      "lang": "python",
+      "title": "room_search.py",
+      "to": "python/snippets/discriminated_unions/room_search.py"
+    },
+    {
+      "fiche": "patterns/idioms-ts/discriminated-unions",
+      "lang": "rust",
+      "title": "room_search.rs",
+      "to": "rust/src/snippets/discriminated_unions.rs"
     }
   ]
 }

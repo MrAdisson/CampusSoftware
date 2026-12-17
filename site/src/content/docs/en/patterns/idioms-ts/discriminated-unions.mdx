@@ -1,0 +1,211 @@
+---
+title: Discriminated Unions
+description: "A type that lists possible shapes, each recognizable by a common field (`status`, `kind`, `type`) and carrying only the data that makes sense for it."
+aka: [Tagged unions, Sum types]
+tldr: "Instead of `{ loading, error, data }`, where every combination is possible, you write four shapes: idle, loading, successful with its data, failed with its message. A request that is both “loading and failed” can no longer be written. A `switch` on the common field gives access to the right data, and the compiler reports the case you forgot."
+signals:
+  - "Several booleans that exclude each other: `isLoading`, `isError`, `isSuccess`"
+  - "Optional fields “only present if…”, documented in a comment"
+  - "`data!` and `?.` everywhere to silence the compiler"
+useWhen:
+  - "A value is in one state at a time, and each state has its own data"
+  - "Events, messages or commands come in several types"
+  - "A result is either a success or a failure"
+avoidWhen:
+  - "The variants have the same fields: a plain union of strings is enough (`\"single\" | \"double\"`)"
+  - "New variants are added by others, from the outside: an interface or a [[plugin]] suits that better"
+seenIn:
+  - where: React
+    how: "The state of a data load, the actions of a reducer: `{ type: \"added\", item }`."
+  - where: TanStack Query
+    how: "A query result carries a `status` field, and testing it narrows the type of `data` and `error`."
+  - where: Other languages
+    how: "Rust's `enum`, Java's `sealed` interfaces with records, unions of dataclasses in Python."
+notes:
+  exhaustive-checks: "the technique that makes compilation fail when a case is missing"
+  state: "one class per state, with its behavior; here, one shape per state, and the behavior in functions"
+  visitor: "adding operations on known shapes, without the machinery of Visitor"
+  sealed-interfaces: "the same idea in Java"
+  result-type: "the most common case: success or failure"
+  solid-ocp: "adding a shape forces you to edit every `switch`: that is intended, the compiler gives you the list"
+translationOf: "0650c74c2911"
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../../components/Tradeoffs.astro';
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: the screen that loads and fails at the same time
+
+A room search shows a spinner, a list, or an error. First version:
+
+```ts title="room-search.ts"
+type RoomSearch = {
+  isLoading: boolean;
+  error?: string;
+  rooms?: string[];
+};
+```
+
+This type allows eight combinations, although the screen only has four states. What should be shown if `isLoading` is true **and** `error` is set? You will find out the day a second search starts without clearing the error of the first one.
+
+## The solution: one shape per state
+
+Yaron Minsky summed up the principle in a much-quoted phrase: **make illegal states unrepresentable**.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="room-search.ts"
+export type RoomSearch =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "success"; rooms: string[] }
+  | { status: "error"; message: string };
+
+export function describe(search: RoomSearch): string {
+  switch (search.status) {
+    case "idle":
+      return "Pick your dates";
+    case "loading":
+      return "Searching…";
+    case "success": // here, `rooms` exists and `message` does not
+      return `${search.rooms.length} room(s) available`;
+    case "error":
+      return `Search failed: ${search.message}`;
+    default:
+      return assertNever(search);
+  }
+}
+
+/** Accepts no type at all: the call only compiles if every case is handled above. */
+function assertNever(value: never): never {
+  throw new Error(`unhandled case: ${JSON.stringify(value)}`);
+}
+```
+
+The common field, `status`, is the **discriminant**. Testing it is enough for TypeScript to know which fields exist.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="RoomSearch.java"
+public sealed interface RoomSearch {
+    record Idle() implements RoomSearch {}
+
+    record Loading() implements RoomSearch {}
+
+    record Success(List<String> rooms) implements RoomSearch {}
+
+    record Failure(String message) implements RoomSearch {}
+
+    static String describe(RoomSearch search) {
+        return switch (search) { // no `default`: a forgotten case does not compile
+            case Idle() -> "Pick your dates";
+            case Loading() -> "Searching…";
+            case Success(var rooms) -> rooms.size() + " room(s) available";
+            case Failure(var message) -> "Search failed: " + message;
+        };
+    }
+}
+```
+
+The `sealed` keyword gives the compiler the complete list of shapes.
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="room_search.py"
+from dataclasses import dataclass
+from typing import assert_never
+
+
+@dataclass(frozen=True)
+class Idle: ...
+
+
+@dataclass(frozen=True)
+class Loading: ...
+
+
+@dataclass(frozen=True)
+class Success:
+    rooms: list[str]
+
+
+@dataclass(frozen=True)
+class Failure:
+    message: str
+
+
+type RoomSearch = Idle | Loading | Success | Failure
+
+
+def describe(search: RoomSearch) -> str:
+    match search:
+        case Idle():
+            return "Pick your dates"
+        case Loading():
+            return "Searching…"
+        case Success(rooms):
+            return f"{len(rooms)} room(s) available"
+        case Failure(message):
+            return f"Search failed: {message}"
+        case _:
+            assert_never(search)  # checked by mypy or pyright
+```
+
+The discriminant is the class itself. Without a type checker, a forgotten case only shows up at runtime.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="room_search.rs"
+pub enum RoomSearch {
+    Idle,
+    Loading,
+    Success { rooms: Vec<String> },
+    Failure { message: String },
+}
+
+pub fn describe(search: &RoomSearch) -> String {
+    match search {
+        RoomSearch::Idle => "Pick your dates".into(),
+        RoomSearch::Loading => "Searching…".into(),
+        RoomSearch::Success { rooms } => format!("{} room(s) available", rooms.len()),
+        RoomSearch::Failure { message } => format!("Search failed: {message}"),
+    }
+}
+```
+
+This is a basic building block of the language: `Option` and `Result` are `enum`s, and an incomplete `match` does not compile.
+
+</TabItem>
+</Tabs>
+
+## The real benefit: adding a case
+
+Add `{ status: "partial"; rooms: string[]; failedHotels: string[] }`. With booleans, you have to guess where to handle it. Here, **every `switch` ending with `assertNever` stops compiling**: the compiler gives you the list of places to complete.
+
+It is the opposite of a class hierarchy:
+
+| | Discriminated union | Classes and polymorphism |
+|---|---|---|
+| Adding an **operation** | easy: one more function | hard: one method in every class |
+| Adding a **shape** | every function has to be completed | easy: one more class |
+| Suits cases where | the shapes are stable and known | the shapes come from everywhere |
+
+## Trade-offs
+
+<Tradeoffs />
+
+- **Gained**: impossible states can no longer be written; the right data at the right time, without `!` or `?.`; omissions reported at compile time.
+- **Paid**: a few more types to write; adding a shape touches several files.
+- **Limit**: in TypeScript, nothing of this exists at runtime. A JSON response declared as `RoomSearch` can contain anything: validate it on the way in, for example with zod.
+
+## Common pitfalls
+
+- **The `default` that swallows everything.** `default: return ""` makes the warning go away, and the whole point with it. Put `assertNever` there.
+- **A discriminant that is too wide.** `status: string` distinguishes nothing. You need literal values, and `as const` if the object is built separately.
+- **Optional fields everywhere.** `{ status: "error"; rooms?: string[] }` brings back what you wanted to avoid. Each shape has only its own fields, all required.
+- **Two fields for the same information.** Keep `isLoading` next to `status`, and they will end up contradicting each other.
+- **One union for everything.** Thirty shapes in a single type often means several topics mixed together. Split them.

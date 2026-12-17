@@ -1,0 +1,134 @@
+---
+title: Static Factory Methods
+description: "Une méthode statique, portée par la classe, qui renvoie un objet de cette classe, proposée à la place d'un constructeur public ou en plus de lui."
+aka: [Méthode de fabrique statique, Named constructor, Constructeur nommé]
+tldr: "`Temperature.ofCelsius(21)` au lieu de `new Temperature(21)`. La méthode a un nom, donc l'appel se lit ; elle peut vérifier, convertir, réutiliser un objet existant ou renvoyer une autre classe. C'est la forme de `List.of`, `LocalDate.parse`, `Integer.valueOf`. À ne pas confondre avec [[factory-method]], le pattern du GoF."
+signals:
+  - "Deux constructeurs qui prendraient les mêmes types : `new Temperature(double)` en Celsius, ou en Fahrenheit ?"
+  - "Un `new Report(true, false, null)` que personne ne sait lire"
+  - "On recrée sans cesse des objets identiques et immuables"
+useWhen:
+  - "Il y a plusieurs façons de créer l'objet, et chacune mérite un nom"
+  - "La création valide, convertit ou analyse un texte"
+  - "On veut cacher la classe concrète, ou réutiliser des instances"
+avoidWhen:
+  - "Un seul constructeur évident, sans règle : `new Point(x, y)` ou un record suffit"
+  - "Beaucoup de paramètres facultatifs : un [[builder]] se lit mieux"
+  - "La classe est faite pour être héritée : avec des constructeurs tous privés, elle ne peut pas l'être"
+contexts: [backend, library, mobile]
+seenIn:
+  - where: Collections Java
+    how: "`List.of(...)`, `Map.of(...)` : elles créent des collections non modifiables, dont la classe réelle reste cachée."
+  - where: "`java.time`"
+    how: "Une convention de noms : `of` vérifie les paramètres, `from` convertit, `parse` lit un texte. Aucun constructeur public."
+  - where: Autres langages
+    how: "`Vec::with_capacity` en Rust, `datetime.fromisoformat` en Python, `Array.from` en JavaScript : la même idée."
+tradeoffs:
+  readability: 5
+  flexibility: 4
+  simplicity: 4
+  evolvability: 4
+related:
+  - { id: factory-method, rel: confused-with, note: "le Factory Method du GoF est une méthode que des sous-classes redéfinissent ; ici, elle est statique" }
+  - { id: builder, rel: alternative, note: "quand les paramètres sont nombreux ou facultatifs" }
+  - { id: singleton, rel: combined-with, note: "la méthode peut renvoyer toujours le même objet" }
+  - { id: value-object, rel: combined-with, note: "une valeur se crée par une méthode qui refuse les données invalides" }
+  - { id: records, rel: combined-with, note: "un record garde son constructeur public ; on lui ajoute des méthodes nommées" }
+sources: [effective-java, java-time-naming, java-list-of, java-integer-valueof]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : 70 degrés, mais lesquels ?
+
+L'hôtel pilote le chauffage des chambres. Les capteurs européens envoient des degrés Celsius, les américains des Fahrenheit. On voudrait deux constructeurs, mais ils auraient la **même signature**, et Java l'interdit :
+
+```java title="Temperature.java"
+public Temperature(double celsius) { … }
+public Temperature(double fahrenheit) { … } // erreur : constructeur déjà défini
+```
+
+On garde alors un seul constructeur, et quelqu'un finit par écrire `new Temperature(70)` pour une chambre de New York. Le code compile, et le chauffage vise 70 °C.
+
+## La solution : donner un nom à la création
+
+```java title="Temperature.java"
+public final class Temperature {
+    private static final Temperature FROST_PROTECTION = new Temperature(7);
+
+    private final double celsius;
+
+    private Temperature(double celsius) { // privé : on passe forcément par un nom
+        if (celsius < -273.15) throw new IllegalArgumentException("sous le zéro absolu : " + celsius);
+        this.celsius = celsius;
+    }
+
+    public static Temperature ofCelsius(double degrees) {
+        return new Temperature(degrees);
+    }
+
+    public static Temperature ofFahrenheit(double degrees) {
+        return new Temperature((degrees - 32) * 5 / 9);
+    }
+
+    /** Lit « 21C » ou « 70F », le format des capteurs. */
+    public static Temperature parse(String text) {
+        double degrees = Double.parseDouble(text.substring(0, text.length() - 1));
+        return switch (text.charAt(text.length() - 1)) {
+            case 'C' -> ofCelsius(degrees);
+            case 'F' -> ofFahrenheit(degrees);
+            default -> throw new IllegalArgumentException("unité inconnue : " + text);
+        };
+    }
+
+    public static Temperature frostProtection() {
+        return FROST_PROTECTION; // toujours le même objet : il est immuable
+    }
+
+    public double celsius() {
+        return celsius;
+    }
+}
+```
+
+`Temperature.ofFahrenheit(70)` ne laisse plus de doute, et le constructeur privé oblige à passer par un nom.
+
+Joshua Bloch en fait le tout premier conseil d'*Effective Java* : envisager des méthodes de fabrique statiques plutôt que des constructeurs.
+
+## Ce qu'un constructeur ne sait pas faire
+
+| | Constructeur | Méthode statique |
+|---|---|---|
+| Nom | celui de la classe, toujours | celui qu'on choisit |
+| Plusieurs avec les mêmes types | impossible | `ofCelsius`, `ofFahrenheit` |
+| Renvoyer un objet existant | non : `new` en crée toujours un | oui |
+| Renvoyer une autre classe | non | oui, une sous-classe ou une implémentation cachée |
+
+La bibliothèque standard s'en sert : la documentation d'`Integer.valueOf` la recommande plutôt que le constructeur, parce qu'elle garde en cache les valeurs courantes, **toujours** celles de −128 à 127.
+
+## Les noms attendus
+
+Respecter les noms habituels évite à chacun de lire la documentation :
+
+| Nom | Ce qu'on en attend | Exemple |
+|---|---|---|
+| `of` | assemble des paramètres, en les vérifiant | `LocalDate.of(2026, 7, 14)` |
+| `from` | convertit depuis un autre type, quitte à perdre de l'information | `LocalDate.from(dateTime)` |
+| `parse` | lit un texte | `LocalDate.parse("2026-07-14")` |
+| `valueOf` | convertit une valeur, souvent avec un cache | `Integer.valueOf(42)` |
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : des appels lisibles ; des objets toujours valides ; la liberté de changer la création sans toucher aux appelants.
+- **Payé** : ces méthodes se remarquent moins que des constructeurs dans la documentation ; la classe ne peut plus être étendue si tous ses constructeurs sont privés.
+- **Limite** : avec quatre paramètres facultatifs, il faudrait seize méthodes pour couvrir tous les cas. C'est le moment du <Ref id="builder" />.
+
+## Pièges courants
+
+- **Laisser le constructeur public à côté.** `new Temperature(70)` reste possible, et la confusion aussi. Le rendre privé.
+- **Un nom qui ment.** `getInstance()` laisse penser à un objet partagé, `create()` à un nouveau. Si la méthode fait l'inverse, des bugs suivront.
+- **Comparer avec `==`.** `Integer.valueOf(127) == Integer.valueOf(127)` est vrai grâce au cache. Au-delà de 127, ce n'est plus garanti. Toujours `equals`.
+- **Une création qui fait trop de choses.** `Guest.of(id)` qui interroge la base : rien ne l'annonce. C'est le travail d'un <Ref id="repository" />.
+- **La confondre avec le pattern du GoF.** <Ref id="factory-method" /> laisse des **sous-classes** décider ; une méthode statique ne se redéfinit pas.

@@ -1,0 +1,161 @@
+---
+title: Active Record
+description: "Un objet qui représente une ligne d'une table, sait se charger et s'enregistrer lui-même, et porte aussi la logique métier qui concerne cette ligne."
+aka: [Enregistrement actif]
+tldr: "`room.save()`, `Room.find(204)`, `room.needs_cleaning()` : une classe par table, un objet par ligne, et tout au même endroit. C'est la façon la plus rapide de construire une application dont le modèle ressemble à la base. Quand les règles se compliquent et s'éloignent des tables, ce lien direct devient une gêne."
+signals:
+  - "Une application de gestion : des formulaires, des listes, et peu de règles"
+  - "Les objets manipulés correspondent une à une aux tables"
+  - "On écrit un dépôt et un convertisseur pour chaque table, et ils ne font que recopier des champs"
+useWhen:
+  - "Le modèle métier et le schéma de la base se ressemblent"
+  - "Les règles tiennent en quelques méthodes par objet"
+  - "On utilise un framework bâti autour : Rails, Laravel, Django"
+avoidWhen:
+  - "Des règles riches qui portent sur plusieurs objets : un [[domain-model|modèle de domaine]] séparé de la base s'y prête mieux"
+  - "Une base existante, au schéma très différent des concepts métier"
+  - "On veut tester les règles sans base de données"
+contexts: [backend]
+seenIn:
+  - where: Ruby on Rails
+    how: "La bibliothèque s'appelle `ActiveRecord`, et son guide cite la définition de Fowler."
+  - where: Django
+    how: "Les principes de conception de Django disent que les modèles suivent le pattern Active Record de Fowler, pour réunir données et logique."
+  - where: Laravel (PHP)
+    how: "Eloquent : `$room->save()`, `Room::find(204)`."
+tradeoffs:
+  simplicity: 5
+  readability: 4
+  testability: 2
+  evolvability: 2
+  boilerplate: 5
+related:
+  - { id: data-mapper, rel: alternative, note: "un composant séparé fait le lien avec la base : l'objet métier l'ignore" }
+  - { id: repository, rel: alternative, note: "l'accès aux objets passe par une collection, pas par l'objet lui-même" }
+  - { id: domain-model, rel: evolves-to, note: "quand les règles s'éloignent des tables, on sépare le métier de la persistance" }
+  - { id: transaction-script, rel: combined-with, note: "des scripts courts qui manipulent des enregistrements actifs : un duo simple et courant" }
+  - { id: solid-srp, rel: confused-with, note: "l'objet a deux raisons de changer, les règles et le schéma : un choix assumé, tant qu'ils changent ensemble" }
+sources: [fowler-active-record, rails-active-record-basics, django-design-philosophies]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : gérer les chambres
+
+L'hôtel veut un petit outil pour suivre le ménage : la liste des chambres, leur état, la date du dernier nettoyage. Une table, quelques écrans, deux ou trois règles. Écrire une entité, une interface de dépôt, son implémentation et un convertisseur pour une seule table serait surtout du recopiage.
+
+## La solution : la ligne sait tout faire
+
+Fowler (*PoEAA*) le définit ainsi : un objet qui **enveloppe une ligne** d'une table ou d'une vue, **encapsule l'accès à la base**, et **ajoute la logique métier** sur ces données. C'est, dit-il, l'approche la plus évidente : mettre l'accès aux données dans l'objet métier.
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+classe Chambre                     // une classe = une table
+    numéro, état, nettoyéeLe       // un objet = une ligne
+
+    statique trouver(numéro)       // lire
+    enregistrer()                  // insérer ou mettre à jour
+    supprimer()
+
+    àNettoyer(aujourd'hui)         // la logique métier
+        retourner état = libérée ou nettoyéeLe < aujourd'hui - 3 j
+```
+
+</div>
+
+## Code
+
+<Tabs syncKey="lang">
+<TabItem label="Python">
+
+```python title="room.py"
+import sqlite3
+from dataclasses import dataclass
+from datetime import date, timedelta
+from typing import ClassVar, Self
+
+
+@dataclass
+class Room:
+    number: int
+    state: str  # "occupied", "vacated" ou "clean"
+    cleaned_on: date
+
+    db: ClassVar[sqlite3.Connection]  # partagée par toutes les chambres
+
+    @classmethod
+    def find(cls, number: int) -> Self | None:
+        row = cls.db.execute("SELECT * FROM rooms WHERE number = ?", (number,)).fetchone()
+        return cls(row[0], row[1], date.fromisoformat(row[2])) if row else None
+
+    def save(self) -> None:
+        with self.db:
+            self.db.execute(
+                "INSERT INTO rooms VALUES (?, ?, ?) ON CONFLICT (number) "
+                "DO UPDATE SET state = excluded.state, cleaned_on = excluded.cleaned_on",
+                (self.number, self.state, self.cleaned_on.isoformat()),
+            )
+
+    def needs_cleaning(self, today: date) -> bool:
+        return self.state == "vacated" or today - self.cleaned_on > timedelta(days=3)
+
+    def mark_clean(self, today: date) -> None:
+        self.state, self.cleaned_on = "clean", today
+        self.save()
+```
+
+La version écrite à la main montre le mécanisme. Avec Django, l'équivalent de `find` et `save` est fourni : `Room.objects.get(number=204)`, `room.save()`.
+
+</TabItem>
+<TabItem label="Ruby (Rails)">
+
+```ruby title="app/models/room.rb"
+class Room < ApplicationRecord
+  def needs_cleaning?(today = Date.current)
+    state == "vacated" || cleaned_on < today - 3.days
+  end
+
+  def mark_clean!
+    update!(state: "clean", cleaned_on: Date.current)
+  end
+end
+
+# Room.find_by(number: 204)&.mark_clean!
+```
+
+Rails lit les colonnes dans la base : la classe ne contient que les règles.
+
+</TabItem>
+</Tabs>
+
+Remarquez la connexion `db`, **partagée par toute la classe**. C'est ce qui rend l'usage si court, et c'est aussi ce qui rend les règles difficiles à tester sans base.
+
+## Active Record ou Data Mapper ?
+
+| | Active Record | <Ref id="data-mapper" /> |
+|---|---|---|
+| Qui enregistre ? | l'objet lui-même : `room.save()` | un composant à part : `session.add(room)` |
+| L'objet connaît la base | oui | non |
+| Un objet correspond à | une ligne | ce qu'on veut : plusieurs tables, une partie d'une table |
+| Tester une règle | souvent avec une base | avec de simples objets |
+| Exemples | Rails, Django, Eloquent | Hibernate, SQLAlchemy, Doctrine |
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : très peu de code ; un seul endroit à ouvrir pour comprendre une table ; des écrans de gestion construits en quelques heures.
+- **Payé** : les objets métier dépendent de la base ; changer une colonne change l'objet, et tous ceux qui l'utilisent.
+- **Limite** : elle apparaît quand une règle concerne plusieurs objets, ou quand un concept métier ne correspond plus à une table.
+
+## Pièges courants
+
+- **Une requête par ligne.** `for booking in bookings: print(booking.guest.name)` lance une requête par client, sans que rien ne le montre. Demander les données liées en une fois (`includes` en Rails, `select_related` en Django).
+- **La logique dans les crochets.** Un `after_save` envoie un e-mail : impossible désormais de corriger une donnée sans écrire à un client. Un effet extérieur s'appelle explicitement.
+- **Le modèle de 2 000 lignes.** Tout ce qui touche au client finit dans `Guest`. Extraire des <Ref id="value-object">valeurs</Ref> et des services quand un groupe de méthodes se détache.
+- **`save()` appelé de partout.** Dix endroits modifient `state` directement, et la règle du nettoyage est contournée. On expose des méthodes qui portent l'intention (`mark_clean`), pas les champs.
+- **Le renvoyer tel quel dans l'API.** Chaque nouvelle colonne devient publique. Passer par un <Ref id="dto" />.

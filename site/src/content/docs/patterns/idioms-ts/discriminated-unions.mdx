@@ -1,0 +1,217 @@
+---
+title: Discriminated Unions
+description: "Un type qui énumère des formes possibles, chacune reconnaissable à un champ commun (`status`, `kind`, `type`) et portant seulement les données qui ont un sens pour elle."
+aka: [Unions discriminées, Tagged unions, Sum types, Types somme]
+tldr: "Au lieu de `{ loading, error, data }`, où toutes les combinaisons sont possibles, on écrit quatre formes : au repos, en cours, réussie avec ses données, échouée avec son message. Une requête « en cours et échouée » ne peut plus s'écrire. Un `switch` sur le champ commun donne accès aux bonnes données, et le compilateur signale le cas oublié."
+signals:
+  - "Plusieurs booléens qui s'excluent : `isLoading`, `isError`, `isSuccess`"
+  - "Des champs facultatifs « présents seulement si… », documentés en commentaire"
+  - "Des `data!` et des `?.` pour faire taire le compilateur"
+useWhen:
+  - "Une valeur est dans un seul état à la fois, et chaque état a ses propres données"
+  - "Des événements, des messages ou des commandes de plusieurs types"
+  - "Un résultat qui est soit une réussite, soit un échec"
+avoidWhen:
+  - "Les variantes ont les mêmes champs : une simple union de textes suffit (`\"single\" | \"double\"`)"
+  - "De nouvelles variantes sont ajoutées par d'autres, de l'extérieur : une interface ou un [[plugin]] s'y prête mieux"
+contexts: [frontend, backend, library]
+seenIn:
+  - where: React
+    how: "L'état d'un chargement, les actions d'un reducer : `{ type: \"added\", item }`."
+  - where: TanStack Query
+    how: "Le résultat d'une requête porte un champ `status`, et le tester précise le type de `data` et `error`."
+  - where: Autres langages
+    how: "Les `enum` de Rust, les interfaces `sealed` de Java avec des records, les unions de dataclasses en Python."
+tradeoffs:
+  readability: 5
+  testability: 5
+  flexibility: 3
+  simplicity: 4
+related:
+  - { id: exhaustive-checks, rel: combined-with, note: "la technique qui fait échouer la compilation quand un cas manque" }
+  - { id: state, rel: alternative, note: "une classe par état, avec son comportement ; ici, une forme par état, et le comportement dans des fonctions" }
+  - { id: visitor, rel: alternative, note: "ajouter des opérations sur des formes connues, sans la mécanique du Visitor" }
+  - { id: sealed-interfaces, rel: alternative, note: "la même idée en Java" }
+  - { id: result-type, rel: specializes, note: "le cas le plus courant : réussite ou échec" }
+  - { id: solid-ocp, rel: confused-with, note: "ajouter une forme oblige à modifier chaque `switch` : c'est voulu, le compilateur en donne la liste" }
+sources: [typescript-narrowing, minsky-effective-ml, python-typing-exhaustiveness]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : l'écran qui charge et qui échoue en même temps
+
+La recherche de chambres affiche un chargement, une liste, ou une erreur. Première version :
+
+```ts title="room-search.ts"
+type RoomSearch = {
+  isLoading: boolean;
+  error?: string;
+  rooms?: string[];
+};
+```
+
+Ce type autorise huit combinaisons, alors que l'écran n'a que quatre états. Que faut-il afficher si `isLoading` est vrai **et** que `error` est rempli ? On l'apprendra le jour où une seconde recherche partira sans effacer l'erreur de la première.
+
+## La solution : une forme par état
+
+Yaron Minsky a résumé le principe en une phrase, souvent citée : **rendre impossibles à représenter les états illégaux** (*make illegal states unrepresentable*).
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="room-search.ts"
+export type RoomSearch =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "success"; rooms: string[] }
+  | { status: "error"; message: string };
+
+export function describe(search: RoomSearch): string {
+  switch (search.status) {
+    case "idle":
+      return "Choisissez vos dates";
+    case "loading":
+      return "Recherche en cours…";
+    case "success": // ici, `rooms` existe, et `message` n'existe pas
+      return `${search.rooms.length} chambre(s) libre(s)`;
+    case "error":
+      return `Recherche impossible : ${search.message}`;
+    default:
+      return assertNever(search);
+  }
+}
+
+/** N'accepte aucun type : l'appel ne compile que si tous les cas sont traités au-dessus. */
+function assertNever(value: never): never {
+  throw new Error(`cas non traité : ${JSON.stringify(value)}`);
+}
+```
+
+Le champ commun, `status`, est le **discriminant**. Le tester suffit à TypeScript pour savoir quels champs existent.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="RoomSearch.java"
+public sealed interface RoomSearch {
+    record Idle() implements RoomSearch {}
+
+    record Loading() implements RoomSearch {}
+
+    record Success(List<String> rooms) implements RoomSearch {}
+
+    record Failure(String message) implements RoomSearch {}
+
+    static String describe(RoomSearch search) {
+        return switch (search) { // sans `default` : un cas oublié ne compile pas
+            case Idle() -> "Choisissez vos dates";
+            case Loading() -> "Recherche en cours…";
+            case Success(var rooms) -> rooms.size() + " chambre(s) libre(s)";
+            case Failure(var message) -> "Recherche impossible : " + message;
+        };
+    }
+}
+```
+
+Le mot-clé `sealed` donne au compilateur la liste complète des formes.
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="room_search.py"
+from dataclasses import dataclass
+from typing import assert_never
+
+
+@dataclass(frozen=True)
+class Idle: ...
+
+
+@dataclass(frozen=True)
+class Loading: ...
+
+
+@dataclass(frozen=True)
+class Success:
+    rooms: list[str]
+
+
+@dataclass(frozen=True)
+class Failure:
+    message: str
+
+
+type RoomSearch = Idle | Loading | Success | Failure
+
+
+def describe(search: RoomSearch) -> str:
+    match search:
+        case Idle():
+            return "Choisissez vos dates"
+        case Loading():
+            return "Recherche en cours…"
+        case Success(rooms):
+            return f"{len(rooms)} chambre(s) libre(s)"
+        case Failure(message):
+            return f"Recherche impossible : {message}"
+        case _:
+            assert_never(search)  # vérifié par mypy ou pyright
+```
+
+Le discriminant est la classe elle-même. Sans vérificateur de types, un cas oublié ne se voit qu'à l'exécution.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="room_search.rs"
+pub enum RoomSearch {
+    Idle,
+    Loading,
+    Success { rooms: Vec<String> },
+    Failure { message: String },
+}
+
+pub fn describe(search: &RoomSearch) -> String {
+    match search {
+        RoomSearch::Idle => "Choisissez vos dates".into(),
+        RoomSearch::Loading => "Recherche en cours…".into(),
+        RoomSearch::Success { rooms } => format!("{} chambre(s) libre(s)", rooms.len()),
+        RoomSearch::Failure { message } => format!("Recherche impossible : {message}"),
+    }
+}
+```
+
+C'est une construction de base du langage : `Option` et `Result` sont des `enum`, et un `match` incomplet ne compile pas.
+
+</TabItem>
+</Tabs>
+
+## Le vrai bénéfice : ajouter un cas
+
+On ajoute `{ status: "partial"; rooms: string[]; failedHotels: string[] }`. Avec des booléens, il faut deviner où le traiter. Ici, **chaque `switch` terminé par `assertNever` cesse de compiler** : le compilateur donne la liste des endroits à compléter.
+
+C'est l'inverse d'une hiérarchie de classes :
+
+| | Union discriminée | Classes et polymorphisme |
+|---|---|---|
+| Ajouter une **opération** | facile : une fonction de plus | difficile : une méthode dans chaque classe |
+| Ajouter une **forme** | il faut compléter chaque fonction | facile : une classe de plus |
+| Convient quand | les formes sont stables et connues | les formes viennent de partout |
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : les états impossibles ne s'écrivent plus ; les bonnes données au bon moment, sans `!` ni `?.` ; des oublis signalés à la compilation.
+- **Payé** : un peu plus de types à écrire ; ajouter une forme touche plusieurs fichiers.
+- **Limite** : en TypeScript, rien n'existe à l'exécution. Une réponse JSON annoncée comme `RoomSearch` peut contenir n'importe quoi : il faut la valider à l'entrée, par exemple avec zod.
+
+## Pièges courants
+
+- **Le `default` qui avale tout.** `default: return ""` fait disparaître l'avertissement, et avec lui tout l'intérêt. Y mettre `assertNever`.
+- **Un discriminant trop large.** `status: string` ne distingue rien. Il faut des valeurs littérales, et `as const` si l'objet est construit à part.
+- **Les champs facultatifs partout.** `{ status: "error"; rooms?: string[] }` réintroduit ce qu'on voulait éviter. Chaque forme n'a que ses champs, obligatoires.
+- **Deux champs pour la même information.** Garder `isLoading` à côté de `status` : ils finiront par se contredire.
+- **Une union pour tout.** Trente formes dans un même type, c'est souvent plusieurs sujets mélangés. Les séparer.

@@ -1,0 +1,128 @@
+---
+title: Static Factory Methods
+description: "A static method, carried by the class, that returns an object of that class, offered instead of a public constructor or alongside it."
+aka: [Named constructor]
+tldr: "`Temperature.ofCelsius(21)` instead of `new Temperature(21)`. The method has a name, so the call can be read; it can check, convert, reuse an existing object or return another class. `List.of`, `LocalDate.parse` and `Integer.valueOf` all have this form. Not to be confused with [[factory-method]], the GoF pattern."
+signals:
+  - "Two constructors that would take the same types: `new Temperature(double)` in Celsius, or in Fahrenheit?"
+  - "A `new Report(true, false, null)` that nobody can read"
+  - "You keep creating identical, immutable objects"
+useWhen:
+  - "There are several ways to create the object, and each one deserves a name"
+  - "Creation validates, converts or parses text"
+  - "You want to hide the concrete class, or reuse instances"
+avoidWhen:
+  - "There is one obvious constructor and no rule: `new Point(x, y)` or a record is enough"
+  - "Many parameters are optional: a [[builder]] reads better"
+  - "The class is meant to be extended: with only private constructors, it cannot be"
+seenIn:
+  - where: Java collections
+    how: "`List.of(...)`, `Map.of(...)`: they create unmodifiable collections whose actual class stays hidden."
+  - where: "`java.time`"
+    how: "A naming convention: `of` checks the parameters, `from` converts, `parse` reads text. No public constructor."
+  - where: Other languages
+    how: "`Vec::with_capacity` in Rust, `datetime.fromisoformat` in Python, `Array.from` in JavaScript: the same idea."
+notes:
+  factory-method: "the GoF's Factory Method is a method that subclasses override; this one is static"
+  builder: "when there are many parameters, or optional ones"
+  singleton: "the method can always return the same object"
+  value-object: "a value is created by a method that rejects invalid data"
+  records: "a record keeps its public constructor; you add named methods to it"
+translationOf: "3f418498dc2f"
+---
+import Tradeoffs from '../../../../../components/Tradeoffs.astro';
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: 70 degrees, but which ones?
+
+A hotel chain controls the heating in its rooms. European sensors send degrees Celsius, American ones send Fahrenheit. Two constructors would be handy, but they would have the **same signature**, and Java does not allow it:
+
+```java title="Temperature.java"
+public Temperature(double celsius) { … }
+public Temperature(double fahrenheit) { … } // error: constructor already defined
+```
+
+So there is only one constructor, and someone ends up writing `new Temperature(70)` for a room in New York. The code compiles, and the heating aims for 70 °C.
+
+## The solution: give creation a name
+
+```java title="Temperature.java"
+public final class Temperature {
+    private static final Temperature FROST_PROTECTION = new Temperature(7);
+
+    private final double celsius;
+
+    private Temperature(double celsius) { // private: you have to go through a name
+        if (celsius < -273.15) throw new IllegalArgumentException("below absolute zero: " + celsius);
+        this.celsius = celsius;
+    }
+
+    public static Temperature ofCelsius(double degrees) {
+        return new Temperature(degrees);
+    }
+
+    public static Temperature ofFahrenheit(double degrees) {
+        return new Temperature((degrees - 32) * 5 / 9);
+    }
+
+    /** Reads “21C” or “70F”, the format used by the sensors. */
+    public static Temperature parse(String text) {
+        double degrees = Double.parseDouble(text.substring(0, text.length() - 1));
+        return switch (text.charAt(text.length() - 1)) {
+            case 'C' -> ofCelsius(degrees);
+            case 'F' -> ofFahrenheit(degrees);
+            default -> throw new IllegalArgumentException("unknown unit: " + text);
+        };
+    }
+
+    public static Temperature frostProtection() {
+        return FROST_PROTECTION; // always the same object: it is immutable
+    }
+
+    public double celsius() {
+        return celsius;
+    }
+}
+```
+
+`Temperature.ofFahrenheit(70)` leaves no doubt, and the private constructor forces everyone to use a name.
+
+Joshua Bloch makes it the very first item of *Effective Java*: consider static factory methods instead of constructors.
+
+## What a constructor cannot do
+
+| | Constructor | Static method |
+|---|---|---|
+| Name | that of the class, always | the one you choose |
+| Several with the same types | impossible | `ofCelsius`, `ofFahrenheit` |
+| Return an existing object | no: `new` always creates one | yes |
+| Return another class | no | yes, a subclass or a hidden implementation |
+
+The standard library relies on it: the documentation of `Integer.valueOf` recommends it over the constructor because it caches frequently requested values, and will **always** cache those from −128 to 127.
+
+## The names people expect
+
+Sticking to the usual names saves everyone a trip to the documentation:
+
+| Name | What people expect | Example |
+|---|---|---|
+| `of` | puts parameters together, checking them | `LocalDate.of(2026, 7, 14)` |
+| `from` | converts from another type, possibly losing information | `LocalDate.from(dateTime)` |
+| `parse` | reads text | `LocalDate.parse("2026-07-14")` |
+| `valueOf` | converts a value, often with a cache | `Integer.valueOf(42)` |
+
+## Trade-offs
+
+<Tradeoffs />
+
+- **Gained**: calls you can read; objects that are always valid; freedom to change how objects are created without touching the callers.
+- **Paid**: these methods stand out less than constructors in the documentation; the class can no longer be extended if all its constructors are private.
+- **Limit**: with four optional parameters, you would need sixteen methods to cover every case. That is when a <Ref id="builder" /> helps.
+
+## Common pitfalls
+
+- **Leaving the constructor public next to them.** `new Temperature(70)` is still possible, and so is the confusion. Make it private.
+- **A name that lies.** `getInstance()` suggests a shared object, `create()` a new one. If the method does the opposite, bugs will follow.
+- **Comparing with `==`.** `Integer.valueOf(127) == Integer.valueOf(127)` is true thanks to the cache. Above 127, it is no longer guaranteed. Always use `equals`.
+- **Creation that does too much.** A `Guest.of(id)` that queries the database: nothing announces it. That is the job of a <Ref id="repository" />.
+- **Confusing it with the GoF pattern.** <Ref id="factory-method" /> lets **subclasses** decide; a static method cannot be overridden.

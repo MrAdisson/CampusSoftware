@@ -146,3 +146,29 @@ fn dto_depuis_reservation() {
     };
     assert_eq!(BookingResponse::from(&b), expected);
 }
+
+#[test]
+fn newtype_costs_nothing_and_hides_the_card_number() {
+    use super::newtype::{BookingId as Booking, CardNumber, GuestId, refund};
+    assert_eq!(size_of::<GuestId>(), size_of::<u32>());
+    assert!(refund(Booking(42), GuestId(7)).contains("42"));
+    let card = CardNumber::parse("4242 4242 4242 4242").unwrap();
+    assert_eq!(format!("{card:?}"), "CardNumber(**** 4242)");
+    assert!(CardNumber::parse("4242").is_err());
+    assert!(CardNumber::parse("4242 4242 4242 424x").is_err());
+}
+
+#[test]
+fn discriminated_union_gives_each_state_its_own_data() {
+    use super::discriminated_unions::{RoomSearch, describe};
+    let found = RoomSearch::Success {
+        rooms: vec!["204".into(), "310".into()],
+    };
+    assert!(describe(&found).starts_with('2'));
+    assert!(
+        describe(&RoomSearch::Failure {
+            message: "timeout".into()
+        })
+        .contains("timeout")
+    );
+}

@@ -1,0 +1,137 @@
+---
+title: Newtype
+description: "Un type à part entière qui n'enveloppe qu'une seule valeur existante, pour lui donner un sens que le compilateur vérifie : `GuestId(42)` n'est plus un nombre quelconque."
+aka: [Type enveloppe, Tuple struct à un champ, Wrapper type]
+tldr: "`struct GuestId(u32);` et `struct BookingId(u32);` contiennent le même nombre, mais on ne peut plus donner l'un à la place de l'autre : le programme ne compile pas. On y attache des règles (un numéro de carte toujours valide) ou l'on masque des données (ne jamais l'afficher dans les journaux). Sans coût à l'exécution en Rust, au prix d'un peu de code répétitif."
+signals:
+  - "Une fonction qui prend deux ou trois `u32` ou `String` à la suite, qu'on peut inverser sans erreur"
+  - "Des unités mélangées : mètres et pieds, centimes et euros, secondes et millisecondes"
+  - "La même vérification (« est-ce un e-mail valide ? ») répétée dans plusieurs fonctions"
+useWhen:
+  - "Deux valeurs de même type ne doivent jamais être confondues : identifiants, unités"
+  - "Une valeur a une règle : la vérifier une fois, à la création"
+  - "Il faut contrôler ce qu'on montre : mots de passe, numéros de carte"
+  - "On veut implémenter un trait externe pour un type externe"
+avoidWhen:
+  - "Une valeur locale, utilisée sur trois lignes : l'enveloppe gêne plus qu'elle n'aide"
+  - "Un simple raccourci d'écriture : `type Rooms = Vec<Room>` suffit, mais ne protège de rien"
+contexts: [backend, library]
+seenIn:
+  - where: Bibliothèque standard de Rust
+    how: "`Wrapping(u32)` change l'arithmétique, `Reverse(x)` inverse l'ordre de tri : le même contenu, un autre comportement."
+  - where: Recommandations d'API Rust
+    how: "La règle C-NEWTYPE : des newtypes pour distinguer statiquement deux interprétations d'un même type, comme des miles et des kilomètres."
+  - where: Autres langages
+    how: "Les *branded types* en TypeScript, un record à un champ en Java, `typing.NewType` en Python."
+tradeoffs:
+  readability: 5
+  simplicity: 4
+  performance: 5
+  boilerplate: 2
+related:
+  - { id: value-object, rel: specializes, note: "un objet-valeur réduit à un seul champ ; l'idée vient du langage plutôt que du métier" }
+  - { id: branded-types, rel: alternative, note: "la même protection en TypeScript, où elle n'existe que pour le compilateur" }
+  - { id: from-into, rel: combined-with, note: "pour convertir proprement entre l'enveloppe et son contenu" }
+  - { id: extension-traits, rel: alternative, note: "pour ajouter des méthodes à un type externe sans l'envelopper" }
+  - { id: records, rel: confused-with, note: "un record Java à un champ joue ce rôle, mais crée un objet à l'exécution" }
+sources: [rust-patterns-newtype, rust-api-guidelines-newtype, rust-book-newtype]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : deux nombres inversés
+
+Une fonction rembourse une réservation à un client :
+
+```rust title="refund.rs"
+fn refund(booking: u32, guest: u32) { /* … */ }
+
+refund(guest_id, booking_id); // compile, et rembourse la mauvaise personne
+```
+
+Les deux sont des `u32`. Ni le compilateur, ni une relecture rapide ne voient l'inversion.
+
+## La solution : un type par sens
+
+```rust title="newtypes.rs"
+use std::fmt;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct BookingId(pub u32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct GuestId(pub u32);
+
+pub fn refund(booking: BookingId, guest: GuestId) -> String {
+    format!("réservation {} remboursée au client {}", booking.0, guest.0)
+}
+
+/// Un numéro de carte : toujours valide, jamais affiché en entier.
+#[derive(Clone, PartialEq, Eq)]
+pub struct CardNumber(String); // champ privé : on passe par `parse`
+
+impl CardNumber {
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let digits: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+        let valid = (12..=19).contains(&digits.len()) && digits.chars().all(|c| c.is_ascii_digit());
+        if valid {
+            Ok(Self(digits))
+        } else {
+            Err("numéro de carte invalide".into())
+        }
+    }
+}
+
+impl fmt::Debug for CardNumber {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "CardNumber(**** {})", &self.0[self.0.len() - 4..])
+    }
+}
+```
+
+Trois usages dans ce fichier :
+
+1. **Distinguer.** `refund(guest, booking)` ne compile plus : le type attendu est `BookingId`.
+2. **Garantir.** Avoir un `CardNumber` en main prouve que le numéro a été vérifié. Les autres fonctions n'ont plus à le refaire.
+3. **Masquer.** `println!("{card:?}")` affiche `CardNumber(**** 4242)`. Le numéro complet ne peut pas fuir dans un journal par accident.
+
+Et cela ne coûte **rien à l'exécution** : `GuestId` occupe exactement la place d'un `u32`.
+
+## Le quatrième usage : la règle de l'orphelin
+
+Rust interdit d'implémenter un trait externe pour un type externe, par exemple `Display` pour `Vec<String>` : c'est la « règle de l'orphelin ». Envelopper le type en fait un type **à vous**, et lève l'interdiction :
+
+```rust title="guest_list.rs"
+struct GuestList(Vec<String>);
+
+impl std::fmt::Display for GuestList {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0.join(", "))
+    }
+}
+```
+
+## Dans les autres langages
+
+| Langage | Forme | Protège |
+|---|---|---|
+| **Rust** | `struct GuestId(u32);` | à la compilation, sans coût |
+| **TypeScript** | <Ref id="branded-types" /> | à la compilation ; à l'exécution, c'est un nombre ordinaire |
+| **Java** | `record GuestId(int value) {}` | à la compilation ; un objet est créé |
+| **Python** | `GuestId = NewType("GuestId", int)` | seulement si mypy ou pyright tourne |
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : des erreurs d'inversion impossibles ; des signatures qui se lisent seules ; la liberté de changer le type interne plus tard, si le champ est privé.
+- **Payé** : il n'y a pas d'aide particulière du langage. Chaque méthode et chaque trait du type d'origine qu'on veut garder doit être réécrit ou dérivé.
+- **Limite** : le type dit ce que la valeur **est**, pas qu'elle existe. Un `GuestId(999)` bien formé peut ne correspondre à personne.
+
+## Pièges courants
+
+- **L'alias pris pour un type.** `type GuestId = u32;` ne crée **aucun** nouveau type : on peut toujours inverser les deux. Il faut `struct`.
+- **Le champ public sur un type qui a une règle.** `CardNumber(pub String)` laisse n'importe qui construire un numéro invalide. Public pour un simple identifiant, privé dès qu'il y a une vérification.
+- **`Deref` pour éviter d'écrire des méthodes.** L'enveloppe se comporte alors comme son contenu presque partout, et la protection s'évapore.
+- **Dériver `Debug` sur une donnée sensible.** Le journal affichera le mot de passe. L'écrire à la main, comme ci-dessus.
+- **Déballer trop tôt.** `let id = guest.0;` au début de la fonction, et l'on se retrouve avec des nombres nus. Garder le type jusqu'au bout.

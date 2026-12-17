@@ -1,0 +1,154 @@
+---
+title: Active Record
+description: "An object that represents one row of a table, knows how to load and save itself, and also carries the business logic that concerns that row."
+aka: []
+tldr: "`room.save()`, `Room.find(204)`, `room.needs_cleaning()`: one class per table, one object per row, and everything in the same place. It is the fastest way to build an application whose model looks like its database. When the rules get complicated and drift away from the tables, that direct link gets in the way."
+signals:
+  - "A management application: forms, lists, and few rules"
+  - "The objects you handle match the tables one to one"
+  - "You write a repository and a converter for each table, and all they do is copy fields"
+useWhen:
+  - "The business model and the database schema look alike"
+  - "The rules fit in a few methods per object"
+  - "You use a framework built around it: Rails, Laravel, Django"
+avoidWhen:
+  - "Rich rules span several objects: a [[domain-model|domain model]] kept apart from the database suits them better"
+  - "The database already exists, with a schema far from the business concepts"
+  - "You want to test the rules without a database"
+seenIn:
+  - where: Ruby on Rails
+    how: "The library is called `ActiveRecord`, and its guide quotes Fowler's definition."
+  - where: Django
+    how: "Django's design philosophies say that models follow Fowler's Active Record pattern, to bring data and logic together."
+  - where: Laravel (PHP)
+    how: "Eloquent: `$room->save()`, `Room::find(204)`."
+notes:
+  data-mapper: "a separate component deals with the database: the business object knows nothing about it"
+  repository: "objects are reached through a collection, not through the object itself"
+  domain-model: "when the rules drift away from the tables, the business is separated from persistence"
+  transaction-script: "short scripts that work on active records: a simple and common pair"
+  solid-srp: "the object has two reasons to change, the rules and the schema: a deliberate choice, as long as they change together"
+translationOf: "ee2aaa70846c"
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../../components/Tradeoffs.astro';
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: keeping track of rooms
+
+A hotel wants a small housekeeping tool: the list of rooms, their state, the date they were last cleaned. One table, a few screens, two or three rules. Writing an entity, a repository interface, its implementation and a converter for a single table would mostly be copying.
+
+## The solution: the row can do everything
+
+Fowler (*PoEAA*) defines it as “an object that **wraps a row** in a database table or view, **encapsulates the database access**, and **adds domain logic** on that data”. It uses, he says, “the most obvious approach, putting data access logic in the domain object”.
+
+<div class="pseudo">
+
+The essentials, in pseudocode
+
+```pseudo
+class Room                         // one class = one table
+    number, state, cleanedOn       // one object = one row
+
+    static find(number)            // read
+    save()                         // insert or update
+    delete()
+
+    needsCleaning(today)           // the business logic
+        return state = vacated or cleanedOn < today - 3 d
+```
+
+</div>
+
+## Code
+
+<Tabs syncKey="lang">
+<TabItem label="Python">
+
+```python title="room.py"
+import sqlite3
+from dataclasses import dataclass
+from datetime import date, timedelta
+from typing import ClassVar, Self
+
+
+@dataclass
+class Room:
+    number: int
+    state: str  # "occupied", "vacated" or "clean"
+    cleaned_on: date
+
+    db: ClassVar[sqlite3.Connection]  # shared by every room
+
+    @classmethod
+    def find(cls, number: int) -> Self | None:
+        row = cls.db.execute("SELECT * FROM rooms WHERE number = ?", (number,)).fetchone()
+        return cls(row[0], row[1], date.fromisoformat(row[2])) if row else None
+
+    def save(self) -> None:
+        with self.db:
+            self.db.execute(
+                "INSERT INTO rooms VALUES (?, ?, ?) ON CONFLICT (number) "
+                "DO UPDATE SET state = excluded.state, cleaned_on = excluded.cleaned_on",
+                (self.number, self.state, self.cleaned_on.isoformat()),
+            )
+
+    def needs_cleaning(self, today: date) -> bool:
+        return self.state == "vacated" or today - self.cleaned_on > timedelta(days=3)
+
+    def mark_clean(self, today: date) -> None:
+        self.state, self.cleaned_on = "clean", today
+        self.save()
+```
+
+The handwritten version shows the mechanism. Django provides the equivalent of `find` and `save`: `Room.objects.get(number=204)`, `room.save()`.
+
+</TabItem>
+<TabItem label="Ruby (Rails)">
+
+```ruby title="app/models/room.rb"
+class Room < ApplicationRecord
+  def needs_cleaning?(today = Date.current)
+    state == "vacated" || cleaned_on < today - 3.days
+  end
+
+  def mark_clean!
+    update!(state: "clean", cleaned_on: Date.current)
+  end
+end
+
+# Room.find_by(number: 204)&.mark_clean!
+```
+
+Rails reads the columns from the database: the class only contains the rules.
+
+</TabItem>
+</Tabs>
+
+Note the `db` connection, **shared by the whole class**. It is what makes the usage so short, and also what makes the rules hard to test without a database.
+
+## Active Record or Data Mapper?
+
+| | Active Record | <Ref id="data-mapper" /> |
+|---|---|---|
+| Who saves? | the object itself: `room.save()` | a separate component: `session.add(room)` |
+| The object knows the database | yes | no |
+| One object corresponds to | one row | whatever you want: several tables, part of a table |
+| Testing a rule | often with a database | with plain objects |
+| Examples | Rails, Django, Eloquent | Hibernate, SQLAlchemy, Doctrine |
+
+## Trade-offs
+
+<Tradeoffs />
+
+- **Gained**: very little code; a single place to open to understand a table; management screens built in a few hours.
+- **Paid**: business objects depend on the database; changing a column changes the object, and everyone who uses it.
+- **Limit**: it shows when a rule involves several objects, or when a business concept no longer matches a table.
+
+## Common pitfalls
+
+- **One query per row.** `for booking in bookings: print(booking.guest.name)` runs one query per guest, and nothing shows it. Ask for the related data in one go (`includes` in Rails, `select_related` in Django).
+- **Logic in hooks.** An `after_save` sends an email: from then on, you cannot fix a piece of data without writing to a customer. Call outside effects explicitly.
+- **The 2,000-line model.** Everything about the customer ends up in `Guest`. Extract <Ref id="value-object">values</Ref> and services when a group of methods stands apart.
+- **`save()` called from everywhere.** Ten places change `state` directly, and the cleaning rule is bypassed. Expose methods that carry the intent (`mark_clean`), not the fields.
+- **Returning it as is from the API.** Every new column becomes public. Go through a <Ref id="dto" />.

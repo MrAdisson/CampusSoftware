@@ -2079,6 +2079,7 @@ rust-book-newtype:
   author: The Rust Programming Language
   url: https://doc.rust-lang.org/book/ch20-03-advanced-types.html
   type: doc
+  noteEn: "Newtypes for type safety and abstraction"
 hibernate-equals-hashcode:
   title: "Implementing equals() and hashCode() (Hibernate ORM User Guide)"
   author: Hibernate
@@ -2739,3 +2740,76 @@ dhh-majestic-monolith:
   type: article
   note: Les microservices conviennent à la forme des très grandes organisations
   noteEn: "Microservices fit “the organizational shape of very large corporations”"
+fowler-active-record:
+  title: Active Record
+  author: Martin Fowler
+  year: 2002
+  url: https://martinfowler.com/eaaCatalog/activeRecord.html
+  type: doc
+  origin: true
+  note: « An object that wraps a row in a database table or view… »
+  noteEn: "“An object that wraps a row in a database table or view…”"
+rails-active-record-basics:
+  title: Active Record Basics (Rails Guides)
+  author: Ruby on Rails
+  url: https://guides.rubyonrails.org/active_record_basics.html
+  type: doc
+  note: Cite la définition de Fowler
+  noteEn: "Quotes Fowler's definition"
+java-time-naming:
+  title: "The Java Tutorials, Date Time: Method Naming Conventions"
+  author: Oracle
+  url: https://docs.oracle.com/javase/tutorial/datetime/overview/naming.html
+  type: doc
+  note: Les préfixes of, from, parse
+  noteEn: "The of, from and parse prefixes"
+java-list-of:
+  title: "List (Java SE 21)"
+  author: Oracle
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/List.html
+  type: doc
+  note: List.of et List.copyOf, listes non modifiables
+  noteEn: "List.of and List.copyOf, unmodifiable lists"
+java-integer-valueof:
+  title: "Integer (Java SE 21)"
+  author: Oracle
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Integer.html
+  type: doc
+  note: valueOf garde toujours en cache les valeurs de -128 à 127
+  noteEn: "valueOf always caches values from -128 to 127"
+rust-patterns-newtype:
+  title: "Rust Design Patterns: Newtype"
+  author: rust-unofficial
+  url: https://rust-unofficial.github.io/patterns/patterns/behavioural/newtype.html
+  type: doc
+  note: Abstraction sans coût à l'exécution, au prix de code répétitif
+  noteEn: "A zero-cost abstraction, at the price of boilerplate"
+rust-api-guidelines-newtype:
+  title: "Rust API Guidelines: Type safety"
+  author: The Rust Project
+  url: https://rust-lang.github.io/api-guidelines/type-safety.html
+  type: doc
+  note: Règle C-NEWTYPE
+  noteEn: "Rule C-NEWTYPE"
+typescript-narrowing:
+  title: "TypeScript Handbook: Narrowing"
+  author: Microsoft
+  url: https://www.typescriptlang.org/docs/handbook/2/narrowing.html
+  type: doc
+  note: Unions discriminées et vérification d'exhaustivité avec never
+  noteEn: "Discriminated unions and exhaustiveness checking with never"
+minsky-effective-ml:
+  title: Effective ML Revisited
+  author: Yaron Minsky (Jane Street)
+  year: 2011
+  url: https://blog.janestreet.com/effective-ml-revisited/
+  type: article
+  note: « Make illegal states unrepresentable »
+  noteEn: "“Make illegal states unrepresentable”"
+python-typing-exhaustiveness:
+  title: Unreachable Code and Exhaustiveness Checking (Python typing)
+  author: Python Typing Community
+  url: https://typing.python.org/en/latest/guides/unreachable.html
+  type: doc
+  note: Never et assert_never
+  noteEn: "Never and assert_never"
