@@ -528,6 +528,20 @@
       "prepend": "package snippets.static_factory;"
     },
     {
+      "fiche": "patterns/idioms-java/records",
+      "lang": "java",
+      "title": "DeliverySlot.java",
+      "to": "java/core/src/main/java/snippets/records/DeliverySlot.java",
+      "prepend": "package snippets.records;\n\nimport java.time.Duration;\nimport java.time.LocalDate;\nimport java.time.LocalTime;\nimport java.util.Objects;"
+    },
+    {
+      "fiche": "patterns/idioms-java/records",
+      "lang": "java",
+      "title": "Order.java",
+      "to": "java/core/src/main/java/snippets/records/Order.java",
+      "prepend": "package snippets.records;\n\nimport java.util.List;"
+    },
+    {
       "fiche": "patterns/idioms-rust/newtype",
       "lang": "rust",
       "title": "newtypes.rs",

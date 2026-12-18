@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 115 / 275 | `████████░░░░░░░░░░░░` 42 % |
-| **Terminées (FR + EN, relues)** | 20 / 275 | `█░░░░░░░░░░░░░░░░░░░` 7 % |
+| **Écrites en français** | 116 / 275 | `████████░░░░░░░░░░░░` 42 % |
+| **Terminées (FR + EN, relues)** | 21 / 275 | `██░░░░░░░░░░░░░░░░░░` 8 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -16,7 +16,7 @@
 | 0 · Fondamentaux | 19 | 0 | 19 | 0 |
 | 1 · Système | 74 | 47 | 15 | 12 |
 | 2 · Application | 13 | 0 | 13 | 0 |
-| 3 · Code | 101 | 49 | 47 | 5 |
+| 3 · Code | 101 | 48 | 47 | 6 |
 | 4 · Interface et UX | 41 | 41 | 0 | 0 |
 | 5 · Applications IA | 21 | 21 | 0 | 0 |
 | 6 · Décider et documenter | 6 | 2 | 1 | 3 |
@@ -37,13 +37,13 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Strategy](../site/src/content/docs/patterns/gof-behavioral/strategy.mdx) · cité par 17
 - [ ] [Microservices](../site/src/content/docs/system/styles/microservices.mdx) · cité par 16
 - [ ] [Dependency Injection](../site/src/content/docs/patterns/modern/dependency-injection.mdx) · cité par 15
+- [ ] [Value Object](../site/src/content/docs/patterns/ddd/value-object.mdx) · cité par 14
+- [ ] [Data Transfer Object](../site/src/content/docs/patterns/enterprise/dto.mdx) · cité par 14
 - [ ] [Idempotency](../site/src/content/docs/fundamentals/distributed/idempotency.mdx) · cité par 13
 - [ ] [Coupling & Cohesion](../site/src/content/docs/fundamentals/principles/coupling-cohesion.mdx) · cité par 13
-- [ ] [Value Object](../site/src/content/docs/patterns/ddd/value-object.mdx) · cité par 13
-- [ ] [Data Transfer Object](../site/src/content/docs/patterns/enterprise/dto.mdx) · cité par 13
+- [ ] [Entity](../site/src/content/docs/patterns/ddd/entity.mdx) · cité par 13
 - [ ] [Facade](../site/src/content/docs/patterns/gof-structural/facade.mdx) · cité par 13
 - [ ] [Bounded Context](../site/src/content/docs/app/organization/bounded-context.mdx) · cité par 12
-- [ ] [Entity](../site/src/content/docs/patterns/ddd/entity.mdx) · cité par 12
 - [ ] [Transactional Outbox](../site/src/content/docs/system/data/transactional-outbox.mdx) · cité par 12
 - [ ] [Modular Monolith](../site/src/content/docs/system/styles/modular-monolith.mdx) · cité par 12
 - [ ] [Clean Architecture](../site/src/content/docs/app/styles/clean.mdx) · cité par 11
@@ -135,14 +135,14 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (160)
+## À écrire (159)
 
-### Essentiel (39)
+### Essentiel (38)
 
-- [ ] Records · Code › Idiomes Java · cité par 2
 - [ ] From / Into conversions · Code › Idiomes Rust · cité par 2
 - [ ] The Twelve-Factor App · Système › Déploiement et exploitation · cité par 2
 - [ ] Undo over Confirmation · Interface et UX › Patterns d'interaction · cité par 2
+- [ ] Dataclasses · Code › Idiomes Python · cité par 1
 - [ ] Result / Either · Code › Modernes et transverses · cité par 1
 - [ ] Feature Flags · Système › Déploiement et exploitation · cité par 1
 - [ ] Federated Identity (OAuth 2 / OIDC) · Système › Sécurité · cité par 1
@@ -161,7 +161,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Thread Pool · Code › Concurrence · cité par 0
 - [ ] Try-with-resources · Code › Idiomes Java · cité par 0
 - [ ] Context Managers · Code › Idiomes Python · cité par 0
-- [ ] Dataclasses · Code › Idiomes Python · cité par 0
 - [ ] Decorators (Python) · Code › Idiomes Python · cité par 0
 - [ ] RAII Guards · Code › Idiomes Rust · cité par 0
 - [ ] Rate Limiting & Throttling · Système › Résilience · cité par 0
@@ -309,12 +308,13 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (20)
+## Terminées (21)
 
 - [x] [Architecture Decision Record (ADR)](../site/src/content/docs/decide/method/adr.mdx)
 - [x] [C4 Model](../site/src/content/docs/decide/method/c4-model.mdx)
 - [x] [Trade-off Analysis](../site/src/content/docs/decide/method/tradeoff-analysis.mdx)
 - [x] [Active Record](../site/src/content/docs/patterns/enterprise/active-record.mdx)
+- [x] [Records](../site/src/content/docs/patterns/idioms-java/records.mdx)
 - [x] [Static Factory Methods](../site/src/content/docs/patterns/idioms-java/static-factory.mdx)
 - [x] [Newtype](../site/src/content/docs/patterns/idioms-rust/newtype.mdx)
 - [x] [Discriminated Unions](../site/src/content/docs/patterns/idioms-ts/discriminated-unions.mdx)

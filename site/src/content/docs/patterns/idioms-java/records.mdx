@@ -1,0 +1,141 @@
+---
+title: Records
+description: "Une classe Java réduite à ses données : on déclare les champs une fois, le compilateur écrit le constructeur, les accesseurs, equals, hashCode et toString."
+aka: [Record classes, Classes record, Enregistrements]
+tldr: "`record DeliverySlot(LocalDate day, LocalTime start, LocalTime end) {}` : une ligne, et Java fournit les champs `private final`, le constructeur, les accesseurs `day()`, `start()`, `end()`, et un `equals` qui compare les valeurs. Un **constructeur compact** vérifie les données avant qu'elles soient affectées. Depuis Java 16. Un record est immuable, mais en surface seulement : une liste reçue doit être copiée."
+signals:
+  - "Une classe de 40 lignes pour porter trois valeurs, dont 35 générées par l'IDE"
+  - "Un champ ajouté, et un `equals` ou un `hashCode` qu'on a oublié de mettre à jour"
+  - "Des objets « immuables » qui ont pourtant des setters"
+  - "Un `Map.Entry` ou un tableau `Object[]` détourné pour renvoyer deux valeurs"
+useWhen:
+  - "Des valeurs qui se comparent par leur contenu : un créneau, une adresse, un montant ([[value-object]])"
+  - "Les données qui entrent et sortent d'une API ou d'un message ([[dto|DTO]])"
+  - "Les variantes d'un type fermé, avec une `sealed interface` ([[discriminated-unions]])"
+  - "Un résultat intermédiaire dans une méthode : un record local suffit"
+avoidWhen:
+  - "Une entité JPA : la spécification Jakarta Persistence interdit qu'un record soit une entité"
+  - "Un objet dont l'état change au fil du temps (un panier qu'on remplit, une connexion)"
+  - "Une classe qui doit cacher sa représentation : un record publie ses composants tels quels"
+contexts: [backend, library, mobile]
+seenIn:
+  - where: JDK 16
+    how: "Les records deviennent définitifs avec la JEP 395, après deux préversions en Java 14 et 15. Ils héritent tous de `java.lang.Record`."
+  - where: Jakarta Persistence 3.2
+    how: "Un record ne peut pas être une entité, mais il peut être une classe intégrée (`@Embeddable`) ou une clé primaire composite."
+  - where: Jackson
+    how: "La bibliothèque JSON lit et écrit les records depuis sa version 2.12."
+tradeoffs:
+  boilerplate: 5
+  readability: 5
+  simplicity: 5
+  flexibility: 2
+  evolvability: 3
+related:
+  - { id: value-object, rel: combined-with, note: "la façon la plus courte d'écrire un objet-valeur en Java" }
+  - { id: dto, rel: combined-with, note: "des données qui traversent une frontière, sans comportement" }
+  - { id: discriminated-unions, rel: combined-with, note: "une `sealed interface` dont chaque variante est un record" }
+  - { id: static-factory, rel: combined-with, note: "le constructeur reste public ; on ajoute des méthodes nommées pour les autres façons de créer" }
+  - { id: entity, rel: confused-with, note: "une entité garde son identité quand ses données changent ; deux records de mêmes valeurs sont égaux" }
+  - { id: dataclasses, rel: alternative, note: "l'équivalent Python, `@dataclass(frozen=True)`" }
+sources: [jep-395-records, java-record-api, java-records, jep-440-record-patterns, jakarta-persistence-3-2, jackson-records-2-12]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : trois valeurs, quarante lignes
+
+Une application de livraison de courses propose des créneaux : un jour, une heure de début, une heure de fin. En Java classique, la classe qui porte ces trois valeurs demande des champs `private final`, un constructeur, trois accesseurs, `equals`, `hashCode` et `toString`. L'IDE les écrit en un clic, mais il faut ensuite les **lire**, et penser à les mettre à jour quand un champ s'ajoute.
+
+La JEP 395, qui a introduit les records, part de ce constat : ce code répétitif cache l'intention, « je porte trois valeurs ». Son objectif affiché n'est pourtant pas d'écrire moins, mais de **modéliser des données comme des données**.
+
+## La solution : déclarer l'état, le reste en découle
+
+```java title="DeliverySlot.java"
+public record DeliverySlot(LocalDate day, LocalTime start, LocalTime end) {
+
+    public DeliverySlot { // constructeur compact : vérifie, puis Java affecte les champs
+        Objects.requireNonNull(day, "day");
+        Objects.requireNonNull(start, "start");
+        Objects.requireNonNull(end, "end");
+        if (!start.isBefore(end)) {
+            throw new IllegalArgumentException("le créneau finit avant de commencer : " + start + "-" + end);
+        }
+    }
+
+    public Duration length() {
+        return Duration.between(start, end);
+    }
+
+    public boolean overlaps(DeliverySlot other) {
+        return day.equals(other.day) && start.isBefore(other.end) && other.start.isBefore(end);
+    }
+
+    public DeliverySlot withEnd(LocalTime newEnd) { // pas de setter : on crée une copie
+        return new DeliverySlot(day, start, newEnd);
+    }
+}
+```
+
+L'en-tête `(LocalDate day, LocalTime start, LocalTime end)` liste les **composants**. Pour chacun, le compilateur ajoute :
+
+| Généré | Ce qu'il fait |
+|---|---|
+| un champ `private final` | garde la valeur, sans possibilité de la changer |
+| un accesseur `start()` | la renvoie ; pas de préfixe `get` |
+| le constructeur canonique | reçoit les composants dans l'ordre de l'en-tête et les affecte |
+| `equals` et `hashCode` | deux créneaux de même type et de mêmes valeurs sont égaux |
+| `toString` | `DeliverySlot[day=2026-03-02, start=18:00, end=20:00]` |
+
+Le **constructeur compact** n'a pas de parenthèses : il reçoit les paramètres implicitement, les vérifie ou les normalise, et Java affecte les champs à la fin. Un créneau de 20 h à 18 h ne peut donc pas exister, et `withEnd` passe aussi par cette vérification.
+
+## Ce qu'un record ne peut pas faire
+
+Ces limites sont voulues : l'API d'un record doit découler de son seul en-tête.
+
+- **Pas d'héritage** : un record hérite implicitement de `java.lang.Record`, il ne peut pas en étendre un autre ; il est implicitement `final`, ne peut pas être abstrait.
+- **Pas d'autres champs d'instance** que ses composants. Les champs et méthodes `static` restent permis.
+- **Des interfaces, oui** : un record peut en implémenter, et faire partie d'une hiérarchie `sealed`.
+
+## Immuable, mais en surface
+
+La documentation de `java.lang.Record` le dit : un record est *shallowly immutable*, immuable en surface. Ses champs ne changent pas, mais l'objet qu'ils désignent, si.
+
+```java title="Order.java"
+public record Order(String customer, List<String> items) {
+
+    public Order {
+        items = List.copyOf(items); // sinon l'appelant garde la main sur la liste
+    }
+}
+```
+
+Sans cette copie, l'appelant qui a passé une `ArrayList` peut encore y ajouter un article, et la commande change sous ses pieds. `List.copyOf` renvoie une liste non modifiable : la commande devient vraiment immuable.
+
+## Décomposer un record
+
+Depuis Java 21 (JEP 440), un **motif de record** extrait les composants en même temps qu'il teste le type :
+
+```java
+if (value instanceof DeliverySlot(var day, var start, var end)) {
+    // day, start et end sont déjà des variables
+}
+```
+
+Associé à une `sealed interface`, il permet un `switch` qui traite chaque variante, et que le compilateur vérifie : voir <Ref id="discriminated-unions" />.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : une déclaration qui dit ce qu'elle porte ; `equals` et `hashCode` toujours à jour ; l'immuabilité par défaut.
+- **Payé** : la représentation **est** l'API. Renommer ou ajouter un composant change le constructeur et les accesseurs, donc les appelants.
+- **Limite** : pas d'héritage entre records, pas d'état caché. Pour un objet qui vit et change, une classe ordinaire.
+
+## Pièges courants
+
+- **Oublier la copie des collections.** Sans `List.copyOf`, le record n'est immuable qu'en surface.
+- **En faire une entité JPA.** Jakarta Persistence l'interdit : il faut une classe non `final` avec un constructeur sans paramètre. Un record convient en revanche comme classe `@Embeddable`, depuis la version 3.2.
+- **Valider ailleurs.** Une vérification placée dans une méthode `of` laisse passer `new DeliverySlot(...)`. Le constructeur compact est le seul passage obligé.
+- **Un tableau comme composant.** Le `equals` généré compare les tableaux par référence, pas par contenu. Préférer une `List`.
+- **Chercher `getStart()`.** Les accesseurs portent le nom du composant : `start()`. Un outil qui cherche des getters à la JavaBeans ne les trouve pas s'il ne connaît pas les records.

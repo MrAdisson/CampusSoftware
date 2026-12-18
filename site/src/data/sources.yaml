@@ -2109,6 +2109,31 @@ refactoring-guru-primitive-obsession:
   author: Refactoring.Guru (Alexander Shvets)
   url: https://refactoring.guru/smells/primitive-obsession
   type: doc
+jep-395-records:
+  title: "JEP 395: Records"
+  author: Gavin Bierman (OpenJDK)
+  year: 2021
+  url: https://openjdk.org/jeps/395
+  type: doc
+  origin: true
+  note: "« modeling data as data »"
+java-record-api:
+  title: "java.lang.Record (Java SE 21 API)"
+  author: Oracle
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Record.html
+  type: doc
+  note: "« A record class is a shallowly immutable, transparent carrier for a fixed set of values »"
+jep-440-record-patterns:
+  title: "JEP 440: Record Patterns"
+  author: Gavin Bierman (OpenJDK)
+  year: 2023
+  url: https://openjdk.org/jeps/440
+  type: doc
+jackson-records-2-12:
+  title: "Support for JDK 14 record types (Jackson 2.12.0), issue #2709"
+  author: FasterXML (GitHub)
+  url: https://github.com/FasterXML/jackson-databind/issues/2709
+  type: doc
 java-records:
   title: Record Classes (Java SE 21)
   author: Oracle
