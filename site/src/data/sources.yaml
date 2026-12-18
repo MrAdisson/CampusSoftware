@@ -2854,6 +2854,46 @@ rust-patterns-newtype:
   type: doc
   note: Abstraction sans coût à l'exécution, au prix de code répétitif
   noteEn: "A zero-cost abstraction, at the price of boilerplate"
+rust-std-from:
+  title: "Trait std::convert::From"
+  author: The Rust Project
+  url: https://doc.rust-lang.org/std/convert/trait.From.html
+  type: doc
+  origin: true
+  note: "« The From trait is intended for perfect conversions » : sûre, sans perte, même sens, évidente"
+  noteEn: "« The From trait is intended for perfect conversions »: infallible, lossless, value-preserving, obvious"
+rust-std-into:
+  title: "Trait std::convert::Into"
+  author: The Rust Project
+  url: https://doc.rust-lang.org/std/convert/trait.Into.html
+  type: doc
+rust-std-tryfrom:
+  title: "Trait std::convert::TryFrom"
+  author: The Rust Project
+  url: https://doc.rust-lang.org/std/convert/trait.TryFrom.html
+  type: doc
+rust-std-fromstr:
+  title: "Trait std::str::FromStr"
+  author: The Rust Project
+  url: https://doc.rust-lang.org/std/str/trait.FromStr.html
+  type: doc
+rust-api-guidelines-conversions:
+  title: "Rust API Guidelines: Interoperability"
+  author: The Rust Project
+  url: https://rust-lang.github.io/api-guidelines/interoperability.html
+  type: doc
+  note: Règle C-CONV-TRAITS
+  noteEn: "Rule C-CONV-TRAITS"
+rust-book-question-mark:
+  title: "Recoverable Errors with Result (The Rust Programming Language, ch. 9)"
+  author: Steve Klabnik, Carol Nichols & Chris Krycho
+  url: https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html
+  type: book
+rust-book-orphan-rule:
+  title: "Advanced Traits (The Rust Programming Language, ch. 20)"
+  author: Steve Klabnik, Carol Nichols & Chris Krycho
+  url: https://doc.rust-lang.org/book/ch20-02-advanced-traits.html
+  type: book
 rust-api-guidelines-newtype:
   title: "Rust API Guidelines: Type safety"
   author: The Rust Project

@@ -1,0 +1,178 @@
+---
+title: From / Into conversions
+description: "Rust's standard traits for converting a value of one type into another: From when the conversion always succeeds, TryFrom when it can fail. Into and TryInto follow from them."
+aka: [Conversion traits, From and Into, TryFrom and TryInto]
+tldr: "You implement `From<A> for B`, and get `a.into()` for free: the standard library provides `Into` for every type that has a `From`. `From` is reserved for **infallible** conversions (they cannot fail) that are lossless and obvious; if the conversion can fail, use `TryFrom`, which returns a `Result`. The `?` operator uses it to convert errors: a function can call three libraries and return a single error type."
+signals:
+  - "Hand-written `to_xxx()` or `make_xxx()` functions, each with a different name"
+  - "`map_err(|e| MyError::Parse(e))` repeated after every call"
+  - "A conversion that calls `panic!` or `unwrap()` when the value does not fit"
+  - "A function that requires a `String` and makes every caller write `.to_string()`"
+useWhen:
+  - "Converting between your types and those of the standard library or another crate"
+  - "Gathering several errors into a single error type, propagated with `?`"
+  - "Checking a value on its way into a [[newtype]]: `TryFrom`"
+  - "Accepting several types as a parameter: `impl Into<String>`"
+avoidWhen:
+  - "Several reasonable conversions exist (seconds or milliseconds?): a named method"
+  - "Reading text: that is the job of `FromStr`, called by `str::parse`"
+  - "Turning a value into human-readable text: that is the job of `Display`"
+seenIn:
+  - where: Rust standard library
+    how: "`String::from(\"…\")`, `i32::from(u16)`, `IpAddr::from(Ipv6Addr)`; the other way round, `u16::try_from(i32)` returns an error if the number does not fit."
+  - where: Rust API Guidelines
+    how: "Rule C-CONV-TRAITS: implement `From` and `TryFrom`, never `Into` or `TryInto`, which follow from them."
+  - where: The Rust Book
+    how: "Chapter 9: the `?` operator passes the error through `From::from`, to convert it into the function's error type."
+notes:
+  newtype: "`TryFrom` to get into the wrapper with a check, `From` to get out"
+  result-type: "`?` and `From` propagate the errors of a `Result` without repetitive code"
+  adapter: "convert a value rather than wrap an object to change its interface"
+  static-factory: "a named method (`from_secs`) when several conversions are possible"
+translationOf: "2f5ff7ee34c6"
+---
+import Tradeoffs from '../../../../../components/Tradeoffs.astro';
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: importing runs
+
+A running app imports a file exported from a watch. Each line gives a name, a distance in kilometres and the perceived effort, rated from 1 to 10:
+
+```text
+Sortie du dimanche;12.5;7
+```
+
+Three conversions to make, and three ways to fail: the distance is not a number, nor is the effort, or it is 11. Without a convention, each would get its own function and its own error handling. Rust offers one, with a few standard traits.
+
+## The conversion traits
+
+| Trait | Signature | When to implement it |
+|---|---|---|
+| `From<A> for B` | `fn from(a: A) -> B` | the conversion always succeeds |
+| `TryFrom<A> for B` | `fn try_from(a: A) -> Result<B, Self::Error>` | it can fail |
+| `Into<B> for A` | `fn into(self) -> B` | never: provided for every `From` |
+| `TryInto<B> for A` | `fn try_into(self) -> Result<B, …>` | never: provided for every `TryFrom` |
+
+The standard library contains a blanket implementation: if `B: From<A>`, then `A: Into<B>`. The Rust API Guidelines draw the rule from it: implement `From` and `TryFrom`, **never** `Into` or `TryInto`.
+
+## `TryFrom`: check on the way in
+
+Perceived effort is not just any `u8`: it goes from 1 to 10. A <Ref id="newtype" /> guarantees it, and `TryFrom` is the only way in:
+
+```rust title="effort.rs"
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Effort(u8); // private field: an Effort is only created through try_from
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct EffortError(pub u8);
+
+impl TryFrom<u8> for Effort {
+    type Error = EffortError;
+
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        if (1..=10).contains(&value) {
+            Ok(Effort(value))
+        } else {
+            Err(EffortError(value))
+        }
+    }
+}
+
+impl From<Effort> for u8 {
+    fn from(effort: Effort) -> u8 {
+        effort.0 // in this direction, nothing can fail
+    }
+}
+```
+
+The two directions differ: `u8 → Effort` can fail, hence `TryFrom`; `Effort → u8` always succeeds, hence `From`. The standard library does the same with integers: `i32::from(u16)` exists, and `u16::try_from(i32)` returns an error if the number does not fit in a `u16`.
+
+## `From` and `?`: one error for the whole function
+
+```rust title="run_import.rs"
+#[derive(Debug, PartialEq)]
+pub struct Run {
+    pub name: String,
+    pub km: f64,
+    pub effort: Effort,
+}
+
+impl Run {
+    pub fn new(name: impl Into<String>, km: f64, effort: Effort) -> Self {
+        Run {
+            name: name.into(), // accepts &str as well as String
+            km,
+            effort,
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum ImportError {
+    MissingField,
+    Distance(ParseFloatError),
+    EffortNotANumber(ParseIntError),
+    EffortOutOfRange(EffortError),
+}
+
+impl From<ParseFloatError> for ImportError {
+    fn from(e: ParseFloatError) -> Self {
+        ImportError::Distance(e)
+    }
+}
+
+impl From<ParseIntError> for ImportError {
+    fn from(e: ParseIntError) -> Self {
+        ImportError::EffortNotANumber(e)
+    }
+}
+
+impl From<EffortError> for ImportError {
+    fn from(e: EffortError) -> Self {
+        ImportError::EffortOutOfRange(e)
+    }
+}
+
+/// Reads a line such as "Sortie du dimanche;12.5;7".
+pub fn parse_run(line: &str) -> Result<Run, ImportError> {
+    let mut fields = line.split(';');
+    let mut next = || fields.next().ok_or(ImportError::MissingField);
+    let name = next()?;
+    let km: f64 = next()?.trim().parse()?; // ParseFloatError → ImportError
+    let effort: Effort = next()?.trim().parse::<u8>()?.try_into()?; // two possible errors
+    Ok(Run::new(name, km, effort))
+}
+```
+
+Each `?` does two things: if the result is an error, it returns from the function; and before returning, it passes the error through `From::from` to convert it into the function's error type. That is how the Rust Book describes it in chapter 9. Without the three `impl From`, a `map_err` would be needed after every call.
+
+`impl Into<String>` as a parameter follows the advice in the `Into` documentation: in a generic signature, ask for `Into` rather than `From`. The caller passes `"Sortie du dimanche"` or an already built `String`, without `.to_string()`.
+
+## When to write a `From`
+
+The `From` documentation sets four conditions. A conversion that misses one should take another form:
+
+| Condition | In the standard library | Otherwise |
+|---|---|---|
+| **infallible**: cannot fail | `u32::from(u16)` | `TryFrom`, never a `From` that panics |
+| **lossless**: no information lost | `i32::from(u16)`; no `From<u32> for u16` | `TryFrom` |
+| **value-preserving**: the value stays the same kind of thing | `String::from(char)`, text to text | `Display`: `1` and `"1"` are too different |
+| **obvious**: the only reasonable conversion | `IpAddr::from(Ipv6Addr)` | a named method: `u32::from_le_bytes`, `u32::from_be_bytes` |
+
+`Duration` illustrates the last condition: it does not implement `From<u64>`. A number could mean seconds or milliseconds; it offers `Duration::from_secs` and `Duration::from_millis`.
+
+## Trade-offs
+
+<Tradeoffs />
+
+- **Gained**: a convention everyone knows; errors that propagate with `?`; functions that accept several input types.
+- **Paid**: one `impl` per pair of types, to write and to test; a `.into()` does not say which type it converts to.
+- **Limit**: Rust's coherence rule (the *orphan rule*) forbids implementing `From` between two types that both come from other crates. A <Ref id="newtype" /> gets around the rule.
+
+## Common pitfalls
+
+- **Implementing `Into` by hand.** You lose the matching `From`. Since Rust 1.41, `From` covers every case.
+- **A `From` that panics.** `From<u8> for Effort` with an `assert!` crashes on unexpected data. A conversion that can fail is a `TryFrom`.
+- **An ambiguous `From`.** If two people picture two different conversions, neither is obvious. A named method removes the doubt.
+- **`TryFrom<&str>` to read text.** The intended trait is `FromStr`: it is what `"7".parse::<u8>()` calls.
+- **`.into()` everywhere.** The target type only shows in an annotation, sometimes far away. When it is unclear, `u8::from(effort)` reads better than `effort.into()`.

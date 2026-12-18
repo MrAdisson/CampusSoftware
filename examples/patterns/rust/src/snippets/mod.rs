@@ -8,6 +8,8 @@ pub mod domain_event;
 pub mod domain_service;
 pub mod dto;
 pub mod entity;
+pub mod from_into_effort;
+pub mod from_into_import;
 pub mod newtype;
 pub mod repository;
 pub mod specification;
@@ -23,6 +25,11 @@ pub mod value_object;
 /// An unchecked card number (private field):
 /// ```compile_fail,E0423
 /// let card = campus_patterns::snippets::newtype::CardNumber("x".into());
+/// ```
+/// A conversion that can fail has no `From`, only `TryFrom`:
+/// ```compile_fail,E0277
+/// use campus_patterns::snippets::from_into_effort::Effort;
+/// let effort: Effort = 7u8.into();
 /// ```
 /// A forgotten case:
 /// ```compile_fail,E0004

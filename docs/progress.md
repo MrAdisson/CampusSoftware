@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 116 / 275 | `████████░░░░░░░░░░░░` 42 % |
-| **Terminées (FR + EN, relues)** | 21 / 275 | `██░░░░░░░░░░░░░░░░░░` 8 % |
+| **Écrites en français** | 117 / 275 | `█████████░░░░░░░░░░░` 43 % |
+| **Terminées (FR + EN, relues)** | 22 / 275 | `██░░░░░░░░░░░░░░░░░░` 8 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -16,7 +16,7 @@
 | 0 · Fondamentaux | 19 | 0 | 19 | 0 |
 | 1 · Système | 74 | 47 | 15 | 12 |
 | 2 · Application | 13 | 0 | 13 | 0 |
-| 3 · Code | 101 | 48 | 47 | 6 |
+| 3 · Code | 101 | 47 | 47 | 7 |
 | 4 · Interface et UX | 41 | 41 | 0 | 0 |
 | 5 · Applications IA | 21 | 21 | 0 | 0 |
 | 6 · Décider et documenter | 6 | 2 | 1 | 3 |
@@ -44,6 +44,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Entity](../site/src/content/docs/patterns/ddd/entity.mdx) · cité par 13
 - [ ] [Facade](../site/src/content/docs/patterns/gof-structural/facade.mdx) · cité par 13
 - [ ] [Bounded Context](../site/src/content/docs/app/organization/bounded-context.mdx) · cité par 12
+- [ ] [Adapter](../site/src/content/docs/patterns/gof-structural/adapter.mdx) · cité par 12
 - [ ] [Transactional Outbox](../site/src/content/docs/system/data/transactional-outbox.mdx) · cité par 12
 - [ ] [Modular Monolith](../site/src/content/docs/system/styles/modular-monolith.mdx) · cité par 12
 - [ ] [Clean Architecture](../site/src/content/docs/app/styles/clean.mdx) · cité par 11
@@ -51,7 +52,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Information Hiding](../site/src/content/docs/fundamentals/principles/information-hiding.mdx) · cité par 11
 - [ ] [Dependency Inversion Principle](../site/src/content/docs/fundamentals/principles/solid-dip.mdx) · cité par 11
 - [ ] [Domain Event](../site/src/content/docs/patterns/ddd/domain-event.mdx) · cité par 11
-- [ ] [Adapter](../site/src/content/docs/patterns/gof-structural/adapter.mdx) · cité par 11
 - [ ] [Module Boundaries (public API vs internal)](../site/src/content/docs/app/organization/module-boundaries.mdx) · cité par 10
 - [ ] [Fallacies of Distributed Computing](../site/src/content/docs/fundamentals/distributed/fallacies-of-distributed-computing.mdx) · cité par 10
 - [ ] [Single Responsibility Principle](../site/src/content/docs/fundamentals/principles/solid-srp.mdx) · cité par 10
@@ -135,15 +135,14 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (159)
+## À écrire (158)
 
-### Essentiel (38)
+### Essentiel (37)
 
-- [ ] From / Into conversions · Code › Idiomes Rust · cité par 2
+- [ ] Result / Either · Code › Modernes et transverses · cité par 2
 - [ ] The Twelve-Factor App · Système › Déploiement et exploitation · cité par 2
 - [ ] Undo over Confirmation · Interface et UX › Patterns d'interaction · cité par 2
 - [ ] Dataclasses · Code › Idiomes Python · cité par 1
-- [ ] Result / Either · Code › Modernes et transverses · cité par 1
 - [ ] Feature Flags · Système › Déploiement et exploitation · cité par 1
 - [ ] Federated Identity (OAuth 2 / OIDC) · Système › Sécurité · cité par 1
 - [ ] Autonomous Agents · Applications IA › Workflows et agents · cité par 0
@@ -308,7 +307,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (21)
+## Terminées (22)
 
 - [x] [Architecture Decision Record (ADR)](../site/src/content/docs/decide/method/adr.mdx)
 - [x] [C4 Model](../site/src/content/docs/decide/method/c4-model.mdx)
@@ -316,6 +315,7 @@ Relire **avant** de traduire, avec ces questions :
 - [x] [Active Record](../site/src/content/docs/patterns/enterprise/active-record.mdx)
 - [x] [Records](../site/src/content/docs/patterns/idioms-java/records.mdx)
 - [x] [Static Factory Methods](../site/src/content/docs/patterns/idioms-java/static-factory.mdx)
+- [x] [From / Into conversions](../site/src/content/docs/patterns/idioms-rust/from-into.mdx)
 - [x] [Newtype](../site/src/content/docs/patterns/idioms-rust/newtype.mdx)
 - [x] [Discriminated Unions](../site/src/content/docs/patterns/idioms-ts/discriminated-unions.mdx)
 - [x] [Plugin](../site/src/content/docs/patterns/modern/plugin.mdx)

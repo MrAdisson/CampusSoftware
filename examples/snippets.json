@@ -548,6 +548,19 @@
       "to": "rust/src/snippets/newtype.rs"
     },
     {
+      "fiche": "patterns/idioms-rust/from-into",
+      "lang": "rust",
+      "title": "effort.rs",
+      "to": "rust/src/snippets/from_into_effort.rs"
+    },
+    {
+      "fiche": "patterns/idioms-rust/from-into",
+      "lang": "rust",
+      "title": "run_import.rs",
+      "to": "rust/src/snippets/from_into_import.rs",
+      "prepend": "use std::num::{ParseFloatError, ParseIntError};\n\nuse super::from_into_effort::{Effort, EffortError};"
+    },
+    {
       "fiche": "patterns/idioms-ts/discriminated-unions",
       "lang": "ts",
       "title": "room-search.ts",

@@ -172,3 +172,53 @@ fn discriminated_union_gives_each_state_its_own_data() {
         .contains("timeout")
     );
 }
+
+#[test]
+fn try_from_checks_the_effort_and_from_goes_back() {
+    use super::from_into_effort::{Effort, EffortError};
+    let effort = Effort::try_from(7).unwrap();
+    assert_eq!(u8::from(effort), 7);
+    let back: u8 = effort.into();
+    assert_eq!(back, 7);
+    assert_eq!(Effort::try_from(0), Err(EffortError(0)));
+    assert_eq!(Effort::try_from(11), Err(EffortError(11)));
+    let via_try_into: Result<Effort, _> = 10u8.try_into();
+    assert!(via_try_into.is_ok());
+}
+
+#[test]
+fn question_mark_converts_each_error_through_from() {
+    use super::from_into_effort::{Effort, EffortError};
+    use super::from_into_import::{ImportError, Run, parse_run};
+    assert_eq!(
+        parse_run("Sortie du dimanche;12.5;7"),
+        Ok(Run::new(
+            "Sortie du dimanche",
+            12.5,
+            Effort::try_from(7).unwrap()
+        ))
+    );
+    assert_eq!(parse_run("Fractionné;8"), Err(ImportError::MissingField));
+    assert!(matches!(
+        parse_run("Fractionné;huit;7"),
+        Err(ImportError::Distance(_))
+    ));
+    assert!(matches!(
+        parse_run("Fractionné;8;fort"),
+        Err(ImportError::EffortNotANumber(_))
+    ));
+    assert_eq!(
+        parse_run("Fractionné;8;11"),
+        Err(ImportError::EffortOutOfRange(EffortError(11)))
+    );
+}
+
+#[test]
+fn impl_into_string_accepts_str_and_string() {
+    use super::from_into_effort::Effort;
+    use super::from_into_import::Run;
+    let effort = Effort::try_from(3).unwrap();
+    let from_str = Run::new("Footing", 5.0, effort);
+    let from_string = Run::new(String::from("Footing"), 5.0, effort);
+    assert_eq!(from_str, from_string);
+}

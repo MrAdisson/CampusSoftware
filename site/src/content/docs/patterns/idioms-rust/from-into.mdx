@@ -1,0 +1,184 @@
+---
+title: From / Into conversions
+description: "Les traits standard de Rust pour convertir une valeur d'un type en un autre : From quand la conversion réussit toujours, TryFrom quand elle peut échouer. Into et TryInto en découlent."
+aka: [Traits de conversion, From et Into, TryFrom et TryInto]
+tldr: "On implémente `From<A> for B`, et l'on obtient gratuitement `a.into()` : la bibliothèque standard fournit `Into` pour tout type qui a un `From`. `From` est réservé aux conversions **sûres** (elles ne peuvent pas échouer), sans perte et évidentes ; si la conversion peut échouer, c'est `TryFrom`, qui renvoie un `Result`. L'opérateur `?` s'en sert pour convertir les erreurs : une fonction peut appeler trois bibliothèques et ne renvoyer qu'un seul type d'erreur."
+signals:
+  - "Des fonctions `to_xxx()` ou `make_xxx()` écrites à la main, chacune avec un nom différent"
+  - "Des `map_err(|e| MyError::Parse(e))` répétés après chaque appel"
+  - "Une conversion qui appelle `panic!` ou `unwrap()` quand la valeur ne convient pas"
+  - "Une fonction qui exige une `String` et oblige chaque appelant à écrire `.to_string()`"
+useWhen:
+  - "Convertir entre vos types et ceux de la bibliothèque standard ou d'une autre crate"
+  - "Regrouper plusieurs erreurs dans un type d'erreur unique, propagé par `?`"
+  - "Vérifier une valeur à l'entrée d'un [[newtype]] : `TryFrom`"
+  - "Accepter plusieurs types en paramètre : `impl Into<String>`"
+avoidWhen:
+  - "Plusieurs conversions raisonnables existent (secondes ou millisecondes ?) : une méthode nommée"
+  - "Lire un texte : c'est le rôle de `FromStr`, appelé par `str::parse`"
+  - "Transformer une valeur en texte lisible : c'est le rôle de `Display`"
+contexts: [backend, library]
+seenIn:
+  - where: Bibliothèque standard de Rust
+    how: "`String::from(\"…\")`, `i32::from(u16)`, `IpAddr::from(Ipv6Addr)` ; dans l'autre sens, `u16::try_from(i32)` renvoie une erreur si le nombre ne tient pas."
+  - where: Recommandations d'API Rust
+    how: "La règle C-CONV-TRAITS : implémenter `From` et `TryFrom`, jamais `Into` ni `TryInto`, qui en découlent."
+  - where: Le livre Rust
+    how: "Le chapitre 9 : l'opérateur `?` passe l'erreur par `From::from`, pour la convertir dans le type d'erreur de la fonction."
+tradeoffs:
+  readability: 4
+  boilerplate: 4
+  simplicity: 4
+  flexibility: 4
+related:
+  - { id: newtype, rel: combined-with, note: "`TryFrom` pour entrer dans l'enveloppe en vérifiant, `From` pour en sortir" }
+  - { id: result-type, rel: combined-with, note: "`?` et `From` propagent les erreurs d'un `Result` sans code répétitif" }
+  - { id: adapter, rel: alternative, note: "convertir une valeur plutôt qu'envelopper un objet pour changer son interface" }
+  - { id: static-factory, rel: confused-with, note: "une méthode nommée (`from_secs`) quand plusieurs conversions sont possibles" }
+sources: [rust-std-from, rust-std-into, rust-std-tryfrom, rust-api-guidelines-conversions, rust-book-question-mark, rust-std-fromstr, rust-book-orphan-rule]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : importer des sorties de course
+
+Une application de course à pied importe un fichier exporté d'une montre. Chaque ligne donne un nom, une distance en kilomètres et l'effort ressenti, noté de 1 à 10 :
+
+```text
+Sortie du dimanche;12.5;7
+```
+
+Trois conversions à faire, et trois façons d'échouer : la distance n'est pas un nombre, l'effort non plus, ou il vaut 11. Sans convention, chacune aurait sa fonction et sa gestion d'erreur. Rust en propose une, avec quelques traits standard.
+
+## Les traits de conversion
+
+| Trait | Signature | Quand l'implémenter |
+|---|---|---|
+| `From<A> for B` | `fn from(a: A) -> B` | la conversion réussit toujours |
+| `TryFrom<A> for B` | `fn try_from(a: A) -> Result<B, Self::Error>` | elle peut échouer |
+| `Into<B> for A` | `fn into(self) -> B` | jamais : fourni pour tout `From` |
+| `TryInto<B> for A` | `fn try_into(self) -> Result<B, …>` | jamais : fourni pour tout `TryFrom` |
+
+La bibliothèque standard contient une implémentation générale : si `B: From<A>`, alors `A: Into<B>`. Les recommandations d'API de Rust en tirent la règle : implémenter `From` et `TryFrom`, **jamais** `Into` ni `TryInto`.
+
+## `TryFrom` : vérifier en entrant
+
+L'effort ressenti n'est pas n'importe quel `u8` : il va de 1 à 10. Un <Ref id="newtype" /> le garantit, et `TryFrom` est la seule porte d'entrée :
+
+```rust title="effort.rs"
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Effort(u8); // champ privé : on ne crée un Effort que par try_from
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct EffortError(pub u8);
+
+impl TryFrom<u8> for Effort {
+    type Error = EffortError;
+
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        if (1..=10).contains(&value) {
+            Ok(Effort(value))
+        } else {
+            Err(EffortError(value))
+        }
+    }
+}
+
+impl From<Effort> for u8 {
+    fn from(effort: Effort) -> u8 {
+        effort.0 // dans ce sens, rien ne peut échouer
+    }
+}
+```
+
+Les deux sens ne se ressemblent pas : `u8 → Effort` peut échouer, donc `TryFrom` ; `Effort → u8` réussit toujours, donc `From`. La bibliothèque standard fait de même avec les entiers : `i32::from(u16)` existe, `u16::try_from(i32)` renvoie une erreur si le nombre ne tient pas dans un `u16`.
+
+## `From` et `?` : une seule erreur pour toute la fonction
+
+```rust title="run_import.rs"
+#[derive(Debug, PartialEq)]
+pub struct Run {
+    pub name: String,
+    pub km: f64,
+    pub effort: Effort,
+}
+
+impl Run {
+    pub fn new(name: impl Into<String>, km: f64, effort: Effort) -> Self {
+        Run {
+            name: name.into(), // accepte &str comme String
+            km,
+            effort,
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum ImportError {
+    MissingField,
+    Distance(ParseFloatError),
+    EffortNotANumber(ParseIntError),
+    EffortOutOfRange(EffortError),
+}
+
+impl From<ParseFloatError> for ImportError {
+    fn from(e: ParseFloatError) -> Self {
+        ImportError::Distance(e)
+    }
+}
+
+impl From<ParseIntError> for ImportError {
+    fn from(e: ParseIntError) -> Self {
+        ImportError::EffortNotANumber(e)
+    }
+}
+
+impl From<EffortError> for ImportError {
+    fn from(e: EffortError) -> Self {
+        ImportError::EffortOutOfRange(e)
+    }
+}
+
+/// Lit une ligne « Sortie du dimanche;12.5;7 ».
+pub fn parse_run(line: &str) -> Result<Run, ImportError> {
+    let mut fields = line.split(';');
+    let mut next = || fields.next().ok_or(ImportError::MissingField);
+    let name = next()?;
+    let km: f64 = next()?.trim().parse()?; // ParseFloatError → ImportError
+    let effort: Effort = next()?.trim().parse::<u8>()?.try_into()?; // deux erreurs possibles
+    Ok(Run::new(name, km, effort))
+}
+```
+
+Chaque `?` fait deux choses : si le résultat est une erreur, il sort de la fonction ; et avant de sortir, il passe l'erreur par `From::from`, pour la convertir dans le type d'erreur de la fonction. Le livre Rust le décrit ainsi au chapitre 9. Sans les trois `impl From`, il faudrait un `map_err` après chaque appel.
+
+`impl Into<String>` en paramètre suit le conseil de la documentation d'`Into` : dans une signature générique, demander `Into` plutôt que `From`. L'appelant passe `"Sortie du dimanche"` ou une `String` déjà construite, sans `.to_string()`.
+
+## Quand écrire un `From`
+
+La documentation de `From` pose quatre conditions. Une conversion qui en manque une doit prendre une autre forme :
+
+| Condition | Dans la bibliothèque standard | Sinon |
+|---|---|---|
+| **sûre** : ne peut pas échouer | `u32::from(u16)` | `TryFrom`, jamais un `From` qui panique |
+| **sans perte** d'information | `i32::from(u16)` ; pas de `From<u32> for u16` | `TryFrom` |
+| **même sens** : la valeur reste la même chose | `String::from(char)`, du texte vers du texte | `Display` : `1` et `"1"` sont trop différents |
+| **évidente** : la seule conversion raisonnable | `IpAddr::from(Ipv6Addr)` | une méthode nommée : `u32::from_le_bytes`, `u32::from_be_bytes` |
+
+`Duration` illustre la dernière condition : elle n'implémente pas `From<u64>`. Un nombre pourrait désigner des secondes ou des millisecondes ; elle propose `Duration::from_secs` et `Duration::from_millis`.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : une convention que tout le monde connaît ; des erreurs qui se propagent avec `?` ; des fonctions qui acceptent plusieurs types d'entrée.
+- **Payé** : un `impl` par paire de types, à écrire et à tester ; un `.into()` ne dit pas vers quel type il convertit.
+- **Limite** : la règle de cohérence de Rust (*orphan rule*) interdit d'implémenter `From` entre deux types qui viennent tous deux d'autres crates. Un <Ref id="newtype" /> contourne la règle.
+
+## Pièges courants
+
+- **Implémenter `Into` à la main.** On perd le `From` correspondant. Depuis Rust 1.41, `From` couvre tous les cas.
+- **Un `From` qui panique.** `From<u8> for Effort` avec un `assert!` plante sur une donnée imprévue. Une conversion qui peut échouer est un `TryFrom`.
+- **Un `From` ambigu.** Si deux personnes imaginent deux conversions différentes, aucune n'est évidente. Une méthode nommée lève le doute.
+- **`TryFrom<&str>` pour lire du texte.** Le trait prévu est `FromStr` : c'est lui qu'appelle `"7".parse::<u8>()`.
+- **Des `.into()` partout.** Le type cible n'apparaît que dans l'annotation, parfois loin. Quand ce n'est pas clair, `u8::from(effort)` se lit mieux que `effort.into()`.
