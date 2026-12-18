@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 111 / 275 | `████████░░░░░░░░░░░░` 40 % |
-| **Terminées (FR + EN, relues)** | 16 / 275 | `█░░░░░░░░░░░░░░░░░░░` 6 % |
+| **Écrites en français** | 113 / 275 | `████████░░░░░░░░░░░░` 41 % |
+| **Terminées (FR + EN, relues)** | 18 / 275 | `█░░░░░░░░░░░░░░░░░░░` 7 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -14,7 +14,7 @@
 | Niveau | Concepts | À écrire | À traduire et relire | Terminées |
 |---|---|---|---|---|
 | 0 · Fondamentaux | 19 | 0 | 19 | 0 |
-| 1 · Système | 74 | 49 | 15 | 10 |
+| 1 · Système | 74 | 47 | 15 | 12 |
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 49 | 47 | 5 |
 | 4 · Interface et UX | 41 | 41 | 0 | 0 |
@@ -135,18 +135,19 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (164)
+## À écrire (162)
 
-### Essentiel (43)
+### Essentiel (41)
 
 - [ ] Trade-off Analysis · Décider et documenter › Méthode · cité par 2
 - [ ] Records · Code › Idiomes Java · cité par 2
 - [ ] From / Into conversions · Code › Idiomes Rust · cité par 2
+- [ ] The Twelve-Factor App · Système › Déploiement et exploitation · cité par 2
 - [ ] Undo over Confirmation · Interface et UX › Patterns d'interaction · cité par 2
 - [ ] C4 Model · Décider et documenter › Méthode · cité par 1
 - [ ] Result / Either · Code › Modernes et transverses · cité par 1
-- [ ] External Configuration Store · Système › Déploiement et exploitation · cité par 1
-- [ ] Secrets Management · Système › Sécurité · cité par 1
+- [ ] Feature Flags · Système › Déploiement et exploitation · cité par 1
+- [ ] Federated Identity (OAuth 2 / OIDC) · Système › Sécurité · cité par 1
 - [ ] Autonomous Agents · Applications IA › Workflows et agents · cité par 0
 - [ ] Prompt Chaining · Applications IA › Workflows et agents · cité par 0
 - [ ] Tool Use & MCP · Applications IA › Workflows et agents · cité par 0
@@ -165,10 +166,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Dataclasses · Code › Idiomes Python · cité par 0
 - [ ] Decorators (Python) · Code › Idiomes Python · cité par 0
 - [ ] RAII Guards · Code › Idiomes Rust · cité par 0
-- [ ] Feature Flags · Système › Déploiement et exploitation · cité par 0
-- [ ] The Twelve-Factor App · Système › Déploiement et exploitation · cité par 0
 - [ ] Rate Limiting & Throttling · Système › Résilience · cité par 0
-- [ ] Federated Identity (OAuth 2 / OIDC) · Système › Sécurité · cité par 0
 - [ ] Keyboard & Focus Management · Interface et UX › Accessibilité · cité par 0
 - [ ] Semantic HTML first · Interface et UX › Accessibilité · cité par 0
 - [ ] WCAG (POUR) · Interface et UX › Accessibilité · cité par 0
@@ -201,6 +199,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Compensating Transaction · Système › Données · cité par 2
 - [ ] SLO & Error Budget · Système › Déploiement et exploitation · cité par 2
 - [ ] Bulkhead · Système › Résilience · cité par 2
+- [ ] Zero Trust · Système › Sécurité · cité par 2
 - [ ] Service-Based Architecture · Système › Styles d'architecture système · cité par 2
 - [ ] Clone to Satisfy the Borrow Checker · Code › Anti-patterns · cité par 1
 - [ ] Enum Singleton · Code › Idiomes Java · cité par 1
@@ -214,7 +213,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service Discovery · Système › Communication et intégration · cité par 1
 - [ ] Sidecar · Système › Communication et intégration · cité par 1
 - [ ] Shared Database · Système › Données · cité par 1
-- [ ] Zero Trust · Système › Sécurité · cité par 1
 - [ ] Pipes & Filters · Système › Styles d'architecture système · cité par 1
 - [ ] Evaluator-Optimizer · Applications IA › Workflows et agents · cité par 0
 - [ ] Orchestrator-Workers · Applications IA › Workflows et agents · cité par 0
@@ -313,7 +311,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (16)
+## Terminées (18)
 
 - [x] [Architecture Decision Record (ADR)](../site/src/content/docs/decide/method/adr.mdx)
 - [x] [Active Record](../site/src/content/docs/patterns/enterprise/active-record.mdx)
@@ -328,6 +326,8 @@ Relire **avant** de traduire, avec ces questions :
 - [x] [Publish-Subscribe](../site/src/content/docs/system/communication/publish-subscribe.mdx)
 - [x] [Idempotent Consumer (Inbox)](../site/src/content/docs/system/data/idempotent-consumer.mdx)
 - [x] [Strangler Fig](../site/src/content/docs/system/migration/strangler-fig.mdx)
+- [x] [External Configuration Store](../site/src/content/docs/system/ops/external-configuration.mdx)
 - [x] [Observability (logs, metrics, traces)](../site/src/content/docs/system/ops/observability.mdx)
 - [x] [Health Endpoint Monitoring](../site/src/content/docs/system/resilience/health-endpoint.mdx)
+- [x] [Secrets Management](../site/src/content/docs/system/security/secrets-management.mdx)
 - [x] [Monolith](../site/src/content/docs/system/styles/monolith.mdx)

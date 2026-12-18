@@ -1,0 +1,126 @@
+---
+title: External Configuration Store
+description: "Moving configuration (addresses, timeouts, options) out of the code and the deployed package, so it can change without recompiling, and often keeping it in a central service shared by every instance."
+aka: [Externalized configuration, Configuration store]
+tldr: "What changes from one environment to another (a service's address, a timeout, an enabled option) does not belong in the code. First step: read it from the environment, once, at startup, and refuse to start if a value is missing or wrong. Second step, when several applications share settings or you want to change them without redeploying: a central store (Azure App Configuration, AWS AppConfig). Changing a value then becomes a deployment like any other: validated, gradual, reversible. Secrets go elsewhere."
+signals:
+  - "Changing a timeout from 3 to 5 seconds requires recompiling and redeploying"
+  - "`process.env.X` is read in thirty places in the code, each with its own default value"
+  - "The same service address is copied into the configuration of four applications, and they no longer agree"
+useWhen:
+  - "Any value that changes between a developer's machine, staging and production"
+  - "Central store: settings shared by several applications, or changed more often than you deploy"
+avoidWhen:
+  - "A central store for a single application whose configuration only changes with releases: environment variables are enough"
+  - "Making configurable what never varies between deployments (routes, how modules are wired): that stays in the code"
+seenIn:
+  - where: 12factor.net
+    how: "[[twelve-factor|The Twelve-Factor App]]: configuration is “everything that is likely to vary between deploys”; it is stored in environment variables, strictly separate from code."
+  - where: Kubernetes
+    how: "A `ConfigMap` provides configuration to pods, as environment variables or files; it is neither secret nor encrypted."
+  - where: AWS AppConfig, Azure App Configuration
+    how: "Central stores: validation before publishing, gradual deployment, rollback, version history."
+notes:
+  secrets-management: "passwords and keys do not belong there: they go into a secrets manager"
+  twelve-factor: "the third of the twelve factors: configuration in the environment"
+  feature-flags: "a feature flag is a setting you change without redeploying; it often lives in the same store"
+  health-endpoint: "an instance whose configuration has not loaded is not ready"
+  observability: "record which configuration version was running when an incident happened"
+translationOf: "bd51afe56370"
+---
+import Tradeoffs from '../../../../../components/Tradeoffs.astro';
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: a timeout set in stone
+
+The payment provider slows down, and you want to raise the timeout from 3 to 5 seconds. The value is a constant in the code: it takes a change, a review, a build, a deployment. An hour to change a number.
+
+Elsewhere, the address of the pricing service is copied into the configuration files of four applications. The service moves; three files are updated, the fourth is forgotten.
+
+## Two ideas, often confused
+
+**1. Separate configuration from code.** <Ref id="twelve-factor">*The Twelve-Factor App*</Ref> defines it as **everything that is likely to vary between deploys**: addresses of databases and services, credentials, hostname. Its litmus test: could the code be made open source tomorrow without exposing a single credential? What does not vary from one deployment to another (routes, how modules are wired) stays in the code.
+
+**2. Keep configuration in a central store.** This is the pattern Azure describes: a service that every instance and every application reads, and that you change without redeploying.
+
+The first is useful everywhere; the second only when you need to share or change things while running.
+
+| Where the value lives | To change it | Shared between applications | Changed without restarting |
+|---|---|---|---|
+| constant in the code | recompile, redeploy | no | no |
+| file shipped with the application | redeploy | no | no |
+| environment variable | restart | no | no |
+| central store | publish a new version | yes | yes, if the application re-reads |
+
+## Code: read once, check immediately
+
+Whatever the source, configuration is read **in a single place**, at startup, and turned into a typed object. A missing or wrong value prevents startup: a deployment that fails right away is better than an error on the first payment, at 3 in the morning.
+
+```ts title="config.ts"
+export type Config = { paymentsApiUrl: string; paymentTimeoutMs: number; newCheckout: boolean };
+
+/** Reads the configuration once, and refuses to start if it is wrong. */
+export function loadConfig(env: Record<string, string | undefined>): Config {
+  const errors: string[] = [];
+
+  const paymentsApiUrl = env.PAYMENTS_API_URL ?? "";
+  if (!URL.canParse(paymentsApiUrl)) errors.push("PAYMENTS_API_URL must be a URL");
+
+  const paymentTimeoutMs = Number(env.PAYMENT_TIMEOUT_MS ?? "3000");
+  if (!Number.isInteger(paymentTimeoutMs) || paymentTimeoutMs <= 0) {
+    errors.push("PAYMENT_TIMEOUT_MS must be a positive integer");
+  }
+
+  const flag = env.NEW_CHECKOUT ?? "false";
+  if (flag !== "true" && flag !== "false") errors.push("NEW_CHECKOUT must be true or false");
+
+  if (errors.length > 0) throw new Error(`Invalid configuration: ${errors.join("; ")}`);
+  return { paymentsApiUrl, paymentTimeoutMs, newCheckout: flag === "true" };
+}
+```
+
+Every error is reported at once, not just the first one: you fix them in one go. The rest of the program receives a `Config` and never reads `process.env` again.
+
+## With a central store
+
+The application reads the store at startup, keeps the values in memory, and re-reads them regularly. Azure stresses two cases: the store may be **unavailable at startup** (you then need a last known copy, shipped with the application), and a new value may be **wrong** (you keep the old one).
+
+<div class="pseudo">
+
+The essentials, in pseudo-code
+
+```pseudo
+at startup
+    config ← store.read()
+    if the store does not answer
+        config ← last known copy, shipped with the app
+
+every 30 seconds
+    candidate ← store.read()
+    if candidate is valid → config ← candidate
+    otherwise             → keep config, and alert
+```
+
+</div>
+
+With Kubernetes, the behavior depends on how a `ConfigMap` is consumed: mounted as files, it is updated after a while; read as environment variables, it only changes **when the pod restarts**.
+
+## Changing configuration is deploying
+
+A value changed in a central store takes effect in production immediately, often across several applications. Azure asks you to treat it **like code**: tested, deployed in stages. Off-the-shelf stores help: AWS AppConfig validates configuration before publishing it and deploys it gradually; Azure App Configuration keeps the history and lets you go back to an earlier version.
+
+## Trade-offs
+
+<Tradeoffs />
+
+- **Gained**: change a setting without recompiling; the same image deployed everywhere, only the configuration changes; with a central store, a shared value is written once.
+- **Paid**: the central store is one more service, which every application depends on; a configuration mistake spreads as fast as a fix.
+- **Limit**: whatever is configurable must be tested with all its values. Each option added doubles the possible combinations.
+
+## Common pitfalls
+
+- **`process.env` everywhere.** Each read has its own default, and nobody knows which variables the application really expects. A single loading function, as above.
+- **Named “environments”.** `dev`, `staging`, `prod`, then `qa`, then `staging-julie`: *Twelve-Factor* describes this combinatorial explosion. Each variable is set independently, per deployment.
+- **A secret in the configuration store.** Azure asks you to keep them apart: ordinary settings on one side, passwords and keys in a <Ref id="secrets-management">secrets manager</Ref>, encrypted and controlled.
+- **A shared setting changed for a single application.** Azure warns: the other applications reading the same value change their behavior too.
+- **Starting with a wrong configuration.** A timeout of `0`, an empty address: the application starts, then fails later, far from the cause. Validate when loading.

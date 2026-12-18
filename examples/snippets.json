@@ -606,6 +606,18 @@
       "lang": "ts",
       "title": "health.ts",
       "to": "ts/src/snippets/health-endpoint/health.ts"
+    },
+    {
+      "fiche": "system/ops/external-configuration",
+      "lang": "ts",
+      "title": "config.ts",
+      "to": "ts/src/snippets/external-configuration/config.ts"
+    },
+    {
+      "fiche": "system/security/secrets-management",
+      "lang": "ts",
+      "title": "api-keys.ts",
+      "to": "ts/src/snippets/secrets-management/api-keys.ts"
     }
   ]
 }

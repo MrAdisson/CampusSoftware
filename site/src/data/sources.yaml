@@ -3091,3 +3091,78 @@ spring-boot-actuator-endpoints:
   type: doc
   note: Sondes liveness et readiness ; ne pas y mettre les systèmes extérieurs
   noteEn: "Liveness and readiness probes; keep external systems out of them"
+azure-external-configuration:
+  title: External Configuration Store pattern
+  author: Microsoft (Azure Architecture Center)
+  url: https://learn.microsoft.com/en-us/azure/architecture/patterns/external-configuration-store
+  type: doc
+  origin: true
+  note: Magasin central, cache, dernière copie connue, secrets à part
+  noteEn: "Central store, caching, last known copy, secrets kept apart"
+twelve-factor-config:
+  title: "The Twelve-Factor App, III: Config"
+  author: Adam Wiggins
+  url: https://12factor.net/config
+  type: article
+  note: La configuration est ce qui varie entre les déploiements
+  noteEn: "Config is what varies between deploys"
+k8s-configmap:
+  title: ConfigMaps
+  author: Kubernetes
+  url: https://kubernetes.io/docs/concepts/configuration/configmap/
+  type: doc
+  note: Ni secret ni chiffré ; variables d'environnement mises à jour seulement au redémarrage
+  noteEn: "Neither secret nor encrypted; environment variables only updated on restart"
+aws-appconfig:
+  title: What is AWS AppConfig?
+  author: Amazon Web Services
+  url: https://docs.aws.amazon.com/appconfig/latest/userguide/what-is-appconfig.html
+  type: doc
+  note: Validation, déploiement progressif, retour arrière
+  noteEn: "Validation, gradual deployment, rollback"
+owasp-secrets-management:
+  title: Secrets Management Cheat Sheet
+  author: OWASP
+  url: https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html
+  type: doc
+  origin: true
+  note: Cycle de vie, secrets dynamiques, rotation, variables d'environnement
+  noteEn: "Lifecycle, dynamic secrets, rotation, environment variables"
+k8s-secrets:
+  title: Secrets
+  author: Kubernetes
+  url: https://kubernetes.io/docs/concepts/configuration/secret/
+  type: doc
+  note: Stockés sans chiffrement par défaut
+  noteEn: "Stored unencrypted by default"
+vault-database-secrets:
+  title: Database secrets engine
+  author: HashiCorp Vault
+  url: https://developer.hashicorp.com/vault/docs/secrets/databases
+  type: doc
+  note: Identifiants créés à la demande, propres à chaque instance
+  noteEn: "Credentials generated on demand, unique to each instance"
+github-secret-scanning:
+  title: Secret scanning
+  author: GitHub
+  url: https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning
+  type: doc
+  note: Tout l'historique analysé ; révoquer d'abord
+  noteEn: "The whole history is scanned; rotate first"
+github-push-protection:
+  title: Push protection
+  author: GitHub
+  url: https://docs.github.com/en/code-security/concepts/secret-security/push-protection
+  type: doc
+aws-secrets-rotation:
+  title: Rotate AWS Secrets Manager secrets
+  author: Amazon Web Services
+  url: https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotating-secrets.html
+  type: doc
+nodejs-timing-safe-equal:
+  title: "crypto.timingSafeEqual (Node.js)"
+  author: Node.js
+  url: https://nodejs.org/api/crypto.html#cryptotimingsafeequala-b
+  type: doc
+  note: Comparaison en temps constant de valeurs secrètes
+  noteEn: "Constant-time comparison of secret values"

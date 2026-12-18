@@ -1,0 +1,132 @@
+---
+title: External Configuration Store
+description: "Sortir la configuration (adresses, délais, options) du code et du paquet déployé, pour la changer sans recompiler, et souvent la ranger dans un service central partagé par toutes les instances."
+aka: [Configuration externalisée, Externalized configuration, Magasin de configuration]
+tldr: "Ce qui change d'un environnement à l'autre (adresse d'un service, délai, option activée) n'a rien à faire dans le code. Premier pas : le lire dans l'environnement, une fois, au démarrage, et refuser de démarrer si une valeur manque ou est fausse. Second pas, quand plusieurs applications partagent des réglages ou qu'on veut les changer sans redéployer : un magasin central (Azure App Configuration, AWS AppConfig). Changer une valeur devient alors un déploiement comme un autre : validé, progressif, réversible. Les secrets vont ailleurs."
+signals:
+  - "Pour changer un délai de 3 à 5 secondes, il faut recompiler et redéployer"
+  - "`process.env.X` est lu à trente endroits du code, chacun avec sa propre valeur par défaut"
+  - "La même adresse de service est recopiée dans la configuration de quatre applications, et elles ne sont plus d'accord"
+useWhen:
+  - "Toute valeur qui change entre le poste d'un développeur, la recette et la production"
+  - "Magasin central : des réglages partagés par plusieurs applications, ou modifiés plus souvent qu'on ne déploie"
+avoidWhen:
+  - "Un magasin central pour une seule application, dont la configuration ne change qu'aux livraisons : des variables d'environnement suffisent"
+  - "Rendre configurable ce qui ne varie jamais entre déploiements (les routes, le câblage des modules) : cela reste dans le code"
+contexts: [backend, frontend, infra]
+seenIn:
+  - where: 12factor.net
+    how: "[[twelve-factor|The Twelve-Factor App]] : la configuration est « tout ce qui varie entre les déploiements » ; elle se range dans les variables d'environnement, séparée strictement du code."
+  - where: Kubernetes
+    how: "Un `ConfigMap` fournit la configuration aux pods, en variables d'environnement ou en fichiers ; il n'est ni secret ni chiffré."
+  - where: AWS AppConfig, Azure App Configuration
+    how: "Des magasins centraux : validation avant publication, déploiement progressif, retour arrière, historique des versions."
+tradeoffs:
+  flexibility: 5
+  deployability: 4
+  operational_simplicity: 3
+  simplicity: 3
+related:
+  - { id: secrets-management, rel: combined-with, note: "mots de passe et clés n'y ont pas leur place : ils vont dans un gestionnaire de secrets" }
+  - { id: twelve-factor, rel: part-of, note: "le troisième des douze facteurs : la configuration dans l'environnement" }
+  - { id: feature-flags, rel: combined-with, note: "un drapeau de fonctionnalité est un réglage qu'on change sans redéployer ; il vit souvent dans le même magasin" }
+  - { id: health-endpoint, rel: combined-with, note: "une instance dont la configuration n'est pas chargée n'est pas prête" }
+  - { id: observability, rel: combined-with, note: "noter quelle version de la configuration tournait au moment d'un incident" }
+sources: [azure-external-configuration, twelve-factor-config, k8s-configmap, aws-appconfig]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : un délai gravé dans le code
+
+Le prestataire de paiement ralentit, et l'on veut porter le délai d'attente de 3 à 5 secondes. La valeur est une constante dans le code : il faut une modification, une relecture, une compilation, un déploiement. Une heure pour changer un nombre.
+
+Ailleurs, l'adresse du service des tarifs est recopiée dans les fichiers de configuration de quatre applications. Le service déménage ; trois fichiers sont mis à jour, le quatrième est oublié.
+
+## Deux idées, souvent confondues
+
+**1. Séparer la configuration du code.** <Ref id="twelve-factor">*The Twelve-Factor App*</Ref> la définit comme **tout ce qui varie entre les déploiements** : adresses des bases et des services, identifiants, nom d'hôte. Son test : pourrait-on publier le code en open source demain, sans exposer un seul identifiant ? Ce qui ne varie pas d'un déploiement à l'autre (les routes, le câblage des modules) reste dans le code.
+
+**2. Ranger la configuration dans un magasin central.** C'est le pattern décrit par Azure : un service que toutes les instances et toutes les applications lisent, et qu'on modifie sans redéployer.
+
+La première est utile partout ; la seconde seulement quand on a besoin de partager ou de changer en marche.
+
+| Où vit la valeur | Pour la changer | Partagée entre applications | Changée sans redémarrer |
+|---|---|---|---|
+| constante dans le code | recompiler, redéployer | non | non |
+| fichier livré avec l'application | redéployer | non | non |
+| variable d'environnement | redémarrer | non | non |
+| magasin central | publier une nouvelle version | oui | oui, si l'application relit |
+
+## Code : lire une fois, vérifier tout de suite
+
+Quelle que soit la source, la configuration se lit **à un seul endroit**, au démarrage, et se transforme en un objet typé. Une valeur manquante ou fausse empêche de démarrer : mieux vaut un déploiement qui échoue tout de suite qu'une erreur au premier paiement, à 3 heures du matin.
+
+```ts title="config.ts"
+export type Config = { paymentsApiUrl: string; paymentTimeoutMs: number; newCheckout: boolean };
+
+/** Lit la configuration une seule fois, et refuse de démarrer si elle est fausse. */
+export function loadConfig(env: Record<string, string | undefined>): Config {
+  const errors: string[] = [];
+
+  const paymentsApiUrl = env.PAYMENTS_API_URL ?? "";
+  if (!URL.canParse(paymentsApiUrl)) errors.push("PAYMENTS_API_URL doit être une adresse");
+
+  const paymentTimeoutMs = Number(env.PAYMENT_TIMEOUT_MS ?? "3000");
+  if (!Number.isInteger(paymentTimeoutMs) || paymentTimeoutMs <= 0) {
+    errors.push("PAYMENT_TIMEOUT_MS doit être un entier positif");
+  }
+
+  const flag = env.NEW_CHECKOUT ?? "false";
+  if (flag !== "true" && flag !== "false") errors.push("NEW_CHECKOUT doit valoir true ou false");
+
+  if (errors.length > 0) throw new Error(`Configuration invalide : ${errors.join(" ; ")}`);
+  return { paymentsApiUrl, paymentTimeoutMs, newCheckout: flag === "true" };
+}
+```
+
+Toutes les erreurs sont rapportées d'un coup, pas la première seulement : on corrige en un passage. Le reste du programme reçoit un `Config` et ne lit plus jamais `process.env`.
+
+## Avec un magasin central
+
+L'application lit le magasin au démarrage, garde les valeurs en mémoire, et les relit régulièrement. Azure insiste sur deux cas : le magasin peut être **indisponible au démarrage** (il faut alors une dernière copie connue, livrée avec l'application), et une nouvelle valeur peut être **fausse** (on garde l'ancienne).
+
+<div class="pseudo">
+
+L'essentiel, en pseudo-code
+
+```pseudo
+au démarrage
+    config ← magasin.lire()
+    si le magasin ne répond pas
+        config ← dernière copie connue, livrée avec l'appli
+
+toutes les 30 secondes
+    nouvelle ← magasin.lire()
+    si nouvelle est valide → config ← nouvelle
+    sinon                  → garder config, et alerter
+```
+
+</div>
+
+Avec Kubernetes, le comportement dépend de la façon de lire un `ConfigMap` : monté en fichiers, il est mis à jour au bout d'un moment ; lu en variables d'environnement, il ne change **qu'au redémarrage** du pod.
+
+## Changer la configuration, c'est déployer
+
+Une valeur modifiée dans un magasin central agit en production immédiatement, souvent sur plusieurs applications. Azure demande de la traiter **comme du code** : testée, déployée par étapes. Les magasins du marché aident : AWS AppConfig valide la configuration avant de la publier et la déploie progressivement ; Azure App Configuration garde l'historique et permet de revenir à une version antérieure.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : changer un réglage sans recompiler ; la même image déployée partout, seule la configuration change ; avec un magasin central, une valeur partagée n'est écrite qu'une fois.
+- **Payé** : le magasin central est un service de plus, dont toutes les applications dépendent ; une erreur de configuration se propage aussi vite qu'une correction.
+- **Limite** : ce qui est configurable doit être testé dans toutes ses valeurs. Chaque option ajoutée double les combinaisons possibles.
+
+## Pièges courants
+
+- **`process.env` partout.** Chaque lecture a sa valeur par défaut, et personne ne sait quelles variables l'application attend vraiment. Une seule fonction de chargement, comme ci-dessus.
+- **Des « environnements » nommés.** `dev`, `staging`, `prod`, puis `qa`, puis `staging-julie` : *Twelve-Factor* décrit cette explosion de combinaisons. Chaque variable se règle indépendamment, par déploiement.
+- **Un secret dans le magasin de configuration.** Azure demande de les séparer : réglages ordinaires d'un côté, mots de passe et clés dans un <Ref id="secrets-management">gestionnaire de secrets</Ref>, chiffré et contrôlé.
+- **Un réglage partagé modifié pour une seule application.** Azure prévient : les autres applications qui lisent la même valeur changent de comportement aussi.
+- **Démarrer avec une configuration fausse.** Un délai à `0`, une adresse vide : l'application démarre, et échoue plus tard, loin de la cause. Valider au chargement.
