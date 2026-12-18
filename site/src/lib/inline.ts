@@ -24,14 +24,26 @@ const explain = (html: string, locale: Locale) =>
 		.map((part, i) => (i % 2 ? part : part.replace(patterns[locale], (term) => `<abbr title="${escapeHtml(acronyms[locale][term])}">${term}</abbr>`)))
 		.join('');
 
+/** *italique*, comme en Markdown : un astérisque collé au mot, hors du code. */
+const ITALIC = /(^|[^*\w])\*(?![\s*])([^*]+?)\*(?![*\w])/g;
+const italic = (html: string) =>
+	html
+		.split(/(<code>.*?<\/code>)/)
+		.map((part, i) => (i % 2 ? part : part.replace(ITALIC, '$1<em>$2</em>')))
+		.join('');
+
 export function inline(text: string, locale: Locale, ref: (id: string, label?: string) => string): string {
 	const html = escapeHtml(text)
 		.replace(/\[\[([\w-]+)(?:\|([^\]]+))?\]\]/g, (_, id, label) => ref(id, label))
 		.replace(/`([^`]+)`/g, '<code>$1</code>')
 		.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-	return explain(html, locale);
+	return explain(italic(html), locale);
 }
 
 /** Le même texte sans mise en forme, pour les données et la recherche. */
 export const plain = (text: string, title: (id: string) => string): string =>
-	text.replace(/\[\[([\w-]+)(?:\|([^\]]+))?\]\]/g, (_, id, label) => label ?? title(id)).replace(/`|\*\*/g, '');
+	text
+		.replace(/\[\[([\w-]+)(?:\|([^\]]+))?\]\]/g, (_, id, label) => label ?? title(id))
+		.replace(/\*\*/g, '')
+		.replace(ITALIC, '$1$2')
+		.replace(/`/g, '');
