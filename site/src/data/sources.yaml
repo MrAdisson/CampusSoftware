@@ -3209,6 +3209,28 @@ azure-external-configuration:
   origin: true
   note: Magasin central, cache, dernière copie connue, secrets à part
   noteEn: "Central store, caching, last known copy, secrets kept apart"
+twelve-factor:
+  title: The Twelve-Factor App
+  author: Adam Wiggins (Heroku)
+  year: 2011
+  url: https://12factor.net/
+  type: doc
+  origin: true
+  note: "Dernière mise à jour du texte en 2017"
+  noteEn: "Text last updated in 2017"
+twelve-factor-open-source:
+  title: "Twelve-Factor App Methodology is now Open Source"
+  author: Yehuda Katz (Twelve-Factor blog)
+  year: 2024
+  url: https://12factor.net/blog/open-source-announcement
+  type: article
+  note: "« while the concepts remain relevant, many of the details have started to show their age »"
+twelve-factor-evolving:
+  title: "Evolving Twelve-Factor: Applications to Modern Cloud-Native Platforms"
+  author: Brian Hammons (Twelve-Factor blog)
+  year: 2025
+  url: https://12factor.net/blog/evolving-twelve-factor
+  type: article
 twelve-factor-config:
   title: "The Twelve-Factor App, III: Config"
   author: Adam Wiggins

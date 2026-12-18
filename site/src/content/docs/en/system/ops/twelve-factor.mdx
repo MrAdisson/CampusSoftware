@@ -1,0 +1,98 @@
+---
+title: The Twelve-Factor App
+description: "Twelve rules, written at Heroku in 2011, so that a web application deploys anywhere without changes: config in the environment, stateless processes, logs on standard output…"
+aka: [Twelve factors, 12-factor, Twelve-Factor]
+tldr: "A methodology for applications delivered as a service. One repository, many deploys; declared dependencies; config in the environment; **stateless** processes that start fast and shut down gracefully; logs written to standard output, collected by the platform. The goal: develop locally the way the framework's documentation says, then deploy without tailoring the application to the platform. The principles have aged well; several details (the tools named, secrets in environment variables) less so."
+signals:
+  - "“It works on my machine”, and not in production"
+  - "The database passwords are in the repository, in a `config.prod.yml`"
+  - "A user loses their session when the platform adds or restarts an instance"
+  - "SQLite in development, PostgreSQL in production, and bugs that only show up in production"
+  - "A migration run from a developer's laptop, with another version of the code"
+useWhen:
+  - "A web application or an API deployed on a cloud platform, containers or a PaaS"
+  - "A system that must scale by adding instances"
+  - "As a review grid before going to production"
+avoidWhen:
+  - "A command-line tool, a library, a desktop application: the methodology targets applications delivered as a service"
+  - "As a checklist to follow to the letter: some details date from 2011, such as secrets in environment variables"
+seenIn:
+  - where: Heroku (2011)
+    how: "Adam Wiggins and colleagues write the document from the hundreds of applications they developed and deployed, and the hundreds of thousands observed on the platform."
+  - where: Open source project (2024)
+    how: "The text becomes a community project, to modernise it: its maintainers consider the concepts still relevant, but many details have aged."
+  - where: Knative and Google Cloud Run
+    how: "One of the maintainers, Evan Anderson, names Twelve-Factor and the Heroku experience among the key inspirations for these two platforms."
+notes:
+  external-configuration: "factor III in detail: where to keep configuration, how to validate it"
+  secrets-management: "OWASP advises against environment variables for secrets, where feasible"
+  observability: "factor XI: logs as streams, collected by the platform"
+  health-endpoint: "factor IX: the platform starts, probes and stops the processes"
+  idempotency: "an interrupted job goes back into the queue: it must be safe to replay"
+  microservices: "each service is an application, which can follow the twelve factors"
+translationOf: "131e0d945a4f"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: “it works on my machine”
+
+An order-taking application works perfectly locally. In production, nothing goes right: a package installed on the laptop is missing on the server, the database password is written in the code, sessions vanish when a second instance starts.
+
+Heroku saw these mistakes repeat across hundreds of thousands of applications. In 2011, Adam Wiggins and colleagues drew twelve rules from them. The goal, as the current maintainers put it: develop by following your framework's documentation, then deploy **without tailoring the application to the platform**.
+
+## The twelve factors
+
+| | Factor | The rule | What it prevents |
+|---|---|---|---|
+| I | **Codebase** | one repository per application, many deploys | several applications sharing the same code; that common code becomes a library |
+| II | **Dependencies** | all declared in a manifest, and isolated at run time | the package present on the laptop, missing on the server |
+| III | **Config** | whatever changes from one deploy to another, in the environment | passwords in the repository |
+| IV | **Backing services** | database, message queue, cache, email sending: attached resources, located by a URL in the config | code to change to move from a local database to a managed one |
+| V | **Build, release, run** | build, then combine with the config (a release, numbered and never modified), then run | fixes made directly on the server, impossible to reproduce |
+| VI | **Processes** | stateless: whatever must last goes into a database | sessions kept in memory, lost at the next restart |
+| VII | **Port binding** | the application contains its web server and listens on a port | dependence on an application server installed separately |
+| VIII | **Concurrency** | scale by adding processes, one type per kind of work (web, background jobs) | an application that cannot be spread over several processes |
+| IX | **Disposability** | start in a few seconds, shut down gracefully on `SIGTERM` | slow deploys, requests cut off at every shutdown |
+| X | **Dev/prod parity** | shrink the three gaps: time, personnel, tools | the bug that only exists in production |
+| XI | **Logs** | a stream of events, written to standard output; the platform collects it | log files to rotate on every machine |
+| XII | **Admin processes** | migrations, console, one-off scripts: run with the same code and config as the application | a migration run with another version of the code |
+
+## The four most often lost
+
+**III. Config in the environment.** Config is **everything that is likely to vary between deploys**: service addresses, credentials, hostname. The suggested test: could the code be made open source right now, without exposing a single credential? The document also advises against one file per environment (`development`, `staging`, `production`): each new deploy needs one more. The details are in <Ref id="external-configuration" />.
+
+**VI. Stateless processes.** The document forbids *sticky sessions*, which route a visitor back to the process holding their session in memory. It recommends storing the session in a datastore with expiration, such as Memcached or Redis. A process's memory and disk only serve as a cache for the duration of one operation.
+
+**IX. Disposability.** On `SIGTERM`, a web process stops listening, lets current requests finish, then exits. A background worker puts its current job back into the queue: so the job must be safe to replay without a double effect (<Ref id="idempotency" />). The process must also survive sudden death, with no graceful shutdown.
+
+<div class="pseudo">
+
+Graceful shutdown of a web process
+
+```pseudo
+on SIGTERM
+    stop accepting new connections
+    wait for current requests to finish
+    exit
+```
+
+</div>
+
+**XI. Logs as streams.** The application writes no files and does not choose where its logs go: each process writes, unbuffered, to its standard output. Locally, you read them in the terminal; in production, the platform gathers them and sends them to an analysis tool. See <Ref id="observability" />.
+
+## What has aged
+
+The text dates from 2011, last updated in 2017. When it went open source in 2024, its maintainers said so themselves: the concepts hold, many details have aged.
+
+- **Secrets.** Factor III keeps credentials in environment variables. OWASP now advises avoiding that route where feasible: see <Ref id="secrets-management" />.
+- **The tools named**: Chef and Puppet to provision machines, Memcached, Tornado or Thin. The principle remains; the examples have changed.
+- **Containers.** In 2011 they were only just emerging. A post on the project's blog (2025) connects the two worlds: stateless processes go with containers, separate config with Kubernetes ConfigMaps.
+
+## Common pitfalls
+
+- **One committed config file per environment.** `config.prod.yml` ends up with a password in it. The open-source test reveals it straight away.
+- **Session in memory.** It works with one instance, and breaks with the second or at the first restart.
+- **A lighter service in development.** SQLite locally, PostgreSQL in production: the document warns against these small incompatibilities, which let tests pass and break in production.
+- **Ignoring `SIGTERM`.** Unhandled, the signal stops the process dead: current requests are cut off at every deploy.
+- **Admin scripts outside the repository.** Run from a laptop, with another version of the code or another config. They must ship with the application and run in the same environment.
+- **Applying the grid to everything.** A library or a command-line tool has no port to expose and no processes to multiply.

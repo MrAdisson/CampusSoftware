@@ -1,0 +1,99 @@
+---
+title: The Twelve-Factor App
+description: "Douze règles, écrites chez Heroku en 2011, pour qu'une application web se déploie partout sans retouche : configuration dans l'environnement, processus sans état, journaux sur la sortie standard…"
+aka: [Douze facteurs, 12-factor, Twelve-Factor]
+tldr: "Une méthode pour les applications livrées comme un service. Un dépôt, plusieurs déploiements ; des dépendances déclarées ; la configuration dans l'environnement ; des processus **sans état**, qui démarrent vite et s'arrêtent proprement ; des journaux écrits sur la sortie standard, que la plateforme collecte. Le but : développer en local comme le dit la documentation du framework, puis déployer sans adapter l'application à la plateforme. Les principes ont bien vieilli ; plusieurs détails (outils cités, secrets dans les variables d'environnement) moins."
+signals:
+  - "« Ça marche sur mon poste », et pas en production"
+  - "Les mots de passe de la base sont dans le dépôt, dans un `config.prod.yml`"
+  - "Un utilisateur perd sa session quand la plateforme ajoute ou redémarre une instance"
+  - "SQLite en développement, PostgreSQL en production, et des bugs qui n'apparaissent qu'en production"
+  - "Une migration lancée depuis le portable d'un développeur, avec une autre version du code"
+useWhen:
+  - "Une application web ou une API déployée sur une plateforme cloud, des conteneurs ou un PaaS"
+  - "Un système qui doit monter en charge en ajoutant des instances"
+  - "Comme grille de revue avant une mise en production"
+avoidWhen:
+  - "Un outil en ligne de commande, une bibliothèque, une application de bureau : la méthode vise les applications livrées comme un service"
+  - "Comme liste à cocher au pied de la lettre : certains détails datent de 2011, comme les secrets dans les variables d'environnement"
+contexts: [backend, infra]
+seenIn:
+  - where: Heroku (2011)
+    how: "Adam Wiggins et ses collègues écrivent le document à partir des centaines d'applications qu'ils ont développées et déployées, et des centaines de milliers observées sur la plateforme."
+  - where: Projet open source (2024)
+    how: "Le texte devient un projet communautaire, pour le moderniser : ses mainteneurs estiment que les concepts restent pertinents, mais que bien des détails ont vieilli."
+  - where: Knative et Google Cloud Run
+    how: "Un des mainteneurs, Evan Anderson, cite Twelve-Factor et l'expérience Heroku parmi les inspirations clés de ces deux plateformes."
+related:
+  - { id: external-configuration, rel: combined-with, note: "le facteur III en détail : où ranger la configuration, comment la valider" }
+  - { id: secrets-management, rel: combined-with, note: "OWASP déconseille les variables d'environnement pour les secrets, quand c'est possible" }
+  - { id: observability, rel: combined-with, note: "le facteur XI : des journaux en flux, collectés par la plateforme" }
+  - { id: health-endpoint, rel: combined-with, note: "le facteur IX : la plateforme démarre, sonde et arrête les processus" }
+  - { id: idempotency, rel: combined-with, note: "un travail interrompu est remis dans la file : il doit pouvoir être rejoué" }
+  - { id: microservices, rel: combined-with, note: "chaque service est une application, qui peut suivre les douze facteurs" }
+sources: [twelve-factor, twelve-factor-config, twelve-factor-open-source, twelve-factor-evolving]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : « ça marche sur mon poste »
+
+Une application de prise de commandes fonctionne parfaitement en local. En production, rien ne va : un paquet installé sur le portable manque sur le serveur, le mot de passe de la base est écrit dans le code, les sessions disparaissent quand une deuxième instance démarre.
+
+Heroku a vu ces erreurs se répéter sur des centaines de milliers d'applications. En 2011, Adam Wiggins et ses collègues en ont tiré douze règles. Le but, rappelé par les mainteneurs actuels : développer en suivant la documentation de son framework, puis déployer **sans adapter l'application à la plateforme**.
+
+## Les douze facteurs
+
+| | Facteur | La règle | Ce qu'elle évite |
+|---|---|---|---|
+| I | **Base de code** | un dépôt par application, plusieurs déploiements | plusieurs applications qui partagent le même code ; ce code commun devient une bibliothèque |
+| II | **Dépendances** | toutes déclarées dans un manifeste, et isolées à l'exécution | le paquet présent sur le portable, absent du serveur |
+| III | **Configuration** | ce qui change d'un déploiement à l'autre, dans l'environnement | des mots de passe dans le dépôt |
+| IV | **Services externes** | base, file de messages, cache, envoi d'e-mails : des ressources attachées, désignées par une URL dans la configuration | du code à changer pour passer d'une base locale à une base gérée |
+| V | **Build, release, run** | construire, puis associer à la configuration (une release, numérotée et jamais modifiée), puis exécuter | des retouches directement sur le serveur, impossibles à reproduire |
+| VI | **Processus** | sans état : ce qui doit durer va dans une base | des sessions gardées en mémoire, perdues au prochain redémarrage |
+| VII | **Associations de ports** | l'application contient son serveur web et écoute sur un port | la dépendance à un serveur d'applications installé à part |
+| VIII | **Concurrence** | monter en charge en ajoutant des processus, un type par sorte de travail (web, tâches de fond) | une application qu'on ne sait pas répartir sur plusieurs processus |
+| IX | **Jetable** | démarrer en quelques secondes, s'arrêter proprement sur `SIGTERM` | des déploiements lents, des requêtes coupées à chaque arrêt |
+| X | **Parité dev/prod** | réduire les trois écarts : de temps, de personnes, d'outils | le bug qui n'existe qu'en production |
+| XI | **Journaux** | un flux d'événements, écrit sur la sortie standard ; la plateforme le collecte | des fichiers de journaux à faire tourner sur chaque machine |
+| XII | **Processus d'administration** | migrations, console, scripts ponctuels : lancés avec le même code et la même configuration que l'application | une migration lancée avec une autre version du code |
+
+## Les quatre qui se perdent le plus
+
+**III. La configuration dans l'environnement.** La configuration est **tout ce qui varie entre les déploiements** : adresses des services, identifiants, nom d'hôte. Le test proposé : pourrait-on publier le code en open source à l'instant, sans exposer un seul identifiant ? Le document déconseille aussi les fichiers par environnement (`development`, `staging`, `production`) : chaque nouveau déploiement en demande un de plus. Le détail est dans <Ref id="external-configuration" />.
+
+**VI. Des processus sans état.** Le document interdit les *sticky sessions*, qui renvoient un visiteur vers le processus qui garde sa session en mémoire. Le document conseille de ranger la session dans un stockage avec expiration, comme Memcached ou Redis. La mémoire et le disque d'un processus ne servent que de cache le temps d'une opération.
+
+**IX. Jetable.** Sur `SIGTERM`, un processus web cesse d'écouter, laisse finir les requêtes en cours, puis s'arrête. Un processus de tâches de fond remet le travail en cours dans la file : le travail doit donc pouvoir être rejoué sans effet en double (<Ref id="idempotency" />). Le processus doit aussi résister à une mort brutale, sans arrêt propre.
+
+<div class="pseudo">
+
+Arrêt propre d'un processus web
+
+```pseudo
+sur SIGTERM
+    ne plus accepter de nouvelles connexions
+    attendre la fin des requêtes en cours
+    quitter
+```
+
+</div>
+
+**XI. Les journaux comme flux.** L'application n'écrit pas de fichiers et ne choisit pas où vont ses journaux : chaque processus écrit, sans tampon, sur sa sortie standard. En local, on les lit dans le terminal ; en production, la plateforme les rassemble et les envoie vers un outil d'analyse. Voir <Ref id="observability" />.
+
+## Ce qui a vieilli
+
+Le texte date de 2011, avec une dernière mise à jour en 2017. Lors du passage en open source, en 2024, ses mainteneurs l'ont dit eux-mêmes : les concepts tiennent, beaucoup de détails ont vieilli.
+
+- **Les secrets.** Le facteur III range les identifiants dans les variables d'environnement. OWASP conseille aujourd'hui d'éviter cette voie quand c'est possible : voir <Ref id="secrets-management" />.
+- **Les outils cités** : Chef et Puppet pour préparer les machines, Memcached, Tornado ou Thin. Le principe reste ; les exemples ont changé.
+- **Les conteneurs.** En 2011, ils commençaient à peine. Un article du blog du projet (2025) relie les deux mondes : les processus sans état vont avec les conteneurs, la configuration séparée avec les ConfigMaps de Kubernetes.
+
+## Pièges courants
+
+- **Un fichier de configuration par environnement, versionné.** `config.prod.yml` finit avec un mot de passe dedans. Le test de l'open source le révèle tout de suite.
+- **La session en mémoire.** Elle marche avec une instance, et casse dès la deuxième ou au premier redémarrage.
+- **Un service plus léger en développement.** SQLite en local, PostgreSQL en production : le document met en garde contre ces petites incompatibilités, qui laissent passer les tests et cassent en production.
+- **Ignorer `SIGTERM`.** Sans traitement, le signal arrête le processus net : les requêtes en cours sont coupées à chaque déploiement.
+- **Des scripts d'administration hors du dépôt.** Lancés depuis un portable, avec une autre version du code ou une autre configuration. Ils doivent partir avec l'application et tourner dans le même environnement.
+- **Appliquer la grille à tout.** Une bibliothèque ou un outil en ligne de commande n'a ni port à exposer, ni processus à multiplier.
