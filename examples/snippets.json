@@ -645,6 +645,12 @@
       "lang": "ts",
       "title": "api-keys.ts",
       "to": "ts/src/snippets/secrets-management/api-keys.ts"
+    },
+    {
+      "fiche": "ux/interaction/undo-over-confirmation",
+      "lang": "ts",
+      "title": "undo-window.ts",
+      "to": "ts/src/snippets/undo-over-confirmation/undo-window.ts"
     }
   ]
 }

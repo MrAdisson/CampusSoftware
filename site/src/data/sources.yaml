@@ -550,6 +550,25 @@ raskin-2007-undo:
   url: https://alistapart.com/article/neveruseawarning/
   type: article
   origin: true
+nng-confirmation-dialog:
+  title: "Confirmation Dialogs Can Prevent User Errors — If Not Overused"
+  author: Jakob Nielsen (Nielsen Norman Group)
+  year: 2018
+  url: https://www.nngroup.com/articles/confirmation-dialog/
+  type: article
+gmail-undo-send-2015:
+  title: Undo Send for Gmail on the web
+  author: Google Workspace Updates
+  year: 2015
+  url: https://workspaceupdates.googleblog.com/2015/06/undo-send-for-gmail-on-web.html
+  type: article
+gmail-undo-send-help:
+  title: "Send or unsend Gmail messages (Gmail Help)"
+  author: Google
+  url: https://support.google.com/mail/answer/2819488?hl=en
+  type: doc
+  note: Délai d'annulation de 5, 10, 20 ou 30 secondes
+  noteEn: "Send cancellation period of 5, 10, 20 or 30 seconds"
 nngroup-skeleton-screens:
   title: Skeleton Screens 101
   author: Samhita Tankala (Nielsen Norman Group)

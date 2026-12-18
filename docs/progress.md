@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 118 / 275 | `█████████░░░░░░░░░░░` 43 % |
-| **Terminées (FR + EN, relues)** | 23 / 275 | `██░░░░░░░░░░░░░░░░░░` 8 % |
+| **Écrites en français** | 119 / 275 | `█████████░░░░░░░░░░░` 43 % |
+| **Terminées (FR + EN, relues)** | 24 / 275 | `██░░░░░░░░░░░░░░░░░░` 9 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -17,7 +17,7 @@
 | 1 · Système | 74 | 46 | 15 | 13 |
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 47 | 47 | 7 |
-| 4 · Interface et UX | 41 | 41 | 0 | 0 |
+| 4 · Interface et UX | 41 | 40 | 0 | 1 |
 | 5 · Applications IA | 21 | 21 | 0 | 0 |
 | 6 · Décider et documenter | 6 | 2 | 1 | 3 |
 
@@ -93,10 +93,10 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Anemic Domain Model](../site/src/content/docs/patterns/anti-patterns/anemic-domain-model.mdx) · cité par 12
 - [ ] [Composite](../site/src/content/docs/patterns/gof-structural/composite.mdx) · cité par 10
 - [ ] [Vertical Slice Architecture](../site/src/content/docs/app/styles/vertical-slice.mdx) · cité par 9
+- [ ] [Command](../site/src/content/docs/patterns/gof-behavioral/command.mdx) · cité par 9
 - [ ] [Fitness Functions](../site/src/content/docs/decide/method/fitness-functions.mdx) · cité par 8
 - [ ] [Delivery Semantics](../site/src/content/docs/fundamentals/distributed/delivery-semantics.mdx) · cité par 8
 - [ ] [Chain of Responsibility](../site/src/content/docs/patterns/gof-behavioral/chain-of-responsibility.mdx) · cité par 8
-- [ ] [Command](../site/src/content/docs/patterns/gof-behavioral/command.mdx) · cité par 8
 - [ ] [State](../site/src/content/docs/patterns/gof-behavioral/state.mdx) · cité par 8
 - [ ] [Anti-Corruption Layer](../site/src/content/docs/system/communication/anti-corruption-layer.mdx) · cité par 8
 - [ ] [Mediator](../site/src/content/docs/patterns/gof-behavioral/mediator.mdx) · cité par 7
@@ -135,15 +135,15 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (157)
+## À écrire (156)
 
-### Essentiel (36)
+### Essentiel (35)
 
 - [ ] Result / Either · Code › Modernes et transverses · cité par 2
-- [ ] Undo over Confirmation · Interface et UX › Patterns d'interaction · cité par 2
 - [ ] Dataclasses · Code › Idiomes Python · cité par 1
 - [ ] Feature Flags · Système › Déploiement et exploitation · cité par 1
 - [ ] Federated Identity (OAuth 2 / OIDC) · Système › Sécurité · cité par 1
+- [ ] Nielsen's 10 Usability Heuristics · Interface et UX › Heuristiques et principes · cité par 1
 - [ ] Autonomous Agents · Applications IA › Workflows et agents · cité par 0
 - [ ] Prompt Chaining · Applications IA › Workflows et agents · cité par 0
 - [ ] Tool Use & MCP · Applications IA › Workflows et agents · cité par 0
@@ -167,7 +167,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] WCAG (POUR) · Interface et UX › Accessibilité · cité par 0
 - [ ] Deceptive Patterns · Interface et UX › Anti-patterns · cité par 0
 - [ ] Design System · Interface et UX › Design systems · cité par 0
-- [ ] Nielsen's 10 Usability Heuristics · Interface et UX › Heuristiques et principes · cité par 0
 - [ ] Affordances, Signifiers & Feedback · Interface et UX › Heuristiques et principes · cité par 0
 - [ ] Inline Form Validation · Interface et UX › Patterns d'interaction · cité par 0
 - [ ] Loading Feedback (spinner, skeleton, progress bar) · Interface et UX › Patterns d'interaction · cité par 0
@@ -209,6 +208,10 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Sidecar · Système › Communication et intégration · cité par 1
 - [ ] Shared Database · Système › Données · cité par 1
 - [ ] Pipes & Filters · Système › Styles d'architecture système · cité par 1
+- [ ] Shneiderman's Eight Golden Rules · Interface et UX › Heuristiques et principes · cité par 1
+- [ ] Modal vs Non-modal Dialog · Interface et UX › Patterns d'interaction · cité par 1
+- [ ] Notifications (toast, banner, inline) · Interface et UX › Patterns d'interaction · cité par 1
+- [ ] Optimistic UI · Interface et UX › Patterns d'interaction · cité par 1
 - [ ] Evaluator-Optimizer · Applications IA › Workflows et agents · cité par 0
 - [ ] Orchestrator-Workers · Applications IA › Workflows et agents · cité par 0
 - [ ] Parallelization (sectioning, voting) · Applications IA › Workflows et agents · cité par 0
@@ -253,12 +256,8 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Headless Components · Interface et UX › Design systems · cité par 0
 - [ ] Platform Guidelines (Material, HIG) · Interface et UX › Design systems · cité par 0
 - [ ] Heuristic Evaluation · Interface et UX › Heuristiques et principes · cité par 0
-- [ ] Shneiderman's Eight Golden Rules · Interface et UX › Heuristiques et principes · cité par 0
 - [ ] Empty States · Interface et UX › Patterns d'interaction · cité par 0
-- [ ] Modal vs Non-modal Dialog · Interface et UX › Patterns d'interaction · cité par 0
 - [ ] Navigation (tabs, breadcrumbs, sidebar) · Interface et UX › Patterns d'interaction · cité par 0
-- [ ] Notifications (toast, banner, inline) · Interface et UX › Patterns d'interaction · cité par 0
-- [ ] Optimistic UI · Interface et UX › Patterns d'interaction · cité par 0
 - [ ] Pagination vs Infinite Scroll · Interface et UX › Patterns d'interaction · cité par 0
 - [ ] Search & Autocomplete · Interface et UX › Patterns d'interaction · cité par 0
 - [ ] Wizard · Interface et UX › Patterns d'interaction · cité par 0
@@ -306,7 +305,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (23)
+## Terminées (24)
 
 - [x] [Architecture Decision Record (ADR)](../site/src/content/docs/decide/method/adr.mdx)
 - [x] [C4 Model](../site/src/content/docs/decide/method/c4-model.mdx)
@@ -331,3 +330,4 @@ Relire **avant** de traduire, avec ces questions :
 - [x] [Health Endpoint Monitoring](../site/src/content/docs/system/resilience/health-endpoint.mdx)
 - [x] [Secrets Management](../site/src/content/docs/system/security/secrets-management.mdx)
 - [x] [Monolith](../site/src/content/docs/system/styles/monolith.mdx)
+- [x] [Undo over Confirmation](../site/src/content/docs/ux/interaction/undo-over-confirmation.mdx)

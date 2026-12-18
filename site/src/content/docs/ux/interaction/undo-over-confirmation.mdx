@@ -1,0 +1,122 @@
+---
+title: Undo over Confirmation
+description: "Plutôt que demander « Êtes-vous sûr ? » avant une action, la faire tout de suite et offrir un bouton Annuler pendant quelques secondes, ou une corbeille."
+aka: [Annuler plutôt que confirmer, Undo plutôt que confirmation]
+tldr: "Une boîte « Êtes-vous sûr ? » devient vite un réflexe : on clique sur OK sans lire, et elle ne protège plus de rien. Mieux vaut exécuter l'action, puis proposer **Annuler** : un message « Note supprimée · Annuler » pendant quelques secondes, ou une corbeille où l'on récupère l'élément. La confirmation reste utile pour les rares actions graves qu'on ne peut pas défaire, à condition de dire précisément ce qui va se passer."
+signals:
+  - "Une boîte « Êtes-vous sûr ? » à chaque suppression, et des utilisateurs qui cliquent sur OK sans lire"
+  - "Des demandes au support pour récupérer un élément supprimé par erreur"
+  - "Des boutons « Oui » et « Non » qui ne disent pas ce qu'ils font"
+useWhen:
+  - "Une action courante et réversible : supprimer, archiver, déplacer, retirer d'une liste"
+  - "Une action qu'on peut différer de quelques secondes avant de l'exécuter vraiment, comme l'envoi d'un e-mail"
+  - "Des données qu'on peut garder un temps dans une corbeille avant de les effacer"
+avoidWhen:
+  - "Une action grave et impossible à défaire (un paiement, la suppression d'un compte) : une confirmation précise, voire une saisie à taper"
+  - "Une action dont l'effet sort immédiatement du système (un SMS envoyé, une commande transmise à un fournisseur), sauf à la différer"
+contexts: [frontend, mobile]
+seenIn:
+  - where: Gmail
+    how: "« Annuler l'envoi » : l'e-mail part après un délai réglable de 5, 10, 20 ou 30 secondes. Et un message supprimé va d'abord dans la corbeille."
+  - where: Aza Raskin (2007)
+    how: "*Never Use a Warning When You Mean Undo* : on s'habitue aux avertissements, puis on les valide sans réfléchir ; mieux vaut permettre d'annuler."
+  - where: Nielsen Norman Group
+    how: "Des confirmations seulement pour les actions graves, précises sur leurs conséquences, avec des boutons comme « Supprimer le fichier » et « Garder le fichier »."
+related:
+  - { id: nielsen-heuristics, rel: part-of, note: "la troisième heuristique : contrôle et liberté de l'utilisateur, avec une « sortie de secours »" }
+  - { id: shneiderman-golden-rules, rel: part-of, note: "« permettre d'annuler facilement les actions »" }
+  - { id: notifications-toasts, rel: combined-with, note: "le message temporaire qui porte le bouton Annuler" }
+  - { id: optimistic-ui, rel: combined-with, note: "afficher le résultat avant la réponse du serveur, et revenir en arrière en cas d'échec" }
+  - { id: command, rel: combined-with, note: "pour annuler plusieurs actions dans l'ordre, chaque action devient un objet qui sait se défaire" }
+  - { id: modal-vs-nonmodal, rel: alternative, note: "la confirmation interrompt ; le message d'annulation laisse continuer" }
+sources: [raskin-2007-undo, nng-confirmation-dialog, nielsen-1994-heuristics, shneiderman-golden-rules, gmail-undo-send-2015, gmail-undo-send-help]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : OK, OK, OK… oups
+
+Une application de notes demande « Voulez-vous vraiment supprimer cette note ? » à chaque suppression. Les cinquante premières fois, c'était bien la note à supprimer. La cinquante et unième, c'était la mauvaise, mais la main a cliqué sur OK avant que les yeux aient lu.
+
+Aza Raskin l'explique en 2007 : nous formons des habitudes, que nous le voulions ou non. Après avoir répondu « OK » un grand nombre de fois, on répond « OK » encore, même quand on ne le veut pas. Rendre l'avertissement plus voyant n'y change rien : tant qu'on peut s'habituer à le fermer, on s'y habitue. Le Nielsen Norman Group fait le même constat : face à un « Êtes-vous sûr ? » sans détail, la seule réaction sensée est « bien sûr, je viens de vous le demander ».
+
+## La solution : agir, puis permettre d'annuler
+
+<div class="pseudo">
+
+Supprimer sans demander, annuler pendant quelques secondes
+
+```pseudo
+sur clic « Supprimer »
+    masquer la note
+    afficher « Note supprimée · Annuler » pendant 5 s
+    si Annuler        → réafficher la note
+    sinon, après 5 s  → supprimer vraiment
+```
+
+</div>
+
+L'utilisateur garde son rythme ; quand il se trompe, l'erreur ne coûte qu'un clic. C'est la troisième heuristique de Nielsen, contrôle et liberté de l'utilisateur : une « sortie de secours » clairement visible. Shneiderman en fait une de ses règles d'or : permettre d'annuler facilement les actions, ce qui réduit l'anxiété et encourage à explorer.
+
+## Deux façons de rendre une action annulable
+
+| | Différer l'action | Corbeille |
+|---|---|---|
+| Principe | ne l'exécuter qu'à la fin d'un délai | l'exécuter, mais garder de quoi revenir en arrière |
+| Fenêtre d'annulation | quelques secondes | des jours, voire sans limite |
+| Où | souvent dans le navigateur | sur le serveur : un champ « supprimé le » |
+| Exemple | « Annuler l'envoi » de Gmail | la corbeille de Gmail |
+| Limite | si la page se ferme pendant le délai, il faut décider : exécuter tout de suite, ou abandonner | les données restent stockées : il faut les purger un jour |
+
+Les deux se combinent : Gmail retarde l'envoi d'un e-mail de quelques secondes, et garde les messages supprimés dans une corbeille.
+
+## Le délai d'annulation en TypeScript
+
+```ts title="undo-window.ts"
+export type UndoWindow = {
+	undo: () => boolean; // false si c'est trop tard
+	flush: () => void; // exécuter tout de suite, par exemple quand la page se ferme
+};
+
+export function withUndoWindow(commit: () => void, delayMs: number): UndoWindow {
+	let settled = false;
+	const timer = setTimeout(() => {
+		settled = true;
+		commit();
+	}, delayMs);
+
+	return {
+		undo: () => {
+			if (settled) return false;
+			settled = true;
+			clearTimeout(timer);
+			return true;
+		},
+		flush: () => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			commit();
+		},
+	};
+}
+```
+
+L'écran masque la note tout de suite, appelle `withUndoWindow(() => api.deleteNote(id), 5000)`, et branche le bouton Annuler sur `undo()`. Si `undo()` renvoie `false`, la suppression est déjà partie : il faut le dire plutôt que faire semblant.
+
+## Quand garder une confirmation
+
+Le Nielsen Norman Group la réserve aux actions aux conséquences graves, surtout celles qu'on ne peut pas défaire, et conseille même alors d'essayer d'offrir une annulation. Pour qu'elle protège vraiment :
+
+- **la réserver aux cas graves** : à force de crier au loup, plus personne ne lit ;
+- **dire précisément ce qui va se passer** : le nom du fichier, le nombre d'abonnés de la liste, plutôt que « ces 2 éléments » ;
+- **des boutons qui décrivent l'action** : « Supprimer le fichier » et « Garder le fichier », pas « Oui » et « Non » ;
+- **pas de bouton sélectionné par défaut**, en tout cas pas celui de l'action dangereuse ;
+- **pour les plus graves, une action inhabituelle** : MailChimp fait taper le mot DELETE avant de supprimer une liste de diffusion.
+
+## Pièges courants
+
+- **Une confirmation pour tout.** Elle ralentit chaque action et n'arrête plus aucune erreur, puisque plus personne ne la lit.
+- **Un bouton Annuler qui disparaît trop vite.** S'il faut le chercher, il est déjà parti. Gmail laisse choisir jusqu'à 30 secondes.
+- **Un Annuler qui ment.** Si l'action est déjà exécutée sur le serveur, « Annuler » doit vraiment la défaire, ou ne pas être proposé.
+- **Un délai côté navigateur sans plan B.** L'onglet se ferme, le minuteur disparaît avec lui : soit l'action est perdue sans que personne le sache, soit on l'exécute avant (`flush`).
+- **Une corbeille jamais vidée.** Les données « supprimées » restent stockées. Il faut une purge, et la dire à l'utilisateur.

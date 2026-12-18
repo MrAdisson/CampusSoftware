@@ -1,0 +1,121 @@
+---
+title: Undo over Confirmation
+description: "Rather than asking “Are you sure?” before an action, carry it out at once and offer an Undo button for a few seconds, or a trash."
+aka: [Undo instead of confirmation]
+tldr: "An “Are you sure?” box soon becomes a reflex: people click OK without reading, and it no longer protects anything. Better to carry out the action, then offer **Undo**: a “Note deleted · Undo” message for a few seconds, or a trash from which the item can be recovered. Confirmation is still useful for the rare serious actions that cannot be undone, provided it states precisely what will happen."
+signals:
+  - "An “Are you sure?” box on every deletion, and users who click OK without reading"
+  - "Support requests to recover an item deleted by mistake"
+  - "“Yes” and “No” buttons that do not say what they do"
+useWhen:
+  - "A routine, reversible action: delete, archive, move, remove from a list"
+  - "An action that can be held back a few seconds before it really runs, such as sending an email"
+  - "Data that can be kept in a trash for a while before being erased"
+avoidWhen:
+  - "A serious action that cannot be undone (a payment, deleting an account): a precise confirmation, perhaps even something to type"
+  - "An action whose effect leaves the system at once (a text message sent, an order passed to a supplier), unless it can be held back"
+seenIn:
+  - where: Gmail
+    how: "“Undo Send”: the email goes out after an adjustable delay of 5, 10, 20 or 30 seconds. And a deleted message first goes to the trash."
+  - where: Aza Raskin (2007)
+    how: "*Never Use a Warning When You Mean Undo*: people get used to warnings, then dismiss them without thinking; better to let them undo."
+  - where: Nielsen Norman Group
+    how: "Confirmations only for serious actions, specific about their consequences, with buttons such as “Delete file” and “Keep file”."
+notes:
+  nielsen-heuristics: "the third heuristic: user control and freedom, with an “emergency exit”"
+  shneiderman-golden-rules: "“permit easy reversal of actions”"
+  notifications-toasts: "the temporary message that carries the Undo button"
+  optimistic-ui: "show the result before the server replies, and roll back if it fails"
+  command: "to undo several actions in order, each action becomes an object that knows how to reverse itself"
+  modal-vs-nonmodal: "a confirmation interrupts; an undo message lets people carry on"
+translationOf: "81b7b99811ff"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: OK, OK, OK… oops
+
+A notes app asks “Do you really want to delete this note?” on every deletion. The first fifty times, it was indeed the note to delete. The fifty-first time, it was the wrong one, but the hand clicked OK before the eyes had read.
+
+Aza Raskin explained it in 2007: we form habits, whether we want to or not. After answering “OK” a great many times, we answer “OK” again, even when we do not mean to. Making the warning more conspicuous changes nothing: as long as it is possible to get used to dismissing it, we will. The Nielsen Norman Group makes the same observation: faced with an “Are you sure?” with no details, the only sensible reaction is “of course, I just told you to”.
+
+## The solution: act, then allow undo
+
+<div class="pseudo">
+
+Delete without asking, undo for a few seconds
+
+```pseudo
+on click "Delete"
+    hide the note
+    show "Note deleted · Undo" for 5 s
+    if Undo           → show the note again
+    otherwise, after 5 s → really delete
+```
+
+</div>
+
+Users keep their pace; when they get it wrong, the mistake costs a single click. This is Nielsen's third heuristic, user control and freedom: a clearly marked “emergency exit”. Shneiderman lists it among the eight golden rules: permit easy reversal of actions, which relieves anxiety and encourages exploration.
+
+## Two ways to make an action undoable
+
+| | Hold the action back | Trash |
+|---|---|---|
+| Principle | only carry it out at the end of a delay | carry it out, but keep what is needed to go back |
+| Undo window | a few seconds | days, or no limit |
+| Where | often in the browser | on the server: a “deleted at” field |
+| Example | Gmail's “Undo Send” | Gmail's trash |
+| Limit | if the page closes during the delay, you must decide: run it at once, or drop it | the data stays stored: it must be purged one day |
+
+The two combine: Gmail holds an email back a few seconds, and keeps deleted messages in a trash.
+
+## The undo window in TypeScript
+
+```ts title="undo-window.ts"
+export type UndoWindow = {
+	undo: () => boolean; // false if it is too late
+	flush: () => void; // run now, for instance when the page closes
+};
+
+export function withUndoWindow(commit: () => void, delayMs: number): UndoWindow {
+	let settled = false;
+	const timer = setTimeout(() => {
+		settled = true;
+		commit();
+	}, delayMs);
+
+	return {
+		undo: () => {
+			if (settled) return false;
+			settled = true;
+			clearTimeout(timer);
+			return true;
+		},
+		flush: () => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			commit();
+		},
+	};
+}
+```
+
+The screen hides the note at once, calls `withUndoWindow(() => api.deleteNote(id), 5000)`, and wires the Undo button to `undo()`. If `undo()` returns `false`, the deletion has already gone through: say so rather than pretend.
+
+## When to keep a confirmation
+
+The Nielsen Norman Group reserves it for actions with serious consequences, especially those that cannot be undone, and advises trying to offer undo even then. For it to really protect:
+
+- **keep it for serious cases**: cry wolf too often and nobody reads any more;
+- **state precisely what will happen**: the file name, the number of subscribers on the list, rather than “these 2 items”;
+- **buttons that describe the action**: “Delete file” and “Keep file”, not “Yes” and “No”;
+- **no button selected by default**, at least not the dangerous one;
+- **for the most serious, an unusual action**: MailChimp makes people type the word DELETE before deleting a mailing list.
+
+## Common pitfalls
+
+- **A confirmation for everything.** It slows down every action and no longer stops any mistake, since nobody reads it any more.
+- **An Undo button that vanishes too fast.** If you have to look for it, it is already gone. Gmail lets people choose up to 30 seconds.
+- **An Undo that lies.** If the action has already run on the server, “Undo” must really reverse it, or not be offered.
+- **A browser-side delay with no plan B.** The tab closes and the timer goes with it: either the action is lost without anyone knowing, or it is run beforehand (`flush`).
+- **A trash that is never emptied.** “Deleted” data stays stored. It needs a purge, and users should be told about it.
