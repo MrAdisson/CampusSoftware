@@ -2983,3 +2983,38 @@ rfc8594-sunset:
   year: 2019
   url: https://www.rfc-editor.org/rfc/rfc8594.html
   type: doc
+azure-choreography:
+  title: Choreography pattern
+  author: Microsoft (Azure Architecture Center)
+  url: https://learn.microsoft.com/en-us/azure/architecture/patterns/choreography
+  type: doc
+  note: Quand préférer la chorégraphie, et ses limites (étapes en séquence, suivi, boucles)
+  noteEn: "When to prefer choreography, and its limits (sequential steps, tracking, loops)"
+aws-saga-orchestration:
+  title: Saga orchestration pattern
+  author: Amazon Web Services (Prescriptive Guidance)
+  url: https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga-orchestration.html
+  type: doc
+  note: Avec AWS Step Functions comme orchestrateur
+  noteEn: "With AWS Step Functions as the orchestrator"
+aws-saga-choreography:
+  title: Saga choreography pattern
+  author: Amazon Web Services (Prescriptive Guidance)
+  url: https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga-choreography.html
+  type: doc
+  note: Avec Amazon EventBridge ; dépendances circulaires, suivi plus difficile
+  noteEn: "With Amazon EventBridge; circular dependencies, harder monitoring"
+temporal-workflows:
+  title: Temporal Workflow
+  author: Temporal
+  url: https://docs.temporal.io/workflows
+  type: doc
+  note: L'historique d'événements et la relecture après une panne
+  noteEn: "The event history and replay after a failure"
+aws-step-functions:
+  title: What is Step Functions?
+  author: Amazon Web Services
+  url: https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html
+  type: doc
+  note: Workflows Standard (un an, une exécution par étape) et Express
+  noteEn: "Standard workflows (one year, each step once) and Express"

@@ -1,0 +1,126 @@
+---
+title: Orchestration vs Choreography
+description: "Les deux façons de coordonner plusieurs services autour d'un même processus : un orchestrateur qui dit à chacun quoi faire, ou une chorégraphie où chacun réagit aux événements des autres."
+aka: [Orchestration ou chorégraphie, Orchestration, Choreography, Chorégraphie]
+tldr: "Une commande en ligne passe par le paiement, l'entrepôt, le transporteur et la facture. **Orchestration** : un composant connaît la liste et appelle chaque service à son tour ; le processus se lit en un seul endroit, mais ce composant dépend de tous. **Chorégraphie** : chaque service publie ce qu'il a fait, et le suivant réagit ; on ajoute une étape sans toucher aux autres, mais le processus n'est écrit nulle part. On mélange souvent les deux : un orchestrateur à l'intérieur d'un domaine, des événements entre domaines."
+signals:
+  - "Le support demande « où en est la commande 4812 ? » et personne ne sait répondre sans fouiller cinq journaux"
+  - "Un service central grossit à chaque nouvelle étape, et tout le monde doit le modifier"
+  - "Une règle comme « si ce n'est pas expédié sous 48 heures, rembourser » n'a pas d'endroit où vivre"
+useWhen:
+  - "Orchestration : des étapes dans un ordre précis, avec des conditions, des délais et des annulations"
+  - "Chorégraphie : des réactions indépendantes à un même fait, que d'autres équipes ajoutent au fil du temps"
+avoidWhen:
+  - "Deux services et un appel : ni orchestrateur ni événements, un simple appel suffit"
+  - "Une chorégraphie pour un processus long et conditionnel : plus personne ne saura le suivre"
+contexts: [backend, infra]
+seenIn:
+  - where: Temporal
+    how: "Un orchestrateur écrit comme du code ordinaire. Après une panne, il rejoue son historique d'événements et reprend où il en était, même des mois plus tard."
+  - where: AWS Step Functions
+    how: "Un orchestrateur décrit comme une machine à états. Les workflows « Standard » durent jusqu'à un an et gardent l'historique de chaque exécution."
+  - where: Amazon EventBridge
+    how: "Le guide d'AWS s'en sert pour la version chorégraphiée : chaque service réagit aux événements publiés sur un bus."
+related:
+  - { id: saga, rel: combined-with, note: "une saga se coordonne de l'une ou l'autre façon ; c'est là que le choix compte le plus" }
+  - { id: mediator, rel: specializes, note: "le même choix à l'échelle des objets d'un programme : un coordinateur, ou des objets qui se préviennent" }
+  - { id: event-driven, rel: combined-with, note: "la chorégraphie est la forme naturelle d'une architecture orientée événements" }
+  - { id: publish-subscribe, rel: combined-with, note: "le mécanisme qui porte la chorégraphie" }
+  - { id: transactional-outbox, rel: combined-with, note: "dans les deux cas, chaque service enregistre et publie sans risque de divergence" }
+  - { id: idempotent-consumer, rel: combined-with, note: "dans les deux cas, une étape peut être relancée : elle doit le supporter" }
+sources: [azure-choreography, aws-saga-orchestration, aws-saga-choreography, richardson-saga, fowler-2017-event-driven, temporal-workflows, aws-step-functions]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : « où en est la commande ? »
+
+Une boutique en ligne. Après la commande : prendre le paiement, préparer le colis à l'entrepôt, le confier au transporteur, envoyer la facture. Quatre services, chacun avec sa base.
+
+Un client appelle : il a payé il y a trois jours et n'a rien reçu. Pour lui répondre, il faut savoir où **le processus** s'est arrêté. Selon la façon dont les services ont été coordonnés, la réponse tient dans une ligne de base de données, ou demande une enquête.
+
+## Deux façons de coordonner
+
+**Orchestration** : un composant, l'orchestrateur, connaît les étapes et dit à chaque service quoi faire. Les services ne connaissent que leur propre travail.
+
+<div class="pseudo">
+
+Orchestration : le processus est écrit en un seul endroit
+
+```pseudo
+traiter(commande)
+    paiement.prélever(commande)
+    entrepôt.préparer(commande)
+    transporteur.expédier(commande)
+    facturation.envoyer(commande)
+```
+
+</div>
+
+**Chorégraphie** : personne ne dirige. Chaque service fait son travail, annonce ce qui s'est passé, et celui qui est concerné enchaîne.
+
+<div class="pseudo">
+
+Chorégraphie : chaque service sait seulement à quoi il réagit
+
+```pseudo
+entrepôt      sur PaiementAccepté → préparer, publier ColisPrêt
+transporteur  sur ColisPrêt       → expédier, publier ColisExpédié
+facturation   sur ColisExpédié    → envoyer la facture
+```
+
+</div>
+
+Le même processus, mais il n'est plus écrit nulle part : il **résulte** des abonnements de chacun. Fowler le note à propos des systèmes orientés événements : souvent, la seule façon de comprendre ce flux est d'observer le système en marche.
+
+## Ce que chaque forme rend facile
+
+| Question | Orchestration | Chorégraphie |
+|---|---|---|
+| « Où en est la commande 4812 ? » | l'orchestrateur garde l'état : une ligne à lire | à reconstituer à partir des événements de chaque service |
+| Ajouter une réaction (points de fidélité) | modifier l'orchestrateur | abonner un nouveau service, sans toucher aux autres |
+| Changer l'ordre des étapes | à un seul endroit | dans plusieurs services, qui écoutent d'autres événements |
+| « Si rien n'est expédié sous 48 heures, rembourser » | un délai dans l'orchestrateur | pas d'endroit naturel : il faut un service de plus pour surveiller |
+| Annuler les étapes faites après un échec | l'orchestrateur sait lesquelles | chaque service doit écouter les échecs des autres |
+| Panne du coordinateur | tout s'arrête : il faut le rendre fiable | pas de coordinateur, mais le courtier de messages doit l'être |
+| Qui dépend de qui | l'orchestrateur dépend de tous les services | chaque service dépend des événements de ceux qui le précèdent |
+
+AWS résume l'écart sur le suivi : une supervision de bout en bout est plus difficile à obtenir avec la chorégraphie qu'avec l'orchestration. Azure ajoute la limite inverse : sous forte charge, l'orchestrateur peut devenir un goulot d'étranglement et un point de panne unique.
+
+## Comment choisir
+
+- **Le processus a-t-il un ordre, des conditions, des délais ?** Orchestration. Azure observe que la chorégraphie se complique dès que les étapes doivent se suivre, par exemple quand l'une attend que deux autres aient réussi.
+- **S'agit-il de réactions indépendantes à un fait ?** Chorégraphie. « Le colis est expédié » intéresse la facturation, le suivi client et les statistiques, qui n'ont rien à se dire entre elles.
+- **Le processus traverse-t-il des domaines d'équipes différentes ?** Azure conseille la chorégraphie entre <Ref id="bounded-context">contextes délimités</Ref>, et l'orchestration à l'intérieur d'un même contexte.
+- **Combien de participants ?** AWS réserve la chorégraphie aux sagas qui en ont peu : au-delà, les dépendances entre services deviennent difficiles à suivre.
+
+## Le mélange le plus courant
+
+Les deux formes cohabitent sans difficulté. Le traitement d'une commande est orchestré à l'intérieur du domaine « commandes » ; quand il est fini, l'orchestrateur publie `OrderShipped`, et les autres domaines réagissent à leur rythme.
+
+```mermaid
+flowchart LR
+  subgraph C["Domaine commandes : orchestration"]
+    O[Orchestrateur] --> P[Paiement]
+    O --> E[Entrepôt]
+    O --> T[Transporteur]
+  end
+  O -->|OrderShipped| B[[Courtier de messages]]
+  B --> F[Facturation]
+  B --> S[Suivi client]
+  B --> L[Fidélité]
+```
+
+## Un orchestrateur sans tout réécrire
+
+Un orchestrateur doit survivre à ses propres pannes : s'il redémarre au milieu d'une commande, il doit savoir où il en était. Le coder à la main, c'est écrire une table d'états, des reprises, des délais. Des moteurs de workflow font ce travail :
+
+- **Temporal** : le processus s'écrit comme une fonction. Le moteur garde l'historique de ce qui s'est passé ; après une panne, il rejoue la fonction en réutilisant les résultats déjà enregistrés, sans refaire les appels. D'où une contrainte : le code du processus doit donner le même résultat à chaque relecture (pas d'heure courante ni de hasard directs, le moteur fournit des équivalents).
+- **AWS Step Functions** : le processus se décrit comme une machine à états. Les workflows « Standard » peuvent durer jusqu'à un an et exécutent chaque étape une seule fois ; les workflows « Express », faits pour les gros volumes, peuvent en exécuter une plusieurs fois.
+
+## Pièges courants
+
+- **L'orchestrateur qui fait le travail des autres.** Il commence par appeler les services, puis calcule les frais de port, vérifie le stock, choisit le transporteur. Les services deviennent de simples tables. L'orchestrateur décide de l'**ordre**, les services gardent leurs **règles**.
+- **La chorégraphie qui tourne en rond.** A réagit à B, qui réagit à C, qui réagit à A. AWS et Azure signalent ces dépendances circulaires, et les avalanches d'événements qu'un petit fait peut déclencher.
+- **Le processus que personne ne voit.** Sans identifiant de corrélation recopié dans tous les messages, et sans traces de bout en bout, une chorégraphie ne se débogue pas. Azure en fait une condition, pas une option.
+- **La commande déguisée en événement.** `InvoiceNeeded` attend un destinataire précis : c'est un ordre. L'envoyer comme une commande, c'est assumer une petite orchestration.
+- **Oublier que tout peut se rejouer.** Dans les deux formes, une étape peut être exécutée deux fois après une panne. Chaque service doit être idempotent (<Ref id="idempotent-consumer" />), et publier par une <Ref id="transactional-outbox" />.

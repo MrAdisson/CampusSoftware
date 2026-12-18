@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 108 / 275 | `████████░░░░░░░░░░░░` 39 % |
-| **Terminées (FR + EN, relues)** | 13 / 275 | `█░░░░░░░░░░░░░░░░░░░` 5 % |
+| **Écrites en français** | 109 / 275 | `████████░░░░░░░░░░░░` 40 % |
+| **Terminées (FR + EN, relues)** | 14 / 275 | `█░░░░░░░░░░░░░░░░░░░` 5 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -14,7 +14,7 @@
 | Niveau | Concepts | À écrire | À traduire et relire | Terminées |
 |---|---|---|---|---|
 | 0 · Fondamentaux | 19 | 0 | 19 | 0 |
-| 1 · Système | 74 | 52 | 15 | 7 |
+| 1 · Système | 74 | 51 | 15 | 8 |
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 49 | 47 | 5 |
 | 4 · Interface et UX | 41 | 41 | 0 | 0 |
@@ -42,16 +42,16 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Value Object](../site/src/content/docs/patterns/ddd/value-object.mdx) · cité par 13
 - [ ] [Data Transfer Object](../site/src/content/docs/patterns/enterprise/dto.mdx) · cité par 13
 - [ ] [Facade](../site/src/content/docs/patterns/gof-structural/facade.mdx) · cité par 13
+- [ ] [Bounded Context](../site/src/content/docs/app/organization/bounded-context.mdx) · cité par 12
 - [ ] [Entity](../site/src/content/docs/patterns/ddd/entity.mdx) · cité par 12
+- [ ] [Transactional Outbox](../site/src/content/docs/system/data/transactional-outbox.mdx) · cité par 12
 - [ ] [Modular Monolith](../site/src/content/docs/system/styles/modular-monolith.mdx) · cité par 12
-- [ ] [Bounded Context](../site/src/content/docs/app/organization/bounded-context.mdx) · cité par 11
 - [ ] [Clean Architecture](../site/src/content/docs/app/styles/clean.mdx) · cité par 11
 - [ ] [Layered Architecture](../site/src/content/docs/app/styles/layered.mdx) · cité par 11
 - [ ] [Information Hiding](../site/src/content/docs/fundamentals/principles/information-hiding.mdx) · cité par 11
 - [ ] [Dependency Inversion Principle](../site/src/content/docs/fundamentals/principles/solid-dip.mdx) · cité par 11
 - [ ] [Domain Event](../site/src/content/docs/patterns/ddd/domain-event.mdx) · cité par 11
 - [ ] [Adapter](../site/src/content/docs/patterns/gof-structural/adapter.mdx) · cité par 11
-- [ ] [Transactional Outbox](../site/src/content/docs/system/data/transactional-outbox.mdx) · cité par 11
 - [ ] [Module Boundaries (public API vs internal)](../site/src/content/docs/app/organization/module-boundaries.mdx) · cité par 10
 - [ ] [Fallacies of Distributed Computing](../site/src/content/docs/fundamentals/distributed/fallacies-of-distributed-computing.mdx) · cité par 10
 - [ ] [Single Responsibility Principle](../site/src/content/docs/fundamentals/principles/solid-srp.mdx) · cité par 10
@@ -66,9 +66,9 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Factory Method](../site/src/content/docs/patterns/gof-creational/factory-method.mdx) · cité par 9
 - [ ] [CQRS](../site/src/content/docs/system/data/cqrs.mdx) · cité par 9
 - [ ] [Domain Model](../site/src/content/docs/patterns/enterprise/domain-model.mdx) · cité par 8
+- [ ] [Saga](../site/src/content/docs/system/data/saga.mdx) · cité par 8
 - [ ] [Composition over Inheritance](../site/src/content/docs/fundamentals/principles/composition-over-inheritance.mdx) · cité par 7
 - [ ] [Observer](../site/src/content/docs/patterns/gof-behavioral/observer.mdx) · cité par 7
-- [ ] [Saga](../site/src/content/docs/system/data/saga.mdx) · cité par 7
 - [ ] [Circuit Breaker](../site/src/content/docs/system/resilience/circuit-breaker.mdx) · cité par 7
 - [ ] [Retry (backoff & jitter)](../site/src/content/docs/system/resilience/retry.mdx) · cité par 7
 - [ ] [Package by Feature vs by Layer](../site/src/content/docs/app/organization/package-by-feature.mdx) · cité par 6
@@ -80,12 +80,12 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Timeout](../site/src/content/docs/system/resilience/timeout.mdx) · cité par 6
 - [ ] [DRY · KISS · YAGNI](../site/src/content/docs/fundamentals/principles/dry-kiss-yagni.mdx) · cité par 5
 - [ ] [Optimistic & Pessimistic Lock](../site/src/content/docs/patterns/enterprise/optimistic-pessimistic-lock.mdx) · cité par 5
+- [ ] [Event-Driven Architecture](../site/src/content/docs/system/styles/event-driven.mdx) · cité par 5
 - [ ] [Ubiquitous Language](../site/src/content/docs/patterns/ddd/ubiquitous-language.mdx) · cité par 4
 - [ ] [Iterator](../site/src/content/docs/patterns/gof-behavioral/iterator.mdx) · cité par 4
 - [ ] [Middleware / Pipeline](../site/src/content/docs/patterns/modern/middleware.mdx) · cité par 4
 - [ ] [Cache-Aside](../site/src/content/docs/system/data/cache-aside.mdx) · cité par 4
 - [ ] [Database per Service](../site/src/content/docs/system/data/database-per-service.mdx) · cité par 4
-- [ ] [Event-Driven Architecture](../site/src/content/docs/system/styles/event-driven.mdx) · cité par 4
 - [ ] [MVC · MVP · MVVM](../site/src/content/docs/app/styles/mvc.mdx) · cité par 3
 
 ### Courant (33)
@@ -99,13 +99,13 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [State](../site/src/content/docs/patterns/gof-behavioral/state.mdx) · cité par 8
 - [ ] [Anti-Corruption Layer](../site/src/content/docs/system/communication/anti-corruption-layer.mdx) · cité par 8
 - [ ] [Fitness Functions](../site/src/content/docs/decide/method/fitness-functions.mdx) · cité par 7
+- [ ] [Mediator](../site/src/content/docs/patterns/gof-behavioral/mediator.mdx) · cité par 7
 - [ ] [Template Method](../site/src/content/docs/patterns/gof-behavioral/template-method.mdx) · cité par 7
 - [ ] [Abstract Factory](../site/src/content/docs/patterns/gof-creational/abstract-factory.mdx) · cité par 7
 - [ ] [Interface Segregation Principle](../site/src/content/docs/fundamentals/principles/solid-isp.mdx) · cité par 6
 - [ ] [Liskov Substitution Principle](../site/src/content/docs/fundamentals/principles/solid-lsp.mdx) · cité par 6
 - [ ] [Premature Abstraction](../site/src/content/docs/patterns/anti-patterns/premature-abstraction.mdx) · cité par 6
 - [ ] [Transaction Script](../site/src/content/docs/patterns/enterprise/transaction-script.mdx) · cité par 6
-- [ ] [Mediator](../site/src/content/docs/patterns/gof-behavioral/mediator.mdx) · cité par 6
 - [ ] [Command / Query Handlers](../site/src/content/docs/patterns/modern/command-handler.mdx) · cité par 6
 - [ ] [Tell, Don't Ask](../site/src/content/docs/fundamentals/principles/tell-dont-ask.mdx) · cité par 5
 - [ ] [Service Locator](../site/src/content/docs/patterns/anti-patterns/service-locator.mdx) · cité par 5
@@ -135,9 +135,9 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (167)
+## À écrire (166)
 
-### Essentiel (46)
+### Essentiel (45)
 
 - [ ] Trade-off Analysis · Décider et documenter › Méthode · cité par 2
 - [ ] Records · Code › Idiomes Java · cité par 2
@@ -146,7 +146,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Undo over Confirmation · Interface et UX › Patterns d'interaction · cité par 2
 - [ ] C4 Model · Décider et documenter › Méthode · cité par 1
 - [ ] Result / Either · Code › Modernes et transverses · cité par 1
-- [ ] Orchestration vs Choreography · Système › Communication et intégration · cité par 1
 - [ ] External Configuration Store · Système › Déploiement et exploitation · cité par 1
 - [ ] Health Endpoint Monitoring · Système › Résilience · cité par 1
 - [ ] Secrets Management · Système › Sécurité · cité par 1
@@ -316,7 +315,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (13)
+## Terminées (14)
 
 - [x] [Architecture Decision Record (ADR)](../site/src/content/docs/decide/method/adr.mdx)
 - [x] [Active Record](../site/src/content/docs/patterns/enterprise/active-record.mdx)
@@ -327,6 +326,7 @@ Relire **avant** de traduire, avec ces questions :
 - [x] [API Versioning & Compatibility](../site/src/content/docs/system/api/api-versioning.mdx)
 - [x] [REST](../site/src/content/docs/system/api/rest.mdx)
 - [x] [API Gateway](../site/src/content/docs/system/communication/api-gateway.mdx)
+- [x] [Orchestration vs Choreography](../site/src/content/docs/system/communication/orchestration-vs-choreography.mdx)
 - [x] [Publish-Subscribe](../site/src/content/docs/system/communication/publish-subscribe.mdx)
 - [x] [Idempotent Consumer (Inbox)](../site/src/content/docs/system/data/idempotent-consumer.mdx)
 - [x] [Strangler Fig](../site/src/content/docs/system/migration/strangler-fig.mdx)

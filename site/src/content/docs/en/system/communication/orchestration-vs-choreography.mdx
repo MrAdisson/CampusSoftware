@@ -1,0 +1,125 @@
+---
+title: Orchestration vs Choreography
+description: "The two ways of coordinating several services around one process: an orchestrator that tells each of them what to do, or a choreography in which each one reacts to the others' events."
+aka: [Orchestration, Choreography]
+tldr: "An online order goes through payment, the warehouse, the carrier and the invoice. **Orchestration**: one component knows the list and calls each service in turn; the process can be read in one place, but that component depends on all of them. **Choreography**: each service publishes what it did, and the next one reacts; you add a step without touching the others, but the process is written down nowhere. The two are often mixed: an orchestrator inside a domain, events between domains."
+signals:
+  - "Support asks “where is order 4812?” and nobody can answer without digging through five logs"
+  - "A central service grows with every new step, and everyone has to change it"
+  - "A rule like “if it has not shipped within 48 hours, refund” has no place to live"
+useWhen:
+  - "Orchestration: steps in a precise order, with conditions, deadlines and cancellations"
+  - "Choreography: independent reactions to the same fact, which other teams add over time"
+avoidWhen:
+  - "Two services and one call: no orchestrator and no events, a plain call is enough"
+  - "A choreography for a long, conditional process: nobody will be able to follow it any more"
+seenIn:
+  - where: Temporal
+    how: "An orchestrator written as ordinary code. After a failure, it replays its event history and resumes where it left off, even months later."
+  - where: AWS Step Functions
+    how: "An orchestrator described as a state machine. “Standard” workflows run for up to a year and keep the history of every execution."
+  - where: Amazon EventBridge
+    how: "AWS's guide uses it for the choreographed version: each service reacts to events published on a bus."
+notes:
+  saga: "a saga is coordinated one way or the other; this is where the choice matters most"
+  mediator: "the same choice at the scale of the objects in a program: a coordinator, or objects that notify each other"
+  event-driven: "choreography is the natural shape of an event-driven architecture"
+  publish-subscribe: "the mechanism that carries choreography"
+  transactional-outbox: "in both cases, each service saves and publishes without risk of divergence"
+  idempotent-consumer: "in both cases, a step may be run again: it must cope with that"
+translationOf: "16c11af187da"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: “where is the order?”
+
+An online shop. After an order: take the payment, have the warehouse pack the parcel, hand it to the carrier, send the invoice. Four services, each with its own database.
+
+A customer calls: they paid three days ago and have received nothing. To answer them, you need to know where **the process** stopped. Depending on how the services were coordinated, the answer fits in one database row, or requires an investigation.
+
+## Two ways to coordinate
+
+**Orchestration**: one component, the orchestrator, knows the steps and tells each service what to do. The services only know their own job.
+
+<div class="pseudo">
+
+Orchestration: the process is written in one place
+
+```pseudo
+process(order)
+    payments.charge(order)
+    warehouse.pack(order)
+    carrier.ship(order)
+    billing.send(order)
+```
+
+</div>
+
+**Choreography**: nobody is in charge. Each service does its job, announces what happened, and whoever is concerned takes over.
+
+<div class="pseudo">
+
+Choreography: each service only knows what it reacts to
+
+```pseudo
+warehouse  on PaymentAccepted → pack, publish ParcelReady
+carrier    on ParcelReady     → ship, publish ParcelShipped
+billing    on ParcelShipped   → send the invoice
+```
+
+</div>
+
+The same process, but it is no longer written anywhere: it **results** from each service's subscriptions. Fowler notes this about event-driven systems: “often the only way to figure out this flow is from monitoring a live system.”
+
+## What each shape makes easy
+
+| Question | Orchestration | Choreography |
+|---|---|---|
+| “Where is order 4812?” | the orchestrator keeps the state: one row to read | to be pieced together from each service's events |
+| Adding a reaction (loyalty points) | change the orchestrator | subscribe a new service, without touching the others |
+| Changing the order of the steps | in a single place | in several services, which listen to other events |
+| “If nothing has shipped within 48 hours, refund” | a timer in the orchestrator | no natural place: one more service is needed to watch |
+| Undoing completed steps after a failure | the orchestrator knows which ones | each service must listen to the others' failures |
+| The coordinator goes down | everything stops: it must be made reliable | no coordinator, but the message broker must be reliable |
+| Who depends on whom | the orchestrator depends on every service | each service depends on the events of those before it |
+
+AWS sums up the gap in tracking: end-to-end monitoring is harder to achieve with choreography than with orchestration. Azure adds the opposite limit: under load, the orchestrator can become a bottleneck and a single point of failure.
+
+## How to choose
+
+- **Does the process have an order, conditions, deadlines?** Orchestration. Azure observes that choreography gets complicated as soon as steps must follow one another, for example when one waits for two others to succeed.
+- **Are these independent reactions to one fact?** Choreography. “The parcel has shipped” matters to billing, customer tracking and statistics, which have nothing to say to each other.
+- **Does the process cross the domains of different teams?** Azure recommends choreography between <Ref id="bounded-context">bounded contexts</Ref>, and orchestration within a single context.
+- **How many participants?** AWS keeps choreography for sagas that have few of them: beyond that, the dependencies between services become hard to follow.
+
+## The most common mix
+
+The two shapes live together easily. Order processing is orchestrated inside the “orders” domain; once it is done, the orchestrator publishes `OrderShipped`, and the other domains react at their own pace.
+
+```mermaid
+flowchart LR
+  subgraph C["Orders domain: orchestration"]
+    O[Orchestrator] --> P[Payments]
+    O --> E[Warehouse]
+    O --> T[Carrier]
+  end
+  O -->|OrderShipped| B[[Message broker]]
+  B --> F[Billing]
+  B --> S[Customer tracking]
+  B --> L[Loyalty]
+```
+
+## An orchestrator without rewriting everything
+
+An orchestrator must survive its own failures: if it restarts in the middle of an order, it must know where it was. Coding this by hand means writing a state table, retries and timers. Workflow engines do that work:
+
+- **Temporal**: the process is written as a function. The engine keeps the history of what happened; after a failure, it replays the function, reusing the results already recorded instead of making the calls again. Hence one constraint: the process code must give the same result on every replay (no direct current time or randomness; the engine provides equivalents).
+- **AWS Step Functions**: the process is described as a state machine. “Standard” workflows can run for up to a year and execute each step exactly once; “Express” workflows, built for high volumes, may run a step more than once.
+
+## Common pitfalls
+
+- **The orchestrator that does the others' work.** It starts by calling the services, then computes shipping costs, checks stock, picks the carrier. The services become mere tables. The orchestrator decides the **order**; the services keep their **rules**.
+- **The choreography that goes round in circles.** A reacts to B, which reacts to C, which reacts to A. AWS and Azure both point out these circular dependencies, and the event storms a small fact can set off.
+- **The process nobody can see.** Without a correlation ID copied into every message, and without end-to-end tracing, a choreography cannot be debugged. Azure makes it a requirement, not an option.
+- **The command disguised as an event.** `InvoiceNeeded` expects one specific recipient: it is an order. Sending it as a command means owning up to a small orchestration.
+- **Forgetting that everything can be replayed.** In both shapes, a step may run twice after a failure. Every service must be idempotent (<Ref id="idempotent-consumer" />), and publish through a <Ref id="transactional-outbox" />.
