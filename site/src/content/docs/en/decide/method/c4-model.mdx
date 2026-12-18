@@ -1,0 +1,145 @@
+---
+title: C4 Model
+description: "Draw the architecture of a piece of software at four levels of zoom: the system in its environment, its applications and databases, their components, then the code."
+aka: [C4 diagrams]
+tldr: "Four levels of zoom, like a map: the **context** (the system, its users, the neighbouring systems), the **containers** (each application and each database; nothing to do with Docker), the **components** of a container, then the **code**. For Simon Brown, its author, the first two are enough for most teams. C4 imposes no notation, but it does set rules: a title, a key, and one-way arrows that say what they do."
+signals:
+  - "The architecture diagram mixes servers, classes, teams and databases, in identical boxes"
+  - "Arrows without labels: you cannot tell who calls whom, or what for"
+  - "Every newcomer redraws the system on the whiteboard, never the same way twice"
+  - "The only diagram there is is a class diagram nobody has kept up to date"
+useWhen:
+  - "Explaining the system to a newcomer, a neighbouring team or an auditor"
+  - "Preparing a decision: the container diagram shows what it touches"
+  - "Documenting a system that will live for a long time, with diagrams kept next to the code"
+avoidWhen:
+  - "Drawing the code by hand: an IDE produces it on demand, and a drawing goes stale fast"
+  - "Showing servers, load balancers and replication on the container diagram: C4 has a deployment diagram for that, one per environment"
+  - "A team that already uses UML, SysML or ArchiMate and is happy with it: Simon Brown advises sticking with it"
+seenIn:
+  - where: c4model.com
+    how: "The official website, written by Simon Brown: the abstractions, four core diagrams, three supporting diagrams and notation rules"
+  - where: Structurizr
+    how: "The tool by the author of C4: a single model written as text, from which several diagrams are produced"
+  - where: Mermaid and PlantUML
+    how: "C4 syntaxes as text: `C4Context`, `C4Container`… in Mermaid, the C4-PlantUML library for PlantUML"
+notes:
+  adr: "C4 shows what the system looks like; the ADR explains why it is that way"
+  tradeoff-analysis: "the container diagram shows what each option changes"
+  microservices: "each service and each database is a container in the C4 sense"
+translationOf: "909c1dea8420"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: boxes and lines
+
+A developer joins the team. On the wiki there is a diagram: one box, “Payments”, stands for a team, another is a Java class, a third is a server. The arrows have no labels. Do calls go from appointments to payments, or the other way round? Over HTTP, through a message queue?
+
+Simon Brown starts from this observation: UML use has declined, and many teams have gone back to ad hoc diagrams like this one. C4 gives them some structure and discipline, without imposing a notation.
+
+## Four levels of zoom
+
+C4 describes software with few concepts. **People** use **software systems**. A system is made of **containers** (applications and databases), a container of **components**, a component of **code** (classes, functions, tables…). Each level has its diagram:
+
+| Diagram | What it shows | For whom | Draw it? |
+|---|---|---|---|
+| **1. Context** | the system, its users and the systems it exchanges with | everybody, non-technical people included | yes, for every team |
+| **2. Containers** | the system's applications and databases, their technologies, how they communicate | development, operations | yes, for every team |
+| **3. Components** | the main building blocks inside a container | architects, developers | only if it adds value, preferably generated |
+| **4. Code** | the classes, interfaces, tables of a component | architects, developers | rarely: an IDE produces it on demand |
+
+The official site puts it plainly: system context and container diagrams are enough for most teams.
+
+### A container is not a Docker container
+
+In C4, a **container** is an application or a place where data is stored: a server-side web application, an application running in the browser, a mobile app, a database schema, a folder of files, an Amazon S3 storage bucket. The word does not mean what it means in Docker.
+
+A Docker container, for its part, appears on the **deployment diagram**, as a “node” where a C4 container runs. The container diagram says almost nothing about deployment (server clusters, load balancers, replication), which changes from one environment to the next.
+
+## Example: booking a doctor's appointment
+
+**Level 1, the context.** The system is a single box, surrounded by its users and by the systems it does not run.
+
+```mermaid
+---
+title: "System context: appointment booking"
+---
+flowchart TB
+  P(["Patient<br/>[Person]<br/>Books appointments"])
+  S(["Reception<br/>[Person]<br/>Manages schedules"])
+  R["Appointment booking<br/>[Software system]<br/>Slots and appointments"]
+  SMS["SMS provider<br/>[External system]<br/>Sends text messages"]:::ext
+  P -->|"books a slot"| R
+  S -->|"opens slots"| R
+  R -->|"requests reminders"| SMS
+  SMS -->|"reminds the day before"| P
+  classDef ext stroke-dasharray: 5 5
+```
+
+*Key: oval = person; rectangle = the team's system; dashed = external system.*
+
+**Level 2, the containers.** We step inside the “Appointment booking” box. Each container shows its technology, each arrow its protocol.
+
+```mermaid
+---
+title: "Containers: appointment booking"
+---
+flowchart TB
+  P(["Patient<br/>[Person]"])
+  S(["Reception<br/>[Person]"])
+  subgraph R["Appointment booking [Software system]"]
+    WEB["Web application<br/>[React]<br/>Slots, booking"]
+    API["API<br/>[Spring Boot]<br/>Booking rules"]
+    DB[("Database<br/>[PostgreSQL]<br/>Schedules, appointments")]
+    JOB["Reminder sender<br/>[Scheduled job]<br/>Every evening"]
+  end
+  SMS["SMS provider<br/>[External system]"]:::ext
+  P -->|"books"| WEB
+  S -->|"manages slots"| WEB
+  WEB -->|"books<br/>[JSON/HTTPS]"| API
+  API -->|"reads, writes<br/>[SQL]"| DB
+  JOB -->|"reads the next day's<br/>appointments [SQL]"| DB
+  JOB -->|"requests the texts<br/>[HTTPS]"| SMS
+  classDef ext stroke-dasharray: 5 5
+```
+
+*Key: oval = person; rectangle = container, with its technology in brackets; cylinder = database; dashed = external system; on the arrows, the protocol in brackets.*
+
+The developer now has the answers: a booking goes from the web application to the API, as JSON over HTTPS; reminders leave from a separate job, which reads the database directly.
+
+## Notation rules
+
+C4 leaves the shape of the boxes and the colours up to you. It does ask that each diagram make sense on its own, with nobody there to explain it:
+
+- **a title** that gives the diagram type and its scope;
+- **a key** that explains shapes, colours, lines and arrows, as well as acronyms;
+- for each element, **its type** (person, system, container, component) and **a short description**;
+- for each container and each component, **its technology**;
+- **one-way** arrows, each with a precise **label**; “uses” on its own says nothing;
+- between containers, **the protocol** on the arrow;
+- colours that are **consistent** across diagrams and remain readable in black and white and for colour-blind people.
+
+## Supporting diagrams
+
+Three more diagrams can be added when needed:
+
+- **system landscape**: all the systems of an organisation or department, and who uses them; a context diagram with no system in the centre;
+- **dynamic**: how elements work together for one feature, with numbered interactions; keep it for complicated or recurring flows;
+- **deployment**: where each container runs (server, virtual machine, Docker container, cloud service), one diagram per environment.
+
+## Diagrams written as text
+
+C4 depends on no tool; a whiteboard is enough. But a diagram written as text can be kept in the repository, reviewed and updated along with the code:
+
+- **Structurizr**, by the author of C4, describes a single model (Structurizr DSL) from which several diagrams are produced, and which is kept in Git like the code;
+- **Mermaid** offers `C4Context`, `C4Container`, `C4Component`, `C4Dynamic` and `C4Deployment`, in a syntax compatible with PlantUML's; layout is not automatic, it follows the order in which things are written;
+- **C4-PlantUML** adds the macros needed to PlantUML.
+
+## Common pitfalls
+
+- **Silent arrows.** Without a label, an arrow can mean “calls”, “depends on” or “sends data to”. Use a precise verb, and the protocol between containers.
+- **Every level on one diagram.** A class next to an external system: readers no longer know what scale they are looking at. One diagram, one level.
+- **Deployment on the container diagram.** Load balancers and replicas change from one environment to the next; they belong on the deployment diagram.
+- **Code drawn by hand.** It will be wrong after the next change. If that level is useful, generate it.
+- **No key.** An unexplained colour or dashed line conveys nothing, or worse, something different to each reader.
+- **The diagram far from the code.** Like an <Ref id="adr">ADR</Ref>, a diagram kept in the repository is more likely to be kept up to date.

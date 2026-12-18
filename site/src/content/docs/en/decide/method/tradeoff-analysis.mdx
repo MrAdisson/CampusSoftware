@@ -1,0 +1,117 @@
+---
+title: Trade-off Analysis
+description: "Compare solutions on the qualities that matter, see what each one gives up, and choose knowingly."
+aka: [Architecture trade-off analysis, ATAM]
+tldr: "Every architecture option improves some qualities and degrades others. Trade-off analysis makes that price visible: you turn the qualities you want into measurable scenarios, rank them by importance, look at what each option does to each one, and look for **tradeoff points**, the choices that improve one quality by degrading another. The conclusion goes into an [[adr|ADR]]."
+signals:
+  - "The requirements say “fast, always available and cheap”, and nobody has said what comes first"
+  - "Two people argue for two solutions, each with the arguments that suit them"
+  - "An option is presented as having no downside"
+  - "A decision is challenged six months later, and nobody remembers what was knowingly given up"
+useWhen:
+  - "A decision that is expensive to undo: database, service boundaries, replication, protocol"
+  - "Several options are defensible and favour different qualities"
+  - "Before writing an [[adr|ADR]]: the analysis supplies its context and the rejected options"
+avoidWhen:
+  - "A choice that is easy to change later: trying it costs less than analysing it"
+  - "Only one option is possible (legal requirement, imposed tool): just record what it costs, with no comparison"
+  - "The full ATAM workshop for a small project: the same logic fits in an hour and a table"
+seenIn:
+  - where: SEI (Carnegie Mellon)
+    how: "ATAM (Architecture Tradeoff Analysis Method, 2000): a nine-step workshop with the stakeholders that produces ranked scenarios, risks, sensitivity points and tradeoff points"
+  - where: Richards and Ford
+    how: "The first law of software architecture: *Everything in software architecture is a tradeoff*. Corollary: whoever thinks they have found an option without a trade-off has probably not seen it yet"
+  - where: Microsoft Azure Well-Architected Framework
+    how: "For each pillar, a page of trade-offs with the others: reliability, for instance, widens the attack surface, costs more and adds latency"
+notes:
+  architecture-characteristics: "the qualities being compared"
+  adr: "the analysis compares the options; the ADR keeps the conclusion and what it costs"
+  fitness-functions: "then check, on every change, that the chosen quality still holds"
+  cap-pacelc: "a trade-off forced on you as soon as data is replicated: consistency against availability or latency"
+  slo-error-budget: "put a number on the availability you aim for"
+translationOf: "6d488ce22030"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: “we want everything”
+
+A service for booking doctor's appointments runs on a single database. The team wants it to survive the loss of its data centre. The request fits in one sentence: fast, always available, never lose an appointment, and not too expensive.
+
+Each solution on the table satisfies part of the sentence and gives up the rest. Mark Richards and Neal Ford made this the first law of software architecture:
+
+> *Everything in software architecture is a tradeoff.*
+
+They add a corollary: an architect who thinks they have found something that is not a trade-off has most likely not identified the trade-off yet. Trade-off analysis means finding it **before** choosing, and choosing with it in view.
+
+The SEI (Software Engineering Institute at Carnegie Mellon) formalised this analysis as **ATAM** (Architecture Tradeoff Analysis Method), an evaluation method run as a workshop with the stakeholders, that is, everyone with a stake in the system. The approach below keeps its vocabulary and its logic, without the workshop.
+
+## The approach
+
+### 1. Turn the qualities into scenarios
+
+“Available” does not separate anything. A **scenario** describes an event and the expected, measurable response. ATAM ranks each scenario on two axes: its importance to the success of the system, and how hard it is perceived to achieve (high, medium, low).
+
+| Scenario | Importance | Difficulty |
+|---|---|---|
+| S1. Monday 8 a.m., at peak, a patient books: confirmation in under one second | high | low |
+| S2. The data centre goes down: the service is back within 15 minutes | high | medium |
+| S3. After an outage, no confirmed appointment is lost | high | high |
+| S4. Hosting costs no more than twice what it does today | medium | low |
+
+ATAM analyses the highest-ranked scenarios first. Here, S3 is both important and hard: it is the one that will separate the options.
+
+### 2. Put the options side by side
+
+Three options, including the simplest one, which serves as the baseline:
+
+- **A. Backup**: one database, backed up every hour, restored by hand elsewhere after an outage;
+- **B. Synchronous copy**: a second database in a nearby data centre; each write waits until the copy has received it;
+- **C. Asynchronous copy**: the same second database, but the write is confirmed at once and copied just after.
+
+| | A. Backup | B. Synchronous copy | C. Asynchronous copy |
+|---|---|---|---|
+| S1. Under one second | yes | yes, each write waits for the copy | yes |
+| S2. Back within 15 minutes | no: hours of restoring | yes | yes |
+| S3. No appointment lost | no: up to one hour lost | yes | no: the last seconds not yet copied |
+| S4. No more than twice the cost | yes | yes, just: two databases | yes, just: two databases |
+
+### 3. Look for sensitivity points and tradeoff points
+
+ATAM names four things to look for in an architecture:
+
+| Term | Definition (ATAM, 2000) | In the example |
+|---|---|---|
+| **Sensitivity point** | a property on which the response for one quality depends | the time between two backups sets how many appointments are lost (S3) |
+| **Tradeoff point** | a property that is a sensitivity point for **several** qualities, in opposite directions | the copy mode: synchronous, it protects S3 but lengthens every write (S1); asynchronous, the reverse |
+| **Risk** | a potentially problematic decision | option C: confirmed appointments disappear, and patients are not told |
+| **Non-risk** | a good decision that rests on an assumption, often implicit | option B: the wait stays small **because** the two data centres are close |
+
+The authors of ATAM consider tradeoff points the most critical decisions in an architecture: that is where one setting wins one quality and loses another. Their own example is encryption: strengthening it improves security but lengthens the processing time of every message.
+
+### 4. Decide, and record what you agree to lose
+
+The team picks option B. It writes it up in an <Ref id="adr">ADR</Ref>, with what it costs: two databases to pay for, and slightly slower writes. It also writes down **the assumption** behind the non-risk: ATAM asks for risks and non-risks to be recorded, and for a non-risk to be justified again as soon as its assumption changes. If the copy one day moves to a distant data centre, the wait on every write grows, and S1 must be checked again.
+
+A <Ref id="fitness-functions">fitness function</Ref> can then watch the trade-off: an alert if booking time at peak goes over one second.
+
+## Trade-offs that come up often
+
+Microsoft's Azure Well-Architected Framework publishes, for each of its pillars, the trade-offs with the others. For reliability:
+
+| Gaining reliability by… | …is paid for in |
+|---|---|
+| replicating components, data, regions | **security**: every copy and every backup widens the attack surface |
+| keeping copies and capacity in reserve | **cost**: resources paid for that only serve during an outage |
+| copying each write, spreading across zones | **performance**: added latency |
+| adding recovery mechanisms | **operational simplicity**: more parts to understand and run |
+
+As soon as data is copied, one more trade-off applies, described by <Ref id="cap-pacelc">CAP and PACELC</Ref>: during a network partition, choose between consistency and availability; the rest of the time, between consistency and latency.
+
+## Common pitfalls
+
+- **The grid you add up.** Scoring each option from 1 to 5 on twelve criteria and summing hides what matters: a 1 on the scenario that counts most is not made up for by 5s elsewhere. A few ranked scenarios separate options better.
+- **The option with no downside.** By Richards and Ford's corollary, it means the trade-off has not been found yet. Look for what it costs before picking it.
+- **Qualities without numbers.** “Fast” and “available” separate nothing. A scenario with a measurable response does.
+- **Forgetting the simplest option.** Without it, you cannot tell what the others really bring. In the example, backup alone shows what S2 and S3 cost.
+- **Leaving the assumption unsaid.** A non-risk holds as long as its assumption holds. If it is not written down, nobody checks it when the context changes.
+- **Deciding without a trace.** The comparison took time; without an <Ref id="adr">ADR</Ref>, the same debate will come back.

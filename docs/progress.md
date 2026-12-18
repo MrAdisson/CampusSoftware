@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 113 / 275 | `████████░░░░░░░░░░░░` 41 % |
-| **Terminées (FR + EN, relues)** | 18 / 275 | `█░░░░░░░░░░░░░░░░░░░` 7 % |
+| **Écrites en français** | 115 / 275 | `████████░░░░░░░░░░░░` 42 % |
+| **Terminées (FR + EN, relues)** | 20 / 275 | `█░░░░░░░░░░░░░░░░░░░` 7 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -19,7 +19,7 @@
 | 3 · Code | 101 | 49 | 47 | 5 |
 | 4 · Interface et UX | 41 | 41 | 0 | 0 |
 | 5 · Applications IA | 21 | 21 | 0 | 0 |
-| 6 · Décider et documenter | 6 | 4 | 1 | 1 |
+| 6 · Décider et documenter | 6 | 2 | 1 | 3 |
 
 ## À traduire et à relire (95)
 
@@ -35,8 +35,8 @@ Relire **avant** de traduire, avec ces questions :
 
 - [ ] [Hexagonal Architecture (Ports & Adapters)](../site/src/content/docs/app/styles/hexagonal.mdx) · cité par 19
 - [ ] [Strategy](../site/src/content/docs/patterns/gof-behavioral/strategy.mdx) · cité par 17
+- [ ] [Microservices](../site/src/content/docs/system/styles/microservices.mdx) · cité par 16
 - [ ] [Dependency Injection](../site/src/content/docs/patterns/modern/dependency-injection.mdx) · cité par 15
-- [ ] [Microservices](../site/src/content/docs/system/styles/microservices.mdx) · cité par 15
 - [ ] [Idempotency](../site/src/content/docs/fundamentals/distributed/idempotency.mdx) · cité par 13
 - [ ] [Coupling & Cohesion](../site/src/content/docs/fundamentals/principles/coupling-cohesion.mdx) · cité par 13
 - [ ] [Value Object](../site/src/content/docs/patterns/ddd/value-object.mdx) · cité par 13
@@ -70,10 +70,10 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Circuit Breaker](../site/src/content/docs/system/resilience/circuit-breaker.mdx) · cité par 8
 - [ ] [Retry (backoff & jitter)](../site/src/content/docs/system/resilience/retry.mdx) · cité par 8
 - [ ] [Composition over Inheritance](../site/src/content/docs/fundamentals/principles/composition-over-inheritance.mdx) · cité par 7
+- [ ] [Architecture Characteristics](../site/src/content/docs/fundamentals/qualities/architecture-characteristics.mdx) · cité par 7
 - [ ] [Observer](../site/src/content/docs/patterns/gof-behavioral/observer.mdx) · cité par 7
 - [ ] [Timeout](../site/src/content/docs/system/resilience/timeout.mdx) · cité par 7
 - [ ] [Package by Feature vs by Layer](../site/src/content/docs/app/organization/package-by-feature.mdx) · cité par 6
-- [ ] [Architecture Characteristics](../site/src/content/docs/fundamentals/qualities/architecture-characteristics.mdx) · cité par 6
 - [ ] [Big Ball of Mud](../site/src/content/docs/patterns/anti-patterns/big-ball-of-mud.mdx) · cité par 6
 - [ ] [Distributed Monolith](../site/src/content/docs/patterns/anti-patterns/distributed-monolith.mdx) · cité par 6
 - [ ] [God Object](../site/src/content/docs/patterns/anti-patterns/god-object.mdx) · cité par 6
@@ -93,12 +93,12 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Anemic Domain Model](../site/src/content/docs/patterns/anti-patterns/anemic-domain-model.mdx) · cité par 12
 - [ ] [Composite](../site/src/content/docs/patterns/gof-structural/composite.mdx) · cité par 10
 - [ ] [Vertical Slice Architecture](../site/src/content/docs/app/styles/vertical-slice.mdx) · cité par 9
+- [ ] [Fitness Functions](../site/src/content/docs/decide/method/fitness-functions.mdx) · cité par 8
 - [ ] [Delivery Semantics](../site/src/content/docs/fundamentals/distributed/delivery-semantics.mdx) · cité par 8
 - [ ] [Chain of Responsibility](../site/src/content/docs/patterns/gof-behavioral/chain-of-responsibility.mdx) · cité par 8
 - [ ] [Command](../site/src/content/docs/patterns/gof-behavioral/command.mdx) · cité par 8
 - [ ] [State](../site/src/content/docs/patterns/gof-behavioral/state.mdx) · cité par 8
 - [ ] [Anti-Corruption Layer](../site/src/content/docs/system/communication/anti-corruption-layer.mdx) · cité par 8
-- [ ] [Fitness Functions](../site/src/content/docs/decide/method/fitness-functions.mdx) · cité par 7
 - [ ] [Mediator](../site/src/content/docs/patterns/gof-behavioral/mediator.mdx) · cité par 7
 - [ ] [Template Method](../site/src/content/docs/patterns/gof-behavioral/template-method.mdx) · cité par 7
 - [ ] [Abstract Factory](../site/src/content/docs/patterns/gof-creational/abstract-factory.mdx) · cité par 7
@@ -107,13 +107,13 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Premature Abstraction](../site/src/content/docs/patterns/anti-patterns/premature-abstraction.mdx) · cité par 6
 - [ ] [Transaction Script](../site/src/content/docs/patterns/enterprise/transaction-script.mdx) · cité par 6
 - [ ] [Command / Query Handlers](../site/src/content/docs/patterns/modern/command-handler.mdx) · cité par 6
+- [ ] [CAP & PACELC](../site/src/content/docs/fundamentals/distributed/cap-pacelc.mdx) · cité par 5
 - [ ] [Tell, Don't Ask](../site/src/content/docs/fundamentals/principles/tell-dont-ask.mdx) · cité par 5
 - [ ] [Service Locator](../site/src/content/docs/patterns/anti-patterns/service-locator.mdx) · cité par 5
 - [ ] [Domain Service](../site/src/content/docs/patterns/ddd/domain-service.mdx) · cité par 5
 - [ ] [Backend for Frontend (BFF)](../site/src/content/docs/system/communication/backend-for-frontend.mdx) · cité par 5
 - [ ] [Functional Core, Imperative Shell](../site/src/content/docs/app/styles/functional-core-imperative-shell.mdx) · cité par 4
 - [ ] [Unidirectional Data Flow (Flux · Redux · MVU)](../site/src/content/docs/app/styles/unidirectional-data-flow.mdx) · cité par 4
-- [ ] [CAP & PACELC](../site/src/content/docs/fundamentals/distributed/cap-pacelc.mdx) · cité par 4
 - [ ] [Law of Demeter](../site/src/content/docs/fundamentals/principles/law-of-demeter.mdx) · cité par 4
 - [ ] [Unit of Work](../site/src/content/docs/patterns/enterprise/unit-of-work.mdx) · cité par 4
 - [ ] [Singleton](../site/src/content/docs/patterns/gof-creational/singleton.mdx) · cité par 4
@@ -135,16 +135,14 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (162)
+## À écrire (160)
 
-### Essentiel (41)
+### Essentiel (39)
 
-- [ ] Trade-off Analysis · Décider et documenter › Méthode · cité par 2
 - [ ] Records · Code › Idiomes Java · cité par 2
 - [ ] From / Into conversions · Code › Idiomes Rust · cité par 2
 - [ ] The Twelve-Factor App · Système › Déploiement et exploitation · cité par 2
 - [ ] Undo over Confirmation · Interface et UX › Patterns d'interaction · cité par 2
-- [ ] C4 Model · Décider et documenter › Méthode · cité par 1
 - [ ] Result / Either · Code › Modernes et transverses · cité par 1
 - [ ] Feature Flags · Système › Déploiement et exploitation · cité par 1
 - [ ] Federated Identity (OAuth 2 / OIDC) · Système › Sécurité · cité par 1
@@ -188,6 +186,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Exhaustiveness Checking (never) · Code › Idiomes TypeScript · cité par 3
 - [ ] In-Process Event Bus · Code › Modernes et transverses · cité par 3
 - [ ] Event-Carried State Transfer · Système › Données · cité par 3
+- [ ] SLO & Error Budget · Système › Déploiement et exploitation · cité par 3
 - [ ] Lazy Load · Code › Enterprise (PoEAA) · cité par 2
 - [ ] Money · Code › Enterprise (PoEAA) · cité par 2
 - [ ] Fluent Interface · Code › Modernes et transverses · cité par 2
@@ -197,7 +196,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] gRPC · Système › Styles d'API · cité par 2
 - [ ] Competing Consumers · Système › Communication et intégration · cité par 2
 - [ ] Compensating Transaction · Système › Données · cité par 2
-- [ ] SLO & Error Budget · Système › Déploiement et exploitation · cité par 2
 - [ ] Bulkhead · Système › Résilience · cité par 2
 - [ ] Zero Trust · Système › Sécurité · cité par 2
 - [ ] Service-Based Architecture · Système › Styles d'architecture système · cité par 2
@@ -311,9 +309,11 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (18)
+## Terminées (20)
 
 - [x] [Architecture Decision Record (ADR)](../site/src/content/docs/decide/method/adr.mdx)
+- [x] [C4 Model](../site/src/content/docs/decide/method/c4-model.mdx)
+- [x] [Trade-off Analysis](../site/src/content/docs/decide/method/tradeoff-analysis.mdx)
 - [x] [Active Record](../site/src/content/docs/patterns/enterprise/active-record.mdx)
 - [x] [Static Factory Methods](../site/src/content/docs/patterns/idioms-java/static-factory.mdx)
 - [x] [Newtype](../site/src/content/docs/patterns/idioms-rust/newtype.mdx)

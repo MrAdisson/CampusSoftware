@@ -1,0 +1,119 @@
+---
+title: Trade-off Analysis
+description: "Comparer des solutions sur les qualités qui comptent, voir ce que chacune sacrifie, et choisir en connaissance de cause."
+aka: [Analyse de compromis, Analyse d'arbitrage, ATAM]
+tldr: "Toute option d'architecture améliore certaines qualités et en dégrade d'autres. L'analyse de compromis rend ce prix visible : on traduit les qualités voulues en scénarios mesurables, on les classe par importance, on regarde ce que chaque option fait de chacun, et l'on cherche les **points de compromis**, ces choix qui améliorent une qualité en en dégradant une autre. La conclusion va dans un [[adr|ADR]]."
+signals:
+  - "Les exigences disent « rapide, toujours disponible et pas cher », et personne n'a dit ce qui passe en premier"
+  - "Deux personnes défendent deux solutions, chacune avec les arguments qui l'arrangent"
+  - "Une option est présentée comme n'ayant aucun inconvénient"
+  - "Une décision est remise en cause six mois plus tard, et personne ne sait plus ce qu'on avait accepté de perdre"
+useWhen:
+  - "Une décision coûteuse à défaire : base de données, découpage, réplication, protocole"
+  - "Plusieurs options sont défendables et favorisent des qualités différentes"
+  - "Avant d'écrire un [[adr|ADR]] : l'analyse en fournit le contexte et les options écartées"
+avoidWhen:
+  - "Un choix facile à changer plus tard : l'essayer coûte moins cher que l'analyser"
+  - "Une seule option est possible (obligation légale, outil imposé) : il reste à noter ce qu'elle coûte, sans comparaison"
+  - "L'atelier complet de l'ATAM pour un petit projet : la même logique tient en une heure et un tableau"
+contexts: [backend, frontend, data, infra, ai]
+seenIn:
+  - where: SEI (Carnegie Mellon)
+    how: "L'ATAM (Architecture Tradeoff Analysis Method, 2000) : un atelier en neuf étapes avec les parties prenantes, qui produit des scénarios classés, des risques, des points sensibles et des points de compromis"
+  - where: Richards et Ford
+    how: "La première loi de l'architecture logicielle : *Everything in software architecture is a tradeoff*. Corollaire : qui croit avoir trouvé une option sans compromis ne l'a sans doute pas encore vu"
+  - where: Microsoft Azure Well-Architected Framework
+    how: "Pour chaque pilier, une page de compromis avec les autres : la fiabilité, par exemple, élargit la surface d'attaque, coûte plus cher et ajoute de la latence"
+related:
+  - { id: architecture-characteristics, rel: combined-with, note: "les qualités que l'on compare" }
+  - { id: adr, rel: combined-with, note: "l'analyse compare les options ; l'ADR garde la conclusion et ce qu'elle coûte" }
+  - { id: fitness-functions, rel: combined-with, note: "vérifier ensuite, à chaque changement, que la qualité choisie tient" }
+  - { id: cap-pacelc, rel: combined-with, note: "un compromis imposé dès qu'on réplique des données : cohérence contre disponibilité ou latence" }
+  - { id: slo-error-budget, rel: combined-with, note: "donner un chiffre à la disponibilité visée" }
+sources: [sei-atam-2000, sei-atam-1998, richards-ford-2020-chapter1, azure-waf-reliability-tradeoffs]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : « on veut tout »
+
+Un service de prise de rendez-vous chez le médecin tourne sur une seule base de données. L'équipe veut qu'il survive à la panne de son centre de données. La demande tient en une phrase : rapide, toujours disponible, ne jamais perdre un rendez-vous, et pas trop cher.
+
+Chaque solution envisagée satisfait une partie de la phrase et sacrifie l'autre. Mark Richards et Neal Ford en ont fait la première loi de l'architecture logicielle :
+
+> *Everything in software architecture is a tradeoff.*
+> Tout, en architecture logicielle, est un compromis.
+
+Ils ajoutent un corollaire : un architecte qui croit avoir trouvé quelque chose sans compromis ne l'a probablement pas encore repéré. L'analyse de compromis consiste à le repérer **avant** de choisir, et à choisir en le sachant.
+
+Le SEI (Software Engineering Institute de Carnegie Mellon) a formalisé cette analyse dans l'**ATAM** (Architecture Tradeoff Analysis Method), une méthode d'évaluation menée en atelier avec les parties prenantes, c'est-à-dire toutes les personnes concernées par le système. La démarche ci-dessous en garde le vocabulaire et la logique, sans l'atelier.
+
+## La démarche
+
+### 1. Traduire les qualités en scénarios
+
+« Disponible » ne départage rien. Un **scénario** décrit un événement et la réponse attendue, mesurable. L'ATAM classe chaque scénario sur deux axes : son importance pour le succès du système, et la difficulté perçue à l'obtenir (haute, moyenne, basse).
+
+| Scénario | Importance | Difficulté |
+|---|---|---|
+| S1. Lundi à 8 h, au pic, un patient réserve : confirmation en moins d'une seconde | haute | basse |
+| S2. Le centre de données tombe : le service reprend en moins de 15 minutes | haute | moyenne |
+| S3. Après une panne, aucun rendez-vous confirmé n'est perdu | haute | haute |
+| S4. L'hébergement ne coûte pas plus du double d'aujourd'hui | moyenne | basse |
+
+L'ATAM analyse en priorité les scénarios les mieux classés. Ici, S3 est à la fois important et difficile : c'est lui qui va départager les options.
+
+### 2. Mettre les options côte à côte
+
+Trois options, dont la plus simple, qui sert de point de comparaison :
+
+- **A. Sauvegarde** : une base, sauvegardée toutes les heures, restaurée à la main ailleurs en cas de panne ;
+- **B. Copie synchrone** : une seconde base dans un centre proche ; chaque écriture attend que la copie l'ait reçue ;
+- **C. Copie asynchrone** : la même seconde base, mais l'écriture est confirmée tout de suite et copiée juste après.
+
+| | A. Sauvegarde | B. Copie synchrone | C. Copie asynchrone |
+|---|---|---|---|
+| S1. Moins d'une seconde | oui | oui, chaque écriture attend la copie | oui |
+| S2. Reprise en 15 minutes | non : des heures de restauration | oui | oui |
+| S3. Aucun rendez-vous perdu | non : jusqu'à une heure perdue | oui | non : les dernières secondes non copiées |
+| S4. Pas plus du double | oui | oui, tout juste : deux bases | oui, tout juste : deux bases |
+
+### 3. Chercher les points sensibles et les points de compromis
+
+L'ATAM nomme quatre choses à chercher dans une architecture :
+
+| Terme | Définition (ATAM, 2000) | Dans l'exemple |
+|---|---|---|
+| **Point sensible** | une propriété dont dépend la réponse à une qualité | le délai entre deux sauvegardes fixe la quantité de rendez-vous perdus (S3) |
+| **Point de compromis** | une propriété qui est un point sensible pour **plusieurs** qualités, dans des sens opposés | le mode de copie : synchrone, il protège S3 mais allonge chaque écriture (S1) ; asynchrone, l'inverse |
+| **Risque** | une décision potentiellement problématique | option C : des rendez-vous confirmés disparaissent, et les patients ne sont pas prévenus |
+| **Non-risque** | une bonne décision, qui repose sur une hypothèse souvent implicite | option B : l'attente reste faible **parce que** les deux centres sont proches |
+
+Les auteurs de l'ATAM jugent les points de compromis comme les décisions les plus critiques d'une architecture : c'est là qu'un réglage fait gagner une qualité et en perdre une autre. Leur propre exemple est le chiffrement : le renforcer améliore la sécurité, mais allonge le temps de traitement de chaque message.
+
+### 4. Décider, et consigner ce qu'on accepte de perdre
+
+L'équipe retient l'option B. Elle l'écrit dans un <Ref id="adr">ADR</Ref>, avec ce qu'elle coûte : deux bases à payer, et des écritures un peu plus lentes. Elle y écrit aussi **l'hypothèse** du non-risque : l'ATAM demande de consigner risques et non-risques, et de rejustifier un non-risque dès que son hypothèse change. Si la copie part un jour dans un centre éloigné, l'attente à chaque écriture grandit, et S1 est à revérifier.
+
+Un <Ref id="fitness-functions">test d'architecture</Ref> peut ensuite surveiller le compromis : une alerte si le temps de réservation au pic dépasse une seconde.
+
+## Des compromis qui reviennent souvent
+
+Le cadre Azure Well-Architected de Microsoft publie, pour chacun de ses piliers, les compromis avec les autres. Pour la fiabilité :
+
+| Gagner en fiabilité… | …se paie en |
+|---|---|
+| répliquer les composants, les données, les régions | **sécurité** : chaque copie et chaque sauvegarde élargit la surface d'attaque |
+| garder des copies et de la capacité en réserve | **coût** : des ressources payées qui ne servent qu'en cas de panne |
+| copier chaque écriture, répartir entre zones | **performance** : de la latence en plus |
+| ajouter des mécanismes de reprise | **simplicité d'exploitation** : plus de pièces à comprendre et à faire tourner |
+
+Dès que des données sont copiées, un compromis de plus s'impose, décrit par <Ref id="cap-pacelc">CAP et PACELC</Ref> : pendant une coupure du réseau, choisir entre cohérence et disponibilité ; le reste du temps, entre cohérence et latence.
+
+## Pièges courants
+
+- **La grille où l'on additionne.** Noter chaque option de 1 à 5 sur douze critères puis faire la somme cache l'essentiel : un 1 sur le scénario qui compte le plus ne se rattrape pas avec des 5 ailleurs. Quelques scénarios classés départagent mieux.
+- **L'option sans inconvénient.** D'après le corollaire de Richards et Ford, c'est le signe que le compromis n'a pas encore été trouvé. On cherche ce qu'elle coûte avant de la retenir.
+- **Des qualités sans chiffres.** « Rapide » et « disponible » ne départagent rien. Un scénario avec une réponse mesurable, si.
+- **Oublier l'option la plus simple.** Sans elle, on ne sait pas ce que les autres apportent vraiment. Dans l'exemple, la sauvegarde seule montre ce que coûtent S2 et S3.
+- **Taire l'hypothèse.** Un non-risque tient tant que son hypothèse tient. Non écrite, personne ne la vérifie quand le contexte change.
+- **Décider sans trace.** La comparaison a coûté du temps ; sans <Ref id="adr">ADR</Ref>, le même débat reviendra.

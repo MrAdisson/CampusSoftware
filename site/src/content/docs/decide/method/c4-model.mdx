@@ -1,0 +1,146 @@
+---
+title: C4 Model
+description: "Dessiner l'architecture d'un logiciel à quatre niveaux de zoom : le système dans son environnement, ses applications et bases de données, leurs composants, puis le code."
+aka: [Modèle C4, Diagrammes C4]
+tldr: "Quatre niveaux de zoom, comme une carte : le **contexte** (le système, ses utilisateurs, les systèmes voisins), les **conteneurs** (chaque application et chaque base de données ; rien à voir avec Docker), les **composants** d'un conteneur, puis le **code**. Pour Simon Brown, son auteur, les deux premiers suffisent à la plupart des équipes. C4 n'impose aucune notation, mais des règles : un titre, une légende, et des flèches à sens unique qui disent ce qu'elles font."
+signals:
+  - "Le schéma d'architecture mélange des serveurs, des classes, des équipes et des bases, dans des boîtes identiques"
+  - "Des flèches sans libellé : on ne sait ni qui appelle qui, ni pour quoi faire"
+  - "Chaque nouvel arrivant redessine le système au tableau, jamais deux fois de la même façon"
+  - "Le seul schéma existant est un diagramme de classes que personne n'a mis à jour"
+useWhen:
+  - "Expliquer le système à un nouvel arrivant, à une équipe voisine ou à un auditeur"
+  - "Préparer une décision : le schéma des conteneurs montre ce qu'elle touche"
+  - "Documenter un système qui vivra longtemps, avec des schémas rangés à côté du code"
+avoidWhen:
+  - "Dessiner le code à la main : un IDE le produit à la demande, et un dessin se périme vite"
+  - "Montrer serveurs, répartiteurs de charge et réplication sur le schéma des conteneurs : C4 prévoit pour cela un diagramme de déploiement, un par environnement"
+  - "Une équipe qui utilise déjà UML, SysML ou ArchiMate et s'en trouve bien : Simon Brown conseille de continuer"
+contexts: [backend, frontend, data, infra, ai]
+seenIn:
+  - where: c4model.com
+    how: "Le site officiel, écrit par Simon Brown : les abstractions, quatre diagrammes principaux, trois diagrammes complémentaires et des règles de notation"
+  - where: Structurizr
+    how: "L'outil de l'auteur de C4 : un modèle unique écrit en texte, dont on tire plusieurs diagrammes"
+  - where: Mermaid et PlantUML
+    how: "Des syntaxes C4 en texte : `C4Context`, `C4Container`… dans Mermaid, la bibliothèque C4-PlantUML pour PlantUML"
+related:
+  - { id: adr, rel: confused-with, note: "C4 montre à quoi ressemble le système ; l'ADR explique pourquoi il est ainsi" }
+  - { id: tradeoff-analysis, rel: combined-with, note: "le schéma des conteneurs montre ce que chaque option change" }
+  - { id: microservices, rel: combined-with, note: "chaque service et chaque base sont des conteneurs au sens de C4" }
+sources: [c4-model, c4-model-container, c4-model-notation, c4-model-faq, structurizr-docs, mermaid-c4, c4-plantuml]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : des boîtes et des flèches
+
+Une développeuse arrive dans l'équipe. Sur le wiki, un schéma : une boîte « Paiements » qui désigne une équipe, une autre qui est une classe Java, une troisième qui est un serveur. Les flèches n'ont pas de libellé. Va-t-on des rendez-vous vers les paiements, ou l'inverse ? Par HTTP, par une file de messages ?
+
+Simon Brown part de ce constat : l'usage d'UML a reculé, et beaucoup d'équipes sont revenues à des schémas improvisés de ce genre. C4 leur apporte un peu de structure et de discipline, sans imposer de notation.
+
+## Quatre niveaux de zoom
+
+C4 décrit un logiciel avec peu de notions. Des **personnes** utilisent des **systèmes logiciels**. Un système est fait de **conteneurs** (applications et bases de données), un conteneur de **composants**, un composant de **code** (classes, fonctions, tables…). Chaque niveau a son diagramme :
+
+| Diagramme | Ce qu'il montre | Pour qui | À dessiner ? |
+|---|---|---|---|
+| **1. Contexte** | le système, ses utilisateurs et les systèmes avec lesquels il échange | tout le monde, y compris hors technique | oui, pour toutes les équipes |
+| **2. Conteneurs** | les applications et bases du système, leurs technologies, comment elles communiquent | développement, exploitation | oui, pour toutes les équipes |
+| **3. Composants** | les grands blocs à l'intérieur d'un conteneur | architectes, développeurs | seulement s'il apporte quelque chose, de préférence généré |
+| **4. Code** | classes, interfaces, tables d'un composant | architectes, développeurs | rarement : un IDE le produit à la demande |
+
+Le site officiel le dit sans détour : les diagrammes de contexte et de conteneurs suffisent à la plupart des équipes.
+
+### Un conteneur n'est pas un conteneur Docker
+
+Dans C4, un **conteneur** est une application ou un endroit où sont stockées des données : une application web côté serveur, une application web dans le navigateur, une application mobile, un schéma de base de données, un dossier de fichiers, un espace de stockage Amazon S3. Le mot n'a pas le même sens que chez Docker.
+
+Un conteneur Docker, lui, apparaît dans le **diagramme de déploiement**, comme un « nœud » où tourne un conteneur C4. Le schéma des conteneurs ne dit presque rien du déploiement (grappes de serveurs, répartiteurs de charge, réplication), qui change d'un environnement à l'autre.
+
+## Exemple : la prise de rendez-vous chez le médecin
+
+**Niveau 1, le contexte.** Le système est une seule boîte, entourée de ses utilisateurs et des systèmes qu'il ne gère pas.
+
+```mermaid
+---
+title: "Contexte du système : prise de rendez-vous"
+---
+flowchart TB
+  P(["Patient<br/>[Personne]<br/>Réserve ses rendez-vous"])
+  S(["Secrétariat<br/>[Personne]<br/>Gère les agendas"])
+  R["Prise de<br/>rendez-vous<br/>[Système logiciel]<br/>Créneaux et rendez-vous"]
+  SMS["Fournisseur de SMS<br/>[Système externe]<br/>Envoie des SMS"]:::ext
+  P -->|"réserve un créneau"| R
+  S -->|"ouvre des créneaux"| R
+  R -->|"demande les rappels"| SMS
+  SMS -->|"rappelle la veille"| P
+  classDef ext stroke-dasharray: 5 5
+```
+
+*Légende : ovale = personne ; rectangle = système de l'équipe ; pointillés = système externe.*
+
+**Niveau 2, les conteneurs.** On entre dans la boîte « Prise de rendez-vous ». Chaque conteneur porte sa technologie, chaque flèche son protocole.
+
+```mermaid
+---
+title: "Conteneurs : prise de rendez-vous"
+---
+flowchart TB
+  P(["Patient<br/>[Personne]"])
+  S(["Secrétariat<br/>[Personne]"])
+  subgraph R["Prise de rendez-vous [Système logiciel]"]
+    WEB["Application web<br/>[React]<br/>Créneaux, réservation"]
+    API["API<br/>[Spring Boot]<br/>Règles de réservation"]
+    DB[("Base de données<br/>[PostgreSQL]<br/>Agendas, rendez-vous")]
+    JOB["Envoi des rappels<br/>[Tâche planifiée]<br/>Chaque soir"]
+  end
+  SMS["Fournisseur de SMS<br/>[Système externe]"]:::ext
+  P -->|"réserve"| WEB
+  S -->|"gère les créneaux"| WEB
+  WEB -->|"réserve<br/>[JSON/HTTPS]"| API
+  API -->|"lit, écrit<br/>[SQL]"| DB
+  JOB -->|"lit les rendez-vous<br/>du lendemain [SQL]"| DB
+  JOB -->|"demande les SMS<br/>[HTTPS]"| SMS
+  classDef ext stroke-dasharray: 5 5
+```
+
+*Légende : ovale = personne ; rectangle = conteneur, avec sa technologie entre crochets ; cylindre = base de données ; pointillés = système externe ; sur les flèches, le protocole entre crochets.*
+
+La développeuse a maintenant ses réponses : la réservation passe de l'application web à l'API, en JSON sur HTTPS ; les rappels partent d'une tâche à part, qui lit directement la base.
+
+## Les règles de notation
+
+C4 laisse libre de la forme des boîtes et des couleurs. Il demande en revanche que chaque schéma se comprenne seul, sans quelqu'un pour l'expliquer :
+
+- **un titre** qui dit le type de diagramme et son périmètre ;
+- **une légende** qui explique formes, couleurs, traits et flèches, ainsi que les sigles ;
+- pour chaque élément, **son type** (personne, système, conteneur, composant) et **une courte description** ;
+- pour chaque conteneur et chaque composant, **sa technologie** ;
+- des flèches **à sens unique**, chacune avec **un libellé** précis ; « utilise » seul ne dit rien ;
+- entre conteneurs, **le protocole** sur la flèche ;
+- des couleurs **cohérentes** d'un schéma à l'autre, qui restent lisibles en noir et blanc et pour les personnes daltoniennes.
+
+## Les diagrammes complémentaires
+
+Trois autres diagrammes s'ajoutent si besoin :
+
+- **paysage des systèmes** : tous les systèmes d'une organisation ou d'un service, et qui les utilise ; un diagramme de contexte sans système central ;
+- **dynamique** : comment les éléments collaborent pour une fonctionnalité, avec des échanges numérotés ; à réserver aux parcours compliqués ou qui reviennent souvent ;
+- **déploiement** : où tourne chaque conteneur (serveur, machine virtuelle, conteneur Docker, service cloud), un schéma par environnement.
+
+## Des schémas écrits en texte
+
+C4 ne dépend d'aucun outil, un tableau blanc suffit. Mais un schéma écrit en texte se range dans le dépôt, se relit en revue et se met à jour avec le code :
+
+- **Structurizr**, de l'auteur de C4, décrit un seul modèle (Structurizr DSL) dont on tire plusieurs diagrammes, et qui se range dans Git comme le code ;
+- **Mermaid** propose `C4Context`, `C4Container`, `C4Component`, `C4Dynamic` et `C4Deployment`, dans une syntaxe compatible avec celle de PlantUML ; la disposition n'y est pas automatique, elle suit l'ordre d'écriture ;
+- **C4-PlantUML** ajoute à PlantUML les macros nécessaires.
+
+## Pièges courants
+
+- **Des flèches muettes.** Sans libellé, une flèche peut vouloir dire « appelle », « dépend de » ou « envoie des données à ». Un verbe précis, et le protocole entre conteneurs.
+- **Tous les niveaux sur un schéma.** Une classe à côté d'un système externe : le lecteur ne sait plus à quelle échelle il regarde. Un schéma, un niveau.
+- **Le déploiement dans le schéma des conteneurs.** Répartiteurs de charge et répliques changent selon l'environnement ; ils vont dans le diagramme de déploiement.
+- **Le code dessiné à la main.** Il sera faux au prochain changement. Si ce niveau sert, mieux vaut le générer.
+- **Pas de légende.** Une couleur ou un pointillé non expliqués ne transmettent rien, ou pire, autre chose à chaque lecteur.
+- **Le schéma loin du code.** Comme un <Ref id="adr">ADR</Ref>, un schéma rangé dans le dépôt a plus de chances d'être mis à jour.

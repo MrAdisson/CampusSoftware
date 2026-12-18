@@ -459,6 +459,38 @@ c4-model:
   url: https://c4model.com/
   type: doc
   origin: true
+c4-model-container:
+  title: "Container diagram (The C4 model)"
+  author: Simon Brown
+  url: https://c4model.com/diagrams/container
+  type: doc
+  note: "« In C4, a container is an application or a data store »"
+c4-model-notation:
+  title: "Notation (The C4 model)"
+  author: Simon Brown
+  url: https://c4model.com/diagrams/notation
+  type: doc
+c4-model-faq:
+  title: "FAQ (The C4 model)"
+  author: Simon Brown
+  url: https://c4model.com/faq
+  type: doc
+structurizr-docs:
+  title: Structurizr
+  author: Simon Brown (Structurizr)
+  url: https://docs.structurizr.com/
+  type: doc
+  note: "« a \"models as code\" tool designed for the C4 model »"
+mermaid-c4:
+  title: "C4 Diagrams (Mermaid)"
+  author: Mermaid
+  url: https://mermaid.js.org/syntax/c4.html
+  type: doc
+c4-plantuml:
+  title: C4-PlantUML
+  author: plantuml-stdlib (GitHub)
+  url: https://github.com/plantuml-stdlib/C4-PlantUML
+  type: doc
 
 # ── Interface et UX ───────────────────────────────────────────────
 alexander-1977-pattern-language:
@@ -948,6 +980,19 @@ sei-atam-1998:
   author: Barbacci, Feiler, Klein, Lipson, Longstaff, Weinstock & Carriere (SEI)
   year: 1998
   url: https://www.sei.cmu.edu/documents/1179/1998_005_001_16604.pdf
+  type: doc
+sei-atam-2000:
+  title: "ATAM: Method for Architecture Evaluation (CMU/SEI-2000-TR-004)"
+  author: Rick Kazman, Mark Klein & Paul Clements (SEI)
+  year: 2000
+  url: https://www.sei.cmu.edu/library/atam-method-for-architecture-evaluation/
+  type: doc
+  origin: true
+  note: "« Tradeoff points are the most critical decisions that one can make in an architecture »"
+azure-waf-reliability-tradeoffs:
+  title: "Reliability tradeoffs (Azure Well-Architected Framework)"
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/well-architected/reliability/tradeoffs
   type: doc
 thoughtworks-fitness-function:
   title: Architectural fitness function (Technology Radar)
