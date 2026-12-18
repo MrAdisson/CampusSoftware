@@ -576,6 +576,24 @@
       "lang": "sql",
       "title": "inbox.sql",
       "to": "python/snippets/idempotent_consumer/inbox.sql"
+    },
+    {
+      "fiche": "system/api/rest",
+      "lang": "ts",
+      "title": "loans-api.ts",
+      "to": "ts/src/snippets/rest/loans-api.ts"
+    },
+    {
+      "fiche": "system/api/api-versioning",
+      "lang": "ts",
+      "title": "read-delivery.ts",
+      "to": "ts/src/snippets/api-versioning/read-delivery.ts"
+    },
+    {
+      "fiche": "system/api/api-versioning",
+      "lang": "ts",
+      "title": "api-versions.ts",
+      "to": "ts/src/snippets/api-versioning/api-versions.ts"
     }
   ]
 }

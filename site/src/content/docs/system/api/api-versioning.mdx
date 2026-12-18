@@ -1,0 +1,149 @@
+---
+title: API Versioning & Compatibility
+description: "L'ensemble des règles qui permettent de faire évoluer une API sans casser les programmes qui l'utilisent déjà : ce qu'on peut changer sans prévenir, et comment publier puis retirer le reste."
+aka: [Versioning d'API, Compatibilité ascendante, Backward compatibility]
+tldr: "Vos clients ne se mettent pas à jour en même temps que vous : une application mobile installée il y a six mois appelle toujours votre API. La première règle est donc d'**ajouter sans retirer** : un champ de plus ne casse presque rien, un champ renommé casse tout. La version (`/v2`, ou un en-tête) ne sert que pour les changements impossibles à faire ainsi, et chaque version publiée devra être maintenue, puis retirée avec un long préavis."
+signals:
+  - "Un champ renommé côté serveur, et l'application mobile affiche des écrans vides"
+  - "Une `/v2` commencée il y a deux ans, et la `/v1` que personne n'ose éteindre"
+  - "Il faut déployer deux services exactement en même temps"
+useWhen:
+  - "Des clients que vous ne contrôlez pas : partenaires, applications installées, autres équipes"
+  - "Un changement incompatible qu'on ne peut pas transformer en ajout"
+avoidWhen:
+  - "Le seul client est votre propre site, déployé avec l'API : changez les deux ensemble"
+  - "Le changement peut se faire par un ajout : une nouvelle version coûte bien plus cher"
+contexts: [backend, frontend, mobile, library]
+seenIn:
+  - where: Stripe
+    how: "Des versions datées (`Stripe-Version: 2026-11-18.endive`). Chaque compte reste sur la sienne ; les réponses sont converties vers les anciennes formes."
+  - where: GitHub
+    how: "Un en-tête `X-GitHub-Api-Version` avec une date. L'ancienne version reste en service au moins 24 mois après la sortie de la suivante, puis répond `410 Gone`."
+  - where: Google
+    how: "Ses règles de conception d'API (AIP-180) listent ce qui est compatible et ce qui ne l'est pas, à l'intérieur d'une version majeure."
+tradeoffs:
+  evolvability: 5
+  team_autonomy: 4
+  simplicity: 2
+  cost: 2
+related:
+  - { id: rest, rel: combined-with, note: "le style d'API auquel ces règles s'appliquent le plus souvent" }
+  - { id: publish-subscribe, rel: combined-with, note: "un message est aussi un contrat, et l'on ne sait même pas qui le lit" }
+  - { id: dto, rel: combined-with, note: "sans objet propre à l'échange, renommer une colonne change l'API" }
+  - { id: adapter, rel: combined-with, note: "convertir la réponse actuelle vers une ancienne forme est le travail d'un adaptateur" }
+  - { id: strangler-fig, rel: combined-with, note: "la même patience : faire cohabiter l'ancien et le nouveau, puis éteindre" }
+sources: [google-aip-180, stripe-2017-api-versioning, github-api-versions, azure-api-design, fowler-tolerant-reader, hyrums-law, rfc9745-deprecation, rfc8594-sunset]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : un champ renommé
+
+Une API de livraison renvoie `{ "name": "Ada Lovelace" }`. Pour trier les clients par nom de famille, on remplace `name` par `firstName` et `lastName`. Le site est mis à jour le même jour : tout va bien.
+
+Sauf que l'application mobile est installée sur des milliers de téléphones. Certains utilisateurs la mettront à jour demain, d'autres **jamais**. Pour eux, le nom a disparu.
+
+## D'abord : changer sans casser
+
+La plupart des évolutions peuvent se faire sans nouvelle version. GitHub et Google publient leurs listes :
+
+| Changement | Compatible ? |
+|---|---|
+| ajouter une adresse, un champ de réponse, un paramètre facultatif | oui |
+| ajouter un paramètre **obligatoire**, ou rendre obligatoire un facultatif | non |
+| retirer ou **renommer** un champ | non : renommer, c'est retirer puis ajouter |
+| changer le type ou le format d'une valeur | non |
+| changer une valeur **par défaut** | non : la même requête ne fait plus la même chose |
+| durcir une validation | non : une requête acceptée hier est refusée |
+| ajouter une valeur possible (`status: "paused"`) | **cela dépend** |
+
+La dernière ligne divise : GitHub la range parmi les changements compatibles ; Google prévient que le code des clients peut mal réagir à une valeur inconnue, et demande de l'annoncer dans la documentation.
+
+Pour notre champ renommé, il suffit donc de ne pas retirer :
+
+1. **Ajouter** `firstName` et `lastName`, et continuer à remplir `name`.
+2. **Prévenir** les clients, et mesurer qui lit encore l'ancien champ.
+3. **Retirer** `name`, quand plus personne ne s'en sert… ou jamais : le garder coûte peu.
+
+## Côté client : lire avec tolérance
+
+Fowler appelle cela un *tolerant reader* (lecteur tolérant) : ne prendre que ce dont on a besoin, ignorer le reste. Un client strict, qui refuse un champ inconnu, transforme chaque ajout en panne.
+
+```ts title="read-delivery.ts"
+export type Delivery = { id: string; status: "shipped" | "delivered" | "unknown" };
+
+export function readDelivery(json: { id: string; status: string }): Delivery {
+  const { id, status } = json; // les autres champs, connus ou non, sont ignorés
+  const isKnown = status === "shipped" || status === "delivered";
+  return { id, status: isKnown ? status : "unknown" }; // une valeur future ne plante pas l'écran
+}
+```
+
+## Quand il faut vraiment une version
+
+Le client doit pouvoir dire laquelle il veut. Quatre endroits sont possibles :
+
+| Où | Exemple | À savoir |
+|---|---|---|
+| dans l'adresse | `/v2/customers/3` | le plus visible, facile à tester et à mettre en cache ; toute l'API change d'un coup |
+| dans un paramètre | `/customers/3?version=2` | facile à mettre en cache ; on oublie vite de le recopier dans les liens |
+| dans un en-tête | `X-GitHub-Api-Version: 2026-03-10` | adresses stables ; invisible, et le cache doit en tenir compte |
+| dans le type de contenu | `Accept: application/vnd.contoso.v1+json` | se prête bien aux liens dans les réponses ; plus difficile à essayer à la main |
+
+Le choix compte moins que la suite : **un seul** endroit pour toute l'API, et une réponse prévue quand la version n'est pas précisée.
+
+### Maintenir dix versions sans dix copies du code
+
+Stripe a expliqué sa méthode en 2017. Le code ne connaît que la forme **actuelle**. Chaque changement incompatible est décrit à part, avec la façon de **revenir en arrière**. Pour un client resté sur une vieille version, on défait les changements un par un.
+
+```ts title="api-versions.ts"
+type Body = Record<string, unknown>;
+
+/** Du plus récent au plus ancien : la date du changement, et comment retrouver la forme d'avant. */
+const changes: { since: string; undo: (body: Body) => Body }[] = [
+  {
+    since: "2026-09-01", // `verified` (oui ou non) est devenu `status`
+    undo: ({ status, ...rest }) => ({ ...rest, verified: status === "verified" }),
+  },
+  {
+    since: "2026-03-01", // `name` a été coupé en deux
+    undo: ({ firstName, lastName, ...rest }) => ({ ...rest, name: `${firstName} ${lastName}` }),
+  },
+];
+
+export function forVersion(current: Body, clientVersion: string): Body {
+  return changes
+    .filter((change) => change.since > clientVersion)
+    .reduce((body, change) => change.undo(body), current);
+}
+```
+
+Un client de mai 2026 reçoit `firstName`, `lastName` et `verified`. Un client de janvier reçoit `name` et `verified`. Le reste du programme l'ignore.
+
+## Retirer une version
+
+Une version qu'on n'éteint jamais se paie pour toujours. Deux en-têtes décrits par des RFC permettent de prévenir **les programmes**, pas seulement les humains :
+
+```http
+Deprecation: @1767225600
+Sunset: Fri, 01 Jan 2027 00:00:00 GMT
+Link: <https://api.example.com/docs/v2>; rel="deprecation"
+```
+
+`Deprecation` (RFC 9745, une norme proposée depuis 2025) dit depuis quand cette adresse est déconseillée ; `Sunset` (RFC 8594, informative, 2019), à partir de quand elle risque de ne plus répondre. Les deux dates n'ont pas le même format, pour des raisons historiques. Ensuite : mesurer qui appelle encore, contacter ces clients, et répondre `410 Gone` une fois la date passée.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : le serveur et ses clients évoluent chacun à leur rythme ; personne n'est forcé de se mettre à jour dans l'urgence.
+- **Payé** : des champs en double, du code de conversion, des tests pour chaque version encore en service.
+- **Limite** : on ne maîtrise que ce qu'on a promis. La [loi de Hyrum](https://www.hyrumslaw.com/) le rappelle : avec assez d'utilisateurs, **tout** comportement observable finit par servir à quelqu'un, même l'ordre d'une liste que la documentation ne garantit pas.
+
+## Pièges courants
+
+- **Une `/v2` complète pour un seul champ.** Tous les clients doivent migrer, beaucoup ne le feront pas, et vous maintenez deux API. Stripe juge ces grands sauts presque aussi pénibles qu'une intégration à refaire.
+- **Changer le sens sans changer la forme.** `amount` passe des euros aux centimes : aucun outil ne le voit, et les factures sont fausses. C'est un nouveau champ (`amountCents`), pas une modification.
+- **Oublier les messages et les webhooks.** Un événement publié est aussi une API. Les mêmes règles s'appliquent.
+- **Se croire à l'abri entre services maison.** Pendant un déploiement, l'ancienne et la nouvelle version d'un même service tournent **ensemble** quelques minutes. Un changement incompatible les casse l'une ou l'autre.
+- **Compter sur l'annonce.** Un e-mail aux développeurs ne suffit pas. Seule la mesure des appels dit si une version peut être éteinte.

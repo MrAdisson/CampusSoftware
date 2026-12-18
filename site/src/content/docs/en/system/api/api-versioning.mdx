@@ -1,0 +1,143 @@
+---
+title: API Versioning & Compatibility
+description: "The set of rules that let an API evolve without breaking the programs that already use it: what can change without notice, and how to publish, then retire, everything else."
+aka: [API versioning, Backward compatibility]
+tldr: "Your clients do not update when you do: a mobile app installed six months ago still calls your API. The first rule is therefore to **add without removing**: one more field breaks almost nothing, a renamed field breaks everything. A version (`/v2`, or a header) is only for changes that cannot be made this way, and every published version will have to be maintained, then retired with long notice."
+signals:
+  - "A field renamed on the server, and the mobile app shows empty screens"
+  - "A `/v2` started two years ago, and a `/v1` nobody dares to switch off"
+  - "Two services must be deployed at exactly the same time"
+useWhen:
+  - "Clients you do not control: partners, installed apps, other teams"
+  - "A breaking change that cannot be turned into an addition"
+avoidWhen:
+  - "The only client is your own website, deployed with the API: change both together"
+  - "The change can be made as an addition: a new version costs far more"
+seenIn:
+  - where: Stripe
+    how: "Dated versions (`Stripe-Version: 2026-11-18.endive`). Each account stays on its own; responses are converted back to the older shapes."
+  - where: GitHub
+    how: "An `X-GitHub-Api-Version` header holding a date. The previous version stays supported for at least 24 months after the next one is released, then answers `410 Gone`."
+  - where: Google
+    how: "Its API design rules (AIP-180) list what is and is not compatible within a major version."
+notes:
+  rest: "the API style these rules most often apply to"
+  publish-subscribe: "a message is a contract too, and you do not even know who reads it"
+  dto: "without an object dedicated to the exchange, renaming a column changes the API"
+  adapter: "converting the current response to an older shape is an adapter's job"
+  strangler-fig: "the same patience: let the old and the new coexist, then switch off"
+translationOf: "2a27460a6fa1"
+---
+import Tradeoffs from '../../../../../components/Tradeoffs.astro';
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: a renamed field
+
+A delivery API returns `{ "name": "Ada Lovelace" }`. To sort customers by last name, `name` is replaced by `firstName` and `lastName`. The website is updated the same day: all is well.
+
+Except that the mobile app is installed on thousands of phones. Some users will update it tomorrow, others **never**. For them, the name is gone.
+
+## First: change without breaking
+
+Most changes can be made without a new version. GitHub and Google publish their lists:
+
+| Change | Compatible? |
+|---|---|
+| adding an operation, a response field, an optional parameter | yes |
+| adding a **required** parameter, or making an optional one required | no |
+| removing or **renaming** a field | no: renaming means removing, then adding |
+| changing the type or the format of a value | no |
+| changing a **default** value | no: the same request no longer does the same thing |
+| adding a validation rule | no: a request accepted yesterday is rejected |
+| adding a possible value (`status: "paused"`) | **it depends** |
+
+The last row divides opinion: GitHub lists it among compatible changes; Google warns that client code may not handle an unknown value gracefully, and asks for it to be documented.
+
+For our renamed field, it is therefore enough not to remove anything:
+
+1. **Add** `firstName` and `lastName`, and keep filling in `name`.
+2. **Warn** clients, and measure who still reads the old field.
+3. **Remove** `name` once nobody uses it… or never: keeping it costs little.
+
+## On the client side: read with tolerance
+
+Fowler calls this a *tolerant reader*: take only what you need, ignore the rest. A strict client, which rejects an unknown field, turns every addition into an outage.
+
+```ts title="read-delivery.ts"
+export type Delivery = { id: string; status: "shipped" | "delivered" | "unknown" };
+
+export function readDelivery(json: { id: string; status: string }): Delivery {
+  const { id, status } = json; // other fields, known or not, are ignored
+  const isKnown = status === "shipped" || status === "delivered";
+  return { id, status: isKnown ? status : "unknown" }; // a future value does not crash the screen
+}
+```
+
+## When you really need a version
+
+The client must be able to say which one it wants. There are four possible places:
+
+| Where | Example | Good to know |
+|---|---|---|
+| in the address | `/v2/customers/3` | the most visible, easy to test and to cache; the whole API changes at once |
+| in a parameter | `/customers/3?version=2` | easy to cache; easily forgotten when passing links along |
+| in a header | `X-GitHub-Api-Version: 2026-03-10` | stable addresses; invisible, and the cache must take it into account |
+| in the content type | `Accept: application/vnd.contoso.v1+json` | works well with links in responses; harder to try by hand |
+
+The choice matters less than what follows: **one** place for the whole API, and a defined answer when no version is given.
+
+### Maintaining ten versions without ten copies of the code
+
+Stripe explained its method in 2017. The code only knows the **current** shape. Each breaking change is described separately, along with how to **go back**. For a client still on an old version, the changes are undone one by one.
+
+```ts title="api-versions.ts"
+type Body = Record<string, unknown>;
+
+/** Newest first: the date of the change, and how to get back the previous shape. */
+const changes: { since: string; undo: (body: Body) => Body }[] = [
+  {
+    since: "2026-09-01", // `verified` (yes or no) became `status`
+    undo: ({ status, ...rest }) => ({ ...rest, verified: status === "verified" }),
+  },
+  {
+    since: "2026-03-01", // `name` was split in two
+    undo: ({ firstName, lastName, ...rest }) => ({ ...rest, name: `${firstName} ${lastName}` }),
+  },
+];
+
+export function forVersion(current: Body, clientVersion: string): Body {
+  return changes
+    .filter((change) => change.since > clientVersion)
+    .reduce((body, change) => change.undo(body), current);
+}
+```
+
+A client from May 2026 receives `firstName`, `lastName` and `verified`. A client from January receives `name` and `verified`. The rest of the program never knows.
+
+## Retiring a version
+
+A version you never switch off is paid for forever. Two headers described in RFCs let you warn **programs**, not just people:
+
+```http
+Deprecation: @1767225600
+Sunset: Fri, 01 Jan 2027 00:00:00 GMT
+Link: <https://api.example.com/docs/v2>; rel="deprecation"
+```
+
+`Deprecation` (RFC 9745, a proposed standard since 2025) says since when this address has been deprecated; `Sunset` (RFC 8594, informational, 2019), from when it is likely to stop responding. The two dates do not use the same format, for historical reasons. Then: measure who still calls, contact those clients, and answer `410 Gone` once the date has passed.
+
+## Trade-offs
+
+<Tradeoffs />
+
+- **Gained**: the server and its clients evolve each at their own pace; nobody is forced into an emergency update.
+- **Paid**: duplicated fields, conversion code, tests for every version still in service.
+- **Limit**: you only control what you promised. [Hyrum's law](https://www.hyrumslaw.com/) is a reminder: with enough users, **every** observable behavior ends up being relied on by someone, even the order of a list that the documentation does not guarantee.
+
+## Common pitfalls
+
+- **A complete `/v2` for a single field.** Every client has to migrate, many will not, and you maintain two APIs. Stripe considers such big jumps almost as painful as re-integrating from scratch.
+- **Changing the meaning without changing the shape.** `amount` goes from euros to cents: no tool notices, and the invoices are wrong. It is a new field (`amountCents`), not a modification.
+- **Forgetting messages and webhooks.** A published event is an API too. The same rules apply.
+- **Feeling safe between in-house services.** During a deployment, the old and the new version of the same service run **side by side** for a few minutes. A breaking change breaks one or the other.
+- **Relying on the announcement.** An e-mail to developers is not enough. Only measuring calls tells you whether a version can be switched off.

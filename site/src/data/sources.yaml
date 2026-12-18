@@ -2892,3 +2892,94 @@ stripe-webhooks:
   type: doc
   note: Doublons possibles, ordre non garanti
   noteEn: "Possible duplicates, no guaranteed order"
+fielding-2000-rest:
+  title: "Architectural Styles and the Design of Network-based Software Architectures, chapitre 5 : REST"
+  titleEn: "Architectural Styles and the Design of Network-based Software Architectures, chapter 5: REST"
+  author: Roy T. Fielding
+  year: 2000
+  url: https://ics.uci.edu/~fielding/pubs/dissertation/rest_arch_style.htm
+  type: book
+  origin: true
+  note: La thèse qui définit REST par ses contraintes
+  noteEn: "The dissertation that defines REST through its constraints"
+fielding-2008-hypertext:
+  title: REST APIs must be hypertext-driven
+  author: Roy T. Fielding
+  year: 2008
+  url: https://roy.gbiv.com/untangled/2008/rest-apis-must-be-hypertext-driven
+  type: article
+  note: Sans liens dans les réponses, ce n'est pas une API REST
+  noteEn: "Without links in responses, it is not a REST API"
+fowler-richardson-maturity:
+  title: Richardson Maturity Model
+  author: Martin Fowler
+  year: 2010
+  url: https://martinfowler.com/articles/richardsonMaturityModel.html
+  type: article
+  note: Les niveaux 0 à 3, un outil pour comprendre et non une note
+  noteEn: "Levels 0 to 3, a tool for understanding rather than a grade"
+rfc9110-http-semantics:
+  title: "RFC 9110: HTTP Semantics"
+  author: IETF
+  year: 2022
+  url: https://www.rfc-editor.org/rfc/rfc9110.html
+  type: doc
+  note: Méthodes, codes de réponse, en-têtes Location et Allow
+  noteEn: "Methods, status codes, the Location and Allow headers"
+rfc9457-problem-details:
+  title: "RFC 9457: Problem Details for HTTP APIs"
+  author: IETF
+  year: 2023
+  url: https://www.rfc-editor.org/rfc/rfc9457.html
+  type: doc
+  note: Le format application/problem+json
+  noteEn: "The application/problem+json format"
+azure-api-design:
+  title: Best practices for RESTful web API design
+  author: Microsoft (Azure Architecture Center)
+  url: https://learn.microsoft.com/en-us/azure/architecture/best-practices/api-design
+  type: doc
+  note: Ressources, méthodes, et quatre façons d'indiquer une version
+  noteEn: "Resources, methods, and four ways to specify a version"
+google-aip-180:
+  title: "AIP-180: Backwards compatibility"
+  author: Google
+  url: https://google.aip.dev/180
+  type: doc
+  note: Ce qui est compatible ou non à l'intérieur d'une version majeure
+  noteEn: "What is or is not compatible within a major version"
+stripe-2017-api-versioning:
+  title: "APIs as infrastructure: future-proofing Stripe with versioning"
+  author: Brandur Leach (Stripe)
+  year: 2017
+  url: https://stripe.com/blog/api-versioning
+  type: case-study
+  note: Versions datées, et modules qui défont chaque changement
+  noteEn: "Dated versions, and modules that undo each change"
+github-api-versions:
+  title: API Versions (GitHub REST API)
+  author: GitHub
+  url: https://docs.github.com/en/rest/about-the-rest-api/api-versions
+  type: doc
+  note: Changements compatibles ou non, 24 mois de support, puis 410
+  noteEn: "Breaking and additive changes, 24 months of support, then 410"
+fowler-tolerant-reader:
+  title: TolerantReader
+  author: Martin Fowler
+  year: 2011
+  url: https://martinfowler.com/bliki/TolerantReader.html
+  type: article
+  note: Ne prendre que ce dont on a besoin, ignorer le reste
+  noteEn: "Take only what you need, ignore the rest"
+rfc9745-deprecation:
+  title: "RFC 9745: The Deprecation HTTP Response Header Field"
+  author: IETF
+  year: 2025
+  url: https://www.rfc-editor.org/rfc/rfc9745.html
+  type: doc
+rfc8594-sunset:
+  title: "RFC 8594: The Sunset HTTP Header Field"
+  author: IETF
+  year: 2019
+  url: https://www.rfc-editor.org/rfc/rfc8594.html
+  type: doc

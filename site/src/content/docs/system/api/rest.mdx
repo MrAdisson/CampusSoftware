@@ -1,0 +1,167 @@
+---
+title: REST
+description: "Un style d'architecture pour les systèmes en réseau, né avec le web, où un client agit sur des ressources identifiées par une adresse à l'aide d'un petit nombre d'opérations communes à toutes."
+aka: [RESTful API, Representational State Transfer, API REST]
+tldr: "Les adresses nomment des **choses** (`/loans/42`), les méthodes HTTP disent ce qu'on en fait (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`), et le code de réponse dit comment ça s'est passé. Tout développeur sait déjà lire une telle API, et les caches, proxys et outils HTTP la comprennent. Au sens strict de son auteur, REST demande plus : les réponses doivent aussi contenir les liens vers les actions possibles. Beaucoup d'API s'appellent REST sans le faire, ce que Fielding lui-même a dénoncé."
+signals:
+  - "Des adresses qui sont des verbes : `/createLoan`, `/getLoans`, `/deleteLoan2`"
+  - "Toutes les réponses sont des `200`, avec `{ \"error\": … }` à l'intérieur"
+  - "Il faut lire la documentation pour deviner la forme de chaque appel"
+useWhen:
+  - "Une API publique, ou utilisée par des équipes et des langages variés"
+  - "Le domaine se décrit bien comme des choses qu'on crée, lit, modifie et supprime"
+  - "On veut profiter du cache HTTP, des navigateurs et des outils existants"
+avoidWhen:
+  - "Des appels internes très fréquents entre services, où la vitesse et un contrat typé comptent : [[grpc|gRPC]] est fait pour cela"
+  - "Chaque écran a besoin d'un assemblage différent de données : regarder [[graphql|GraphQL]] ou un [[backend-for-frontend]]"
+  - "Le serveur doit prévenir le client : il faut des [[webhooks]], des WebSockets ou des Server-Sent Events ([[websocket-sse]])"
+contexts: [backend, frontend, mobile]
+seenIn:
+  - where: GitHub, Stripe
+    how: "`GET /repos/{owner}/{repo}/issues`, `POST /v1/refunds` : des ressources au pluriel, les méthodes HTTP, les codes de réponse."
+  - where: Spring, FastAPI, Express
+    how: "Les routes s'écrivent dans ces termes : `@GetMapping(\"/loans/{id}\")`, `@app.get(\"/loans/{id}\")`, `app.get(\"/loans/:id\")`."
+  - where: Le web lui-même
+    how: "Fielding a décrit REST en 2000, dans sa thèse, pour expliquer ce qui fait fonctionner le web à grande échelle."
+tradeoffs:
+  simplicity: 4
+  flexibility: 3
+  evolvability: 4
+  performance: 3
+  scalability: 4
+  onboarding: 5
+related:
+  - { id: idempotency, rel: combined-with, note: "`PUT` et `DELETE` peuvent être répétés sans risque ; pour `POST`, il faut une clé d'idempotence" }
+  - { id: api-versioning, rel: combined-with, note: "comment faire évoluer l'API sans casser ses clients" }
+  - { id: graphql, rel: alternative, note: "une seule adresse, et le client choisit les champs qu'il reçoit" }
+  - { id: grpc, rel: alternative, note: "on appelle des fonctions, avec un contrat compilé et un format binaire" }
+  - { id: dto, rel: combined-with, note: "la forme envoyée par l'API n'est pas celle de la base de données" }
+  - { id: api-gateway, rel: combined-with, note: "l'entrée commune placée devant plusieurs API" }
+sources: [fielding-2000-rest, fielding-2008-hypertext, fowler-richardson-maturity, rfc9110-http-semantics, rfc9457-problem-details, azure-api-design]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : une adresse par action
+
+Une bibliothèque ouvre une API pour son application mobile. Chaque besoin ajoute une adresse :
+
+```text
+POST /borrowBook
+POST /getMemberLoans
+GET  /returnBook?loan=42
+POST /extendLoanV2
+```
+
+Rien ne se devine : il faut une documentation pour chaque appel. Et `GET /returnBook` est un vrai danger : un navigateur ou un robot qui **précharge** les liens rendrait le livre à la place du lecteur.
+
+## La solution : des choses, et quelques verbes communs
+
+On cherche les **noms** derrière les actions. « Emprunter un livre », c'est créer un **prêt**. Le prêt devient une ressource, avec son adresse.
+
+| On veut | Avant | Avec REST |
+|---|---|---|
+| emprunter un livre | `POST /borrowBook` | `POST /loans` |
+| voir les prêts de la lectrice 7 | `POST /getMemberLoans` | `GET /loans?member=7` |
+| voir un prêt | `POST /getLoan` | `GET /loans/42` |
+| prolonger un prêt | `POST /extendLoanV2` | `PATCH /loans/42` |
+| rendre le livre | `GET /returnBook?loan=42` | `DELETE /loans/42` |
+
+Une fois qu'on sait que les prêts sont sous `/loans`, on devine le reste. Et il n'y a que quelques verbes, les mêmes pour toutes les API du monde :
+
+| Méthode | Sens | Peut-on la répéter sans risque ? | Réponse habituelle |
+|---|---|---|---|
+| `GET` | lire, sans rien changer | oui | `200`, ou `404` si la chose n'existe pas |
+| `POST` | créer, ou déclencher un traitement | **non** | `201`, avec l'adresse créée dans `Location` |
+| `PUT` | remplacer entièrement | oui | `200` ou `204` |
+| `PATCH` | modifier une partie | pas garanti | `200` ou `204` |
+| `DELETE` | supprimer | oui | `204` |
+
+La troisième colonne compte autant que les autres : elle dit au client, au proxy et au navigateur ce qu'ils peuvent réessayer seuls (<Ref id="idempotency" />).
+
+## Code : sans framework
+
+Les objets `Request` et `Response` du web suffisent à montrer l'essentiel. Un framework ajoute le routage et la validation, pas les idées.
+
+```ts title="loans-api.ts"
+type Loan = { id: string; bookId: string; memberId: string };
+const loans = new Map<string, Loan>();
+
+/** Une erreur lisible par un programme, au format de la RFC 9457. */
+const problem = (status: number, title: string) =>
+  Response.json({ status, title }, { status, headers: { "Content-Type": "application/problem+json" } });
+
+export async function handle(request: Request): Promise<Response> {
+  const [, resource, id] = new URL(request.url).pathname.split("/");
+  if (resource !== "loans") return problem(404, "Ressource inconnue");
+
+  if (request.method === "POST" && !id) {
+    const { bookId, memberId } = (await request.json()) as Omit<Loan, "id">;
+    const taken = [...loans.values()].some((loan) => loan.bookId === bookId);
+    if (taken) return problem(409, "Ce livre est déjà emprunté"); // en conflit avec l'état actuel
+    const loan = { id: crypto.randomUUID(), bookId, memberId };
+    loans.set(loan.id, loan);
+    return Response.json(loan, { status: 201, headers: { Location: `/loans/${loan.id}` } });
+  }
+  if (request.method === "GET" && id) {
+    const loan = loans.get(id);
+    return loan ? Response.json(loan) : problem(404, "Prêt introuvable");
+  }
+  if (request.method === "DELETE" && id) {
+    loans.delete(id); // déjà rendu ? même résultat
+    return new Response(null, { status: 204 });
+  }
+  return new Response(null, { status: 405, headers: { Allow: id ? "GET, DELETE" : "POST" } });
+}
+```
+
+## Des codes qui disent la vérité
+
+Le client décide d'après le code, avant de lire le contenu.
+
+- **2xx** : c'est fait. `201` quand quelque chose est créé, `202` quand la demande est acceptée mais pas encore traitée.
+- **4xx** : la demande est en cause, inutile de la renvoyer telle quelle. `400` mal formée, `401` pas authentifié, `403` pas le droit, `404` introuvable, `409` en conflit avec l'état actuel.
+- **5xx** : le serveur est en cause, un nouvel essai peut avoir un sens.
+
+`429` (trop de demandes) est l'exception parmi les 4xx : attendre, puis réessayer.
+
+Pour le détail d'une erreur, la RFC 9457 (2023) définit un format commun, `application/problem+json`. L'adopter évite d'inventer le sien.
+
+## Quand l'action ne rentre pas dans un verbe
+
+- **Chercher le nom caché.** « Payer » crée un paiement (`POST /payments`), « rembourser » crée un remboursement (`POST /refunds`).
+- **Sinon, l'assumer.** Azure admet des adresses qui sont des actions (son exemple est un calcul, `/add?operand1=99&operand2=1`), à condition d'en user avec modération.
+
+## Ce que « REST » veut dire pour son auteur
+
+Roy Fielding définit REST par des **contraintes** : client et serveur séparés, pas de session gardée sur le serveur entre deux requêtes, réponses qui disent si elles peuvent être mises en cache, système en couches, une **interface uniforme**, et une sixième, facultative : envoyer du code au client.
+
+Cette dernière demande que les réponses contiennent des **liens vers les actions possibles** : le client les suit, comme on navigue sur un site, au lieu de connaître les adresses d'avance (l'idée est souvent citée sous le sigle HATEOAS, *hypermedia as the engine of application state*). En 2008, Fielding s'agace de voir appeler REST n'importe quelle interface HTTP : sans ces liens, écrit-il, une API « ne peut pas être une API REST. Point. »
+
+Leonard Richardson a rangé les API sur une échelle, que Fowler a fait connaître :
+
+| Niveau | Ce qu'on a | Exemple |
+|---|---|---|
+| 0 | une seule adresse, HTTP sert de tuyau | `POST /api` avec `{ "action": "borrow" }` |
+| 1 | des ressources | `POST /loans/42` pour tout |
+| 2 | des ressources, les méthodes et les codes HTTP | **le code de cette fiche** |
+| 3 | et des liens dans les réponses | `"links": [{ "rel": "extend", "href": … }]` |
+
+Au sens de Fielding, seul le niveau 3 **peut** être REST. Dans la conversation courante, « une API REST » désigne souvent le niveau 2. Les deux usages existent : savoir lequel emploie son interlocuteur évite un débat stérile. Fowler conseille d'ailleurs de voir l'échelle comme un outil pour comprendre, pas comme une note.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : une API qu'on devine, utilisable depuis n'importe quel langage, que les caches et les outils HTTP comprennent ; un serveur sans session, donc facile à multiplier.
+- **Payé** : un écran qui assemble plusieurs ressources fait plusieurs appels, et reçoit des champs dont il n'a pas besoin.
+- **Limite** : REST ne décrit pas les données elles-mêmes. Le contrat précis se documente à part, par exemple avec OpenAPI.
+
+## Pièges courants
+
+- **Un `GET` qui modifie.** Préchargement, robots, rechargement de page : il sera appelé sans que personne l'ait voulu.
+- **Toujours `200`.** Les outils de supervision voient une API en parfaite santé pendant que tout échoue.
+- **Copier les tables de la base.** Azure le déconseille : on expose sa structure interne, et le moindre changement de table casse les clients. La ressource est un <Ref id="dto">objet fait pour l'échange</Ref>.
+- **Des adresses à rallonge.** `/members/7/loans/42/book/author` fige les relations. Azure conseille de ne pas dépasser `collection/élément/collection`.
+- **Trop de petites ressources.** Dix appels pour un écran : regrouper ce qui se lit toujours ensemble.
+- **Une liste sans limite.** `GET /loans` renvoie dix lignes en test, et deux cent mille un an plus tard. Prévoir la pagination dès le début : Google note que l'ajouter ensuite trompe les anciens clients, qui croient avoir tout reçu.
