@@ -1,0 +1,119 @@
+---
+title: Health Endpoint Monitoring
+description: "Exposing dedicated addresses in an application (such as `/livez` and `/readyz`) that a tool calls regularly to find out whether it works and whether it can receive requests."
+aka: [Health check, Liveness and readiness probes, Probes]
+tldr: "A load balancer or Kubernetes asks each instance: “are you alive?”, “are you ready?”. These are **two questions**, with two reactions: an instance that is not **alive** is restarted; an instance that is not **ready** stops receiving traffic, but keeps running. The classic trap: checking the database in the liveness check. When the database goes down, every instance is restarted in a loop, and the outage gets worse."
+signals:
+  - "Every instance restarts at the same time during a database outage"
+  - "Requests reach an instance that has not finished starting, and fail"
+  - "`/health` always answers `200`, even when nothing works any more"
+useWhen:
+  - "The application runs behind a load balancer or an orchestrator (Kubernetes, ECS, App Service)"
+  - "You want a sick instance to be removed automatically, without waiting for a person"
+  - "You want to monitor from the outside, from where users are"
+avoidWhen:
+  - "Checking a heavy or slow dependency on every call: the check uses up what it was meant to protect"
+  - "Believing that a `200` is enough to say users are well served: you also need metrics"
+seenIn:
+  - where: Kubernetes
+    how: "Three probes: `startupProbe` (has it finished starting?), `livenessProbe` (should it be restarted?), `readinessProbe` (can it receive traffic?)."
+  - where: Spring Boot
+    how: "`/actuator/health/liveness` and `/actuator/health/readiness`, and optionally `/livez` and `/readyz`; by default, no external dependency is checked there."
+  - where: Load balancers
+    how: "They call a health address at regular intervals and stop sending requests to instances that fail."
+notes:
+  observability: "the check says “yes or no”; metrics say how, and since when"
+  circuit-breaker: "a failed dependency opens the breaker, instead of making the whole instance “not ready”"
+  timeout: "each check has its own timeout, shorter than the one of the tool asking"
+  retry: "tools wait for several failures in a row before acting, to ignore transient errors"
+translationOf: "a5e67205e7e7"
+---
+import Tradeoffs from '../../../../../components/Tradeoffs.astro';
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: the database goes down, everything restarts
+
+A booking API runs as six instances on Kubernetes. Its `/health` address checks the database, and serves both as the liveness check and the readiness check.
+
+One evening, the database restarts for a two-minute maintenance. The six instances answer “sick”. Kubernetes concludes that they are stuck and **restarts them all**. They come back, the database is not there yet, they are restarted again. When the database returns, the instances are in the middle of starting and refuse everything. A two-minute interruption has lasted ten.
+
+## Two questions, two reactions
+
+A tool that checks an instance can act in two ways, and each needs a different question.
+
+| Probe | The question | What it checks | If it fails |
+|---|---|---|---|
+| **Startup** | “have you finished starting?” | that initialization is complete | wait; too long, and the instance is killed and started again |
+| **Liveness** | “are you stuck?” | **only** the process itself | the instance is restarted |
+| **Readiness** | “can you serve right now?” | what it needs to respond | no more traffic to it, but it keeps running |
+
+Kubernetes reserves restarts for failures with **no other way out**, its example is a deadlock, and warns that a badly designed liveness probe causes cascading failures. Spring Boot puts it bluntly: the liveness probe **should not** depend on external systems, because if one of them fails, Kubernetes might restart **all** the instances. Restarting the application does not fix a broken database.
+
+## What goes into “ready”
+
+Azure distinguishes two depths: a **shallow** check (the process responds) for liveness, a **deep** check (the required dependencies respond) for readiness. But even there, not everything belongs:
+
+- a dependency **specific to the instance** (its local cache, files loaded at startup): yes;
+- an **optional** dependency (the recommendation service, protected by a <Ref id="circuit-breaker" />): no, the instance can do without it;
+- a dependency **shared by every instance** (the main database): it is a choice. If it fails, **all** of them become “not ready” at once, and Spring Boot points out that an internal Kubernetes service then accepts no connections at all: clients get a blunt refusal rather than an error response. Leaving it out and handling the failure higher up is often preferable.
+
+```ts title="health.ts"
+export type Check = { name: string; critical: boolean; run: () => Promise<void> };
+
+const withTimeout = (work: Promise<void>, ms: number) =>
+  Promise.race([work, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
+
+/** Alive? The process responds: nothing else is looked at. */
+export const live = (): Response => new Response("ok");
+
+/** Ready? The essential dependencies respond, each with its own timeout. */
+export async function ready(checks: Check[], timeoutMs = 300): Promise<Response> {
+  const results = await Promise.all(
+    checks.map(async ({ name, critical, run }) => {
+      const ok = await withTimeout(run(), timeoutMs).then(() => true, () => false);
+      return { name, critical, ok };
+    }),
+  );
+  const isReady = results.every((r) => r.ok || !r.critical); // an optional dependency does not block
+  const body = Object.fromEntries(results.map((r) => [r.name, r.ok ? "up" : "down"]));
+  return Response.json(body, { status: isReady ? 200 : 503 });
+}
+```
+
+And the configuration that uses it, on the Kubernetes side:
+
+```yaml title="deployment.yaml"
+startupProbe:
+  httpGet: { path: /livez, port: 8080 }
+  periodSeconds: 5
+  failureThreshold: 24     # up to 2 minutes to start
+livenessProbe:
+  httpGet: { path: /livez, port: 8080 }
+  periodSeconds: 10
+  failureThreshold: 3      # three failures in a row before restarting
+readinessProbe:
+  httpGet: { path: /readyz, port: 8080 }
+  periodSeconds: 5
+```
+
+The startup probe protects applications that are slow to start: until it succeeds, Kubernetes does not run the other two. Without it, an impatient liveness probe kills the application before it has finished starting, in a loop.
+
+## Monitor from the outside too
+
+Internal probes tell whether an instance is fine. They do not see an expired certificate, a misconfigured domain name or a network cut between users and the service. Azure recommends also calling the service **from where users are**, and checking the content and the response time, not just the status code.
+
+## Trade-offs
+
+<Tradeoffs />
+
+- **Gained**: a stuck instance is restarted, an overloaded instance is set aside, without human intervention; a deployment only sends traffic to ready instances.
+- **Paid**: each check uses resources on the instance; a poorly designed probe becomes a cause of outages itself.
+- **Limit**: a `200` only says the instance answered **this** question. Users can be getting errors while every probe is green: you also need metrics (<Ref id="observability" />).
+
+## Common pitfalls
+
+- **The database in the liveness probe.** The case described above: a dependency failure turns into a general restart.
+- **One address for everything.** `/health` is used for restarts, routing and the dashboard: it cannot answer all three correctly.
+- **Heavy checks.** An expensive database query on every probe, across fifty instances, every five seconds: Azure warns that the check ends up competing with real requests. Keep checks light, with a short timeout.
+- **Too much detail in public.** Versions, database names, error messages: help for an attacker. Spring Boot asks you to think carefully before exposing its management endpoints. The minimum for the probe, the details behind authentication.
+- **Reacting to the first failure.** A single slow response must not remove an instance. Thresholds (`failureThreshold`) and timeouts are there to ignore passing glitches.

@@ -1,0 +1,133 @@
+---
+title: Observability (logs, metrics, traces)
+description: "The ability to understand what is happening inside a running system, from the outside, using the data it emits (logs, metrics, traces), including for a failure nobody anticipated."
+aka: [Logs, metrics, traces, Telemetry, o11y]
+tldr: "Three kinds of data, answering three questions. **Metrics** say something is wrong: “3% of payments are failing”. **Traces** say where: “the call to the payment provider takes 6 seconds”. **Logs** say why: “card declined, code 51”. What ties them together is a **trace ID** copied from one service to the next and into every log line. OpenTelemetry is the open standard for producing them."
+signals:
+  - "“It has been slow since this morning” and nobody knows which service to look at"
+  - "To follow a request, you compare the timestamps of log lines from five services"
+  - "You add `console.log` calls, redeploy, and wait for the problem to come back"
+useWhen:
+  - "As soon as a request crosses more than one process: a service, a queue, a serverless function"
+  - "To check that a deployment did not make anything worse"
+  - "To know whether users are being served well, not just whether servers are running"
+avoidWhen:
+  - "Instrumenting everything at the same level of detail: storage quickly costs more than the servers. Start with the journeys that matter"
+  - "Replacing tests with watching production: each sees what the other cannot, you need both"
+seenIn:
+  - where: OpenTelemetry
+    how: "An open, vendor-agnostic standard for producing traces, metrics and logs, and sending them to the tool of your choice."
+  - where: W3C Trace Context
+    how: "The `traceparent` HTTP header carries the trace ID from one service to the next, whatever tools are used."
+  - where: Google SRE
+    how: "The “four golden signals”: latency, traffic, errors, saturation. If you could only measure four things."
+  - where: Prometheus, Grafana, Jaeger
+    how: "Open-source tools to store and display metrics and traces; many commercial services do the same."
+notes:
+  slo-error-budget: "metrics tell whether the service objective is met, and when to alert"
+  health-endpoint: "a health endpoint says “alive” or “ready”; observability says how the service is really doing"
+  microservices: "without traces, a request that crosses ten services cannot be debugged"
+  orchestration-vs-choreography: "a choreography can only be followed with a correlation ID"
+  event-driven: "the trace context travels in messages too"
+translationOf: "b9dc336dedd5"
+---
+import Tradeoffs from '../../../../../components/Tradeoffs.astro';
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: “it's slow”
+
+Customer service passes it on: “payment sometimes takes eight seconds”. A payment request goes through the website, the API, the order service, the payment service and the bank's provider. Each writes its own logs, in its own format. To find **one** slow request, you have to line up timestamps to the millisecond, hoping the clocks agree.
+
+## What “observable” means
+
+OpenTelemetry defines it this way: being able to understand a system **from the outside**, by asking it questions, without knowing its inner workings. Including questions you did not know you would have to ask: the “unknown unknowns”.
+
+A system is properly instrumented when you **do not need to add code** to understand a new problem. That is the difference with traditional monitoring, which answers questions planned in advance (“is the disk full?”).
+
+## Three kinds of data
+
+| | What it is | Answers | Example |
+|---|---|---|---|
+| **Metrics** | numbers aggregated over time | “is there a problem, and since when?” | 3% of payments have been failing since 10:12 |
+| **Traces** | the path of one request, step by step, with the duration of each | “where is the problem?” | out of 8 s, 6 s in the call to the provider |
+| **Logs** | timestamped events, with their context | “why, for this particular request?” | card declined, code 51, order 4812 |
+
+A trace is made of **spans**: each one has a name, a start, a duration, and the span that triggered it. The first span covers the request from end to end.
+
+Each costs something different: metrics are light and kept for a long time; traces and logs are heavy, and often only part of them is kept.
+
+## The thread that ties everything together: the trace ID
+
+The three kinds of data only work together if they share an **identifier**. The first service creates a trace ID; every call passes it to the next; every log line contains it.
+
+The W3C standardized the HTTP header that carries it:
+
+```http
+traceparent: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01
+```
+
+Four parts: the version (`00`), the trace ID (the same everywhere), the ID of the calling span, and flags (`01`: the caller records this trace). Each service keeps the trace ID and replaces the span ID with its own:
+
+```ts title="traceparent.ts"
+const FORMAT = /^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$/;
+const allZeros = /^0+$/;
+
+const randomHex = (bytes: number) =>
+  Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
+
+/** The header to send to the next service: the same trace, a new span. */
+export function nextTraceparent(incoming: string | null): string {
+  const [, traceId = "", parentId = "", flags = ""] = incoming?.match(FORMAT) ?? [];
+  const isValid = traceId !== "" && !allZeros.test(traceId) && !allZeros.test(parentId);
+  if (!isValid) return `00-${randomHex(16)}-${randomHex(8)}-01`; // the standard requires ignoring an invalid header
+  return `00-${traceId}-${randomHex(8)}-${flags}`;
+}
+```
+
+In practice, you do not write this code: OpenTelemetry's libraries do it for common protocols such as HTTP. But this is the whole mechanism, and you need to recognize it when a trace “breaks” as it passes through a service that does not forward the header.
+
+For logs, the same idea: a **structured** line, with fields rather than a sentence to parse.
+
+<div class="pseudo">
+
+A useful log line
+
+```pseudo
+// avoid: a sentence, impossible to filter
+"Payment declined for order 4812 after 6.2 s"
+
+// better: fields, including the trace ID
+{ level: error, message: "payment declined",
+  trace_id: 0af7…319c, order: 4812,
+  reason: "code 51", duration_ms: 6200 }
+```
+
+</div>
+
+## What to measure?
+
+Google's SRE book suggests four signals, if you could only follow four for a service used by people:
+
+- **Latency**: response time, keeping successes and errors apart. A fast error skews the average; a slow error is worse than a fast one.
+- **Traffic**: demand, in requests per second or whatever makes sense for the service.
+- **Errors**: outright failures (`500`), but also wrong answers and those too slow for the commitment made.
+- **Saturation**: how “full” the service is on its most constrained resource. Many systems slow down before reaching 100%.
+
+To trigger an alert, the same book recommends starting from **symptoms** (“users are getting errors”) rather than causes (“the CPU is at 90%”): a person you wake up must have a real problem to fix. Service objectives (<Ref id="slo-error-budget" />) provide that threshold.
+
+## Trade-offs
+
+<Tradeoffs />
+
+- **Gained**: a failure is located in minutes; a deployment is judged on numbers; unforeseen questions get answered without redeploying.
+- **Paid**: instrumentation in every service, and above all storage. The volume of logs and traces grows with traffic.
+- **Limit**: you only see what was emitted. A component that does not forward the trace ID (an old library, a third-party service) cuts the trace in two.
+
+## Common pitfalls
+
+- **Logs written as prose.** “Error during processing” can be neither filtered nor counted. Named fields, always the same ones.
+- **A user ID as a metric label.** Every distinct value creates a new series to store. Prometheus's documentation forbids it for dimensions with very many values (user IDs, e-mail addresses): they belong in logs and traces.
+- **Too many alerts.** Google observes that when alerts fire too often, teams skim them, then ignore them, including the real one. Every alert must call for an action.
+- **Personal data in logs.** Card numbers, passwords, tokens: they end up copied into tools many people can access. Filter them at the source.
+- **Keeping a random sample.** Keeping one trace in a hundred often means losing precisely the request that failed. Some tools decide **after the fact**, keeping every slow or failed trace.
+- **Forgetting messages.** A request that goes through a message queue loses its trace if the ID does not travel in the message attributes.

@@ -1,0 +1,139 @@
+---
+title: Observability (logs, metrics, traces)
+description: "La capacité à comprendre ce qui se passe dans un système en marche, de l'extérieur, à partir des données qu'il émet (journaux, mesures, traces), y compris pour une panne que personne n'avait prévue."
+aka: [Observabilité, Logs, metrics, traces, Télémétrie, o11y]
+tldr: "Trois sortes de données, qui répondent à trois questions. Les **mesures** (metrics) disent que quelque chose ne va pas : « 3 % des paiements échouent ». Les **traces** disent où : « l'appel au prestataire prend 6 secondes ». Les **journaux** (logs) disent pourquoi : « carte refusée, code 51 ». Ce qui en fait un tout, c'est un **identifiant de trace** recopié d'un service à l'autre et dans chaque ligne de journal. OpenTelemetry est le standard ouvert pour les produire."
+signals:
+  - "« C'est lent depuis ce matin » et personne ne sait dans quel service chercher"
+  - "Pour suivre une requête, on compare les heures des lignes de journal de cinq services"
+  - "On ajoute des `console.log`, on redéploie, et on attend que le problème revienne"
+useWhen:
+  - "Dès qu'une requête traverse plus d'un processus : un service, une file, une fonction serverless"
+  - "Pour vérifier qu'un déploiement n'a rien dégradé"
+  - "Pour savoir si les utilisateurs sont bien servis, pas seulement si les serveurs tournent"
+avoidWhen:
+  - "Tout instrumenter au même niveau de détail : le coût de stockage dépasse vite celui des serveurs. Commencer par les parcours qui comptent"
+  - "Remplacer les tests par l'observation de la production : l'une voit ce que l'autre ne peut pas prévoir, il faut les deux"
+contexts: [backend, frontend, infra, ai]
+seenIn:
+  - where: OpenTelemetry
+    how: "Un standard ouvert, indépendant des éditeurs, pour produire traces, mesures et journaux, et les envoyer vers l'outil de son choix."
+  - where: W3C Trace Context
+    how: "L'en-tête HTTP `traceparent` transporte l'identifiant de trace d'un service à l'autre, quels que soient les outils utilisés."
+  - where: Google SRE
+    how: "Les « quatre signaux d'or » : latence, trafic, erreurs, saturation. S'il ne fallait mesurer que quatre choses."
+  - where: Prometheus, Grafana, Jaeger
+    how: "Des outils libres pour stocker et afficher mesures et traces ; de nombreux services commerciaux font la même chose."
+tradeoffs:
+  operational_simplicity: 4
+  fault_isolation: 4
+  cost: 2
+  simplicity: 3
+related:
+  - { id: slo-error-budget, rel: combined-with, note: "les mesures disent si l'objectif de service est tenu, et quand alerter" }
+  - { id: health-endpoint, rel: combined-with, note: "un point de contrôle dit « vivant » ou « prêt » ; l'observabilité dit comment le service se porte vraiment" }
+  - { id: microservices, rel: combined-with, note: "sans traces, une requête qui traverse dix services ne se débogue pas" }
+  - { id: orchestration-vs-choreography, rel: combined-with, note: "une chorégraphie ne se suit qu'avec un identifiant de corrélation" }
+  - { id: event-driven, rel: combined-with, note: "le contexte de trace voyage aussi dans les messages" }
+sources: [otel-observability-primer, otel-logs, w3c-trace-context, google-sre-monitoring, prometheus-naming, otel-what-is, otel-sampling]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : « c'est lent »
+
+Le service client transmet : « le paiement prend parfois huit secondes ». Une requête de paiement passe par le site, l'API, le service des commandes, celui des paiements et le prestataire bancaire. Chacun écrit ses journaux, dans son format. Pour retrouver **une** requête lente, il faut aligner des heures à la milliseconde près, en espérant que les horloges soient à l'heure.
+
+## Ce que veut dire « observable »
+
+OpenTelemetry le définit ainsi : pouvoir comprendre un système **de l'extérieur**, en lui posant des questions, sans connaître son fonctionnement interne. Y compris des questions qu'on ne savait pas qu'on aurait à poser : les « inconnues inconnues ».
+
+Un système est bien instrumenté quand on n'a **pas besoin d'ajouter du code** pour comprendre un problème nouveau. C'est la différence avec une supervision classique, qui répond aux questions prévues à l'avance (« le disque est-il plein ? »).
+
+## Trois sortes de données
+
+| | Ce que c'est | Répond à | Exemple |
+|---|---|---|---|
+| **Mesures** (*metrics*) | des nombres agrégés dans le temps | « y a-t-il un problème, et depuis quand ? » | 3 % des paiements échouent depuis 10 h 12 |
+| **Traces** (*traces*) | le chemin d'une requête, étape par étape, avec la durée de chacune | « où est le problème ? » | sur 8 s, 6 s dans l'appel au prestataire |
+| **Journaux** (*logs*) | des événements datés, avec leur contexte | « pourquoi, pour cette requête-là ? » | carte refusée, code 51, commande 4812 |
+
+Une trace est faite d'**étapes** (*spans*) : chacune a un nom, un début, une durée, et l'étape qui l'a déclenchée. La première étape couvre la requête de bout en bout.
+
+Chacune coûte différemment : les mesures sont légères et se gardent longtemps ; traces et journaux sont lourds, et l'on n'en garde souvent qu'une partie.
+
+## Le fil qui relie tout : l'identifiant de trace
+
+Les trois sortes de données ne servent ensemble que si elles partagent un **identifiant**. Le premier service crée un identifiant de trace ; chaque appel le transmet au suivant ; chaque ligne de journal le contient.
+
+Le W3C a normalisé l'en-tête HTTP qui le transporte :
+
+```http
+traceparent: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01
+```
+
+Quatre parties : la version (`00`), l'identifiant de la trace (le même partout), celui de l'étape appelante, et des options (`01` : l'appelant enregistre cette trace). Chaque service garde l'identifiant de trace et remplace celui de l'étape par le sien :
+
+```ts title="traceparent.ts"
+const FORMAT = /^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$/;
+const allZeros = /^0+$/;
+
+const randomHex = (bytes: number) =>
+  Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
+
+/** L'en-tête à envoyer au service suivant : la même trace, une nouvelle étape. */
+export function nextTraceparent(incoming: string | null): string {
+  const [, traceId = "", parentId = "", flags = ""] = incoming?.match(FORMAT) ?? [];
+  const isValid = traceId !== "" && !allZeros.test(traceId) && !allZeros.test(parentId);
+  if (!isValid) return `00-${randomHex(16)}-${randomHex(8)}-01`; // la norme demande d'ignorer un en-tête invalide
+  return `00-${traceId}-${randomHex(8)}-${flags}`;
+}
+```
+
+En pratique, on n'écrit pas ce code : les bibliothèques d'OpenTelemetry le font pour les protocoles courants, comme HTTP. Mais c'est tout le mécanisme, et il faut savoir le reconnaître quand une trace « se casse » au passage d'un service qui ne transmet pas l'en-tête.
+
+Côté journaux, la même idée : une ligne **structurée**, avec des champs et non une phrase à analyser.
+
+<div class="pseudo">
+
+Une ligne de journal utile
+
+```pseudo
+// à éviter : une phrase, impossible à filtrer
+"Paiement refusé pour la commande 4812 après 6,2 s"
+
+// mieux : des champs, dont l'identifiant de trace
+{ niveau: erreur, message: "paiement refusé",
+  trace_id: 0af7…319c, commande: 4812,
+  motif: "code 51", durée_ms: 6200 }
+```
+
+</div>
+
+## Que mesurer ?
+
+Le livre SRE de Google propose quatre signaux, s'il ne fallait en suivre que quatre pour un service utilisé par des humains :
+
+- **Latence** : le temps de réponse, en séparant les réussites des erreurs. Une erreur rapide fausse la moyenne ; une erreur lente est pire qu'une erreur rapide.
+- **Trafic** : la demande, en requêtes par seconde ou selon ce qui a du sens pour le service.
+- **Erreurs** : les échecs francs (`500`), mais aussi les réponses fausses et celles trop lentes pour l'engagement pris.
+- **Saturation** : à quel point le service est « plein » sur sa ressource la plus limitée. Beaucoup de systèmes ralentissent avant 100 %.
+
+Pour déclencher une alerte, le même livre conseille de partir des **symptômes** (« les utilisateurs reçoivent des erreurs ») plutôt que des causes (« le processeur est à 90 % ») : un humain qu'on réveille doit avoir un vrai problème à régler. Les objectifs de service (<Ref id="slo-error-budget" />) donnent ce seuil.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : une panne se localise en minutes ; un déploiement se juge sur des chiffres ; on répond aux questions imprévues sans redéployer.
+- **Payé** : de l'instrumentation dans chaque service, et surtout du stockage. Le volume de journaux et de traces croît avec le trafic.
+- **Limite** : on ne voit que ce qui a été émis. Une partie qui ne transmet pas l'identifiant de trace (une vieille bibliothèque, un service tiers) coupe la trace en deux.
+
+## Pièges courants
+
+- **Des journaux en prose.** « Erreur lors du traitement » ne se filtre ni ne se compte. Des champs nommés, toujours les mêmes.
+- **Un identifiant d'utilisateur comme étiquette de mesure.** Chaque valeur différente crée une nouvelle série à stocker. La documentation de Prometheus l'interdit pour les dimensions à très nombreuses valeurs (identifiants d'utilisateurs, adresses e-mail) : leur place est dans les journaux et les traces.
+- **Trop d'alertes.** Google le constate : quand les alertes sont trop fréquentes, les équipes les survolent, puis les ignorent, y compris la vraie. Chaque alerte doit demander une action.
+- **Des données personnelles dans les journaux.** Numéros de carte, mots de passe, jetons : ils finissent copiés dans des outils où beaucoup de monde a accès. Les filtrer à la source.
+- **Garder un échantillon au hasard.** Ne conserver qu'une trace sur cent, c'est souvent perdre justement la requête en erreur. Certains outils décident **après coup**, en gardant toutes les traces lentes ou en échec.
+- **Oublier les messages.** Une requête qui passe par une file de messages perd sa trace si l'identifiant ne voyage pas dans les attributs du message.

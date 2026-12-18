@@ -1,0 +1,124 @@
+---
+title: Health Endpoint Monitoring
+description: "Exposer dans une application des adresses dédiées (comme `/livez` et `/readyz`) qu'un outil appelle régulièrement pour savoir si elle fonctionne et si elle peut recevoir des requêtes."
+aka: [Health check, Point de contrôle de santé, Sondes liveness et readiness, Probes]
+tldr: "Un répartiteur de charge ou Kubernetes interroge chaque instance : « es-tu vivante ? », « es-tu prête ? ». Ce sont **deux questions**, avec deux réactions : une instance qui n'est pas **vivante** est redémarrée ; une instance qui n'est pas **prête** ne reçoit plus de trafic, mais continue de tourner. Le piège classique : vérifier la base de données dans le test de vie. Quand la base tombe, toutes les instances sont redémarrées en boucle, et la panne s'aggrave."
+signals:
+  - "Toutes les instances redémarrent en même temps pendant une panne de la base"
+  - "Des requêtes arrivent sur une instance qui n'a pas fini de démarrer, et échouent"
+  - "`/health` répond toujours `200`, même quand plus rien ne marche"
+useWhen:
+  - "L'application tourne derrière un répartiteur de charge ou un orchestrateur (Kubernetes, ECS, App Service)"
+  - "On veut retirer automatiquement une instance malade, sans attendre un humain"
+  - "On veut surveiller de l'extérieur, depuis l'endroit où sont les utilisateurs"
+avoidWhen:
+  - "Vérifier une dépendance lourde ou lente à chaque appel : le contrôle consomme ce qu'il devait protéger"
+  - "Croire qu'un `200` suffit à dire que les utilisateurs sont bien servis : il faut aussi des mesures"
+contexts: [backend, infra]
+seenIn:
+  - where: Kubernetes
+    how: "Trois sondes : `startupProbe` (a-t-il fini de démarrer ?), `livenessProbe` (faut-il le redémarrer ?), `readinessProbe` (peut-il recevoir du trafic ?)."
+  - where: Spring Boot
+    how: "`/actuator/health/liveness` et `/actuator/health/readiness`, et, sur option, `/livez` et `/readyz` ; par défaut, aucune dépendance externe n'y est vérifiée."
+  - where: Répartiteurs de charge
+    how: "Ils appellent une adresse de contrôle à intervalle régulier et n'envoient plus de requêtes aux instances qui échouent."
+tradeoffs:
+  fault_isolation: 4
+  operational_simplicity: 4
+  simplicity: 4
+related:
+  - { id: observability, rel: combined-with, note: "le contrôle dit « oui ou non » ; les mesures disent comment, et depuis quand" }
+  - { id: circuit-breaker, rel: combined-with, note: "une dépendance en panne ouvre le disjoncteur, au lieu de rendre toute l'instance « pas prête »" }
+  - { id: timeout, rel: combined-with, note: "chaque vérification a son délai, plus court que celui de l'outil qui interroge" }
+  - { id: retry, rel: combined-with, note: "les outils attendent plusieurs échecs de suite avant d'agir, pour ignorer les erreurs passagères" }
+sources: [k8s-probes, azure-health-endpoint, spring-boot-actuator-endpoints]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : la base tombe, tout redémarre
+
+Une API de réservation tourne en six instances sur Kubernetes. Son adresse `/health` vérifie la base de données, et sert à la fois de test de vie et de test de disponibilité.
+
+Un soir, la base de données redémarre pour une maintenance de deux minutes. Les six instances répondent « malade ». Kubernetes en conclut qu'elles sont bloquées et les **redémarre toutes**. Elles reviennent, la base n'est pas encore là, elles sont redémarrées encore. Quand la base revient, les instances sont en plein démarrage et refusent tout. Une coupure de deux minutes en a duré dix.
+
+## Deux questions, deux réactions
+
+Un outil qui interroge une instance peut agir de deux façons, et chacune demande une question différente.
+
+| Sonde | La question | Ce qu'elle vérifie | Si elle échoue |
+|---|---|---|---|
+| **Démarrage** (*startup*) | « as-tu fini de démarrer ? » | que l'initialisation est terminée | on attend ; trop longtemps, et l'instance est tuée puis relancée |
+| **Vie** (*liveness*) | « es-tu bloquée ? » | **uniquement** le processus lui-même | l'instance est redémarrée |
+| **Disponibilité** (*readiness*) | « peux-tu servir maintenant ? » | ce dont elle a besoin pour répondre | plus de trafic vers elle, mais elle continue de tourner |
+
+Kubernetes réserve le redémarrage aux pannes **sans autre issue**, son exemple est un interblocage (*deadlock*), et prévient qu'une sonde de vie mal conçue provoque des pannes en cascade. Spring Boot le dit sans détour : la sonde de vie **ne doit pas** dépendre de systèmes extérieurs, car si l'un d'eux tombe, Kubernetes risque de redémarrer **toutes** les instances. Redémarrer l'application ne répare pas une base en panne.
+
+## Ce qu'on met dans « prête »
+
+Azure distingue deux profondeurs : un contrôle **superficiel** (le processus répond) pour la vie, un contrôle **profond** (les dépendances nécessaires répondent) pour la disponibilité. Mais même là, tout ne doit pas y entrer :
+
+- une dépendance **propre à l'instance** (son cache local, ses fichiers chargés au démarrage) : oui ;
+- une dépendance **facultative** (le service de recommandations, protégé par un <Ref id="circuit-breaker" />) : non, l'instance sait s'en passer ;
+- une dépendance **partagée par toutes les instances** (la base principale) : c'est un choix. Si elle tombe, **toutes** deviennent « pas prêtes » en même temps, et Spring Boot rappelle qu'un service Kubernetes interne n'accepte alors plus aucune connexion : les clients reçoivent un refus brutal plutôt qu'une réponse d'erreur. La laisser de côté et gérer la panne plus haut est souvent préférable.
+
+```ts title="health.ts"
+export type Check = { name: string; critical: boolean; run: () => Promise<void> };
+
+const withTimeout = (work: Promise<void>, ms: number) =>
+  Promise.race([work, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
+
+/** Vivante ? Le processus répond : on ne regarde rien d'autre. */
+export const live = (): Response => new Response("ok");
+
+/** Prête ? Les dépendances indispensables répondent, chacune avec son propre délai. */
+export async function ready(checks: Check[], timeoutMs = 300): Promise<Response> {
+  const results = await Promise.all(
+    checks.map(async ({ name, critical, run }) => {
+      const ok = await withTimeout(run(), timeoutMs).then(() => true, () => false);
+      return { name, critical, ok };
+    }),
+  );
+  const isReady = results.every((r) => r.ok || !r.critical); // une dépendance facultative ne bloque pas
+  const body = Object.fromEntries(results.map((r) => [r.name, r.ok ? "up" : "down"]));
+  return Response.json(body, { status: isReady ? 200 : 503 });
+}
+```
+
+Et la configuration qui s'en sert, côté Kubernetes :
+
+```yaml title="deployment.yaml"
+startupProbe:
+  httpGet: { path: /livez, port: 8080 }
+  periodSeconds: 5
+  failureThreshold: 24     # jusqu'à 2 minutes pour démarrer
+livenessProbe:
+  httpGet: { path: /livez, port: 8080 }
+  periodSeconds: 10
+  failureThreshold: 3      # trois échecs de suite avant de redémarrer
+readinessProbe:
+  httpGet: { path: /readyz, port: 8080 }
+  periodSeconds: 5
+```
+
+La sonde de démarrage protège les applications lentes à démarrer : tant qu'elle n'a pas réussi, Kubernetes ne lance pas les deux autres. Sans elle, une sonde de vie trop impatiente tue l'application avant qu'elle ait fini de démarrer, en boucle.
+
+## Surveiller aussi de l'extérieur
+
+Les sondes internes disent si une instance va bien. Elles ne voient pas un certificat expiré, un nom de domaine mal configuré ou un réseau coupé entre les utilisateurs et le service. Azure conseille d'appeler aussi le service **depuis les endroits où sont les utilisateurs**, et de vérifier le contenu et le temps de réponse, pas seulement le code.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : une instance bloquée est relancée, une instance surchargée est mise de côté, sans intervention humaine ; un déploiement n'envoie du trafic qu'aux instances prêtes.
+- **Payé** : chaque contrôle consomme des ressources sur l'instance ; une sonde mal pensée devient elle-même une cause de panne.
+- **Limite** : un `200` dit seulement que l'instance a répondu à **cette** question. Les utilisateurs peuvent recevoir des erreurs pendant que toutes les sondes sont au vert : il faut aussi des mesures (<Ref id="observability" />).
+
+## Pièges courants
+
+- **La base de données dans la sonde de vie.** Le cas décrit plus haut : une panne de dépendance devient un redémarrage général.
+- **Une seule adresse pour tout.** `/health` sert au redémarrage, au routage et au tableau de bord : impossible qu'elle réponde juste aux trois.
+- **Des contrôles lourds.** Une requête coûteuse en base à chaque sonde, sur cinquante instances, toutes les cinq secondes : Azure prévient que le contrôle finit par concurrencer les vraies requêtes. Garder les contrôles légers, avec un délai court.
+- **Trop de détails en public.** Versions, noms des bases, messages d'erreur : une aide pour un attaquant. Spring Boot demande de réfléchir avant d'exposer ses adresses de gestion. Le minimum pour la sonde, le détail derrière une authentification.
+- **Réagir au premier échec.** Une seule réponse lente ne doit pas retirer une instance. Les seuils (`failureThreshold`) et les délais servent à ignorer les accrocs passagers.

@@ -3018,3 +3018,76 @@ aws-step-functions:
   type: doc
   note: Workflows Standard (un an, une exécution par étape) et Express
   noteEn: "Standard workflows (one year, each step once) and Express"
+otel-observability-primer:
+  title: Observability primer
+  author: OpenTelemetry
+  url: https://opentelemetry.io/docs/concepts/observability-primer/
+  type: doc
+  origin: true
+  note: Définition, journaux, étapes (spans) et traces
+  noteEn: "Definition, logs, spans and traces"
+otel-logs:
+  title: Logs
+  author: OpenTelemetry
+  url: https://opentelemetry.io/docs/concepts/signals/logs/
+  type: doc
+  note: Journaux structurés, liés aux traces
+  noteEn: "Structured logs, correlated with traces"
+otel-what-is:
+  title: What is OpenTelemetry?
+  author: OpenTelemetry
+  url: https://opentelemetry.io/docs/what-is-opentelemetry/
+  type: doc
+  note: Open source, indépendant des éditeurs
+  noteEn: "Open source, vendor- and tool-agnostic"
+otel-sampling:
+  title: Sampling
+  author: OpenTelemetry
+  url: https://opentelemetry.io/docs/concepts/sampling/
+  type: doc
+  note: Décider de garder une trace après coup (tail sampling)
+  noteEn: "Deciding to keep a trace after the fact (tail sampling)"
+w3c-trace-context:
+  title: Trace Context
+  author: W3C
+  url: https://www.w3.org/TR/trace-context/
+  type: doc
+  note: L'en-tête traceparent, et quand l'ignorer
+  noteEn: "The traceparent header, and when to ignore it"
+google-sre-monitoring:
+  title: "Site Reliability Engineering, chapter 6: Monitoring Distributed Systems"
+  author: Google (Rob Ewaschuk)
+  year: 2016
+  url: https://sre.google/sre-book/monitoring-distributed-systems/
+  type: book
+  note: Les quatre signaux d'or ; alerter sur les symptômes
+  noteEn: "The four golden signals; alerting on symptoms"
+prometheus-naming:
+  title: Metric and label naming
+  author: Prometheus
+  url: https://prometheus.io/docs/practices/naming/
+  type: doc
+  note: Pas d'étiquette à très nombreuses valeurs (identifiants d'utilisateurs)
+  noteEn: "No high-cardinality labels (user IDs)"
+k8s-probes:
+  title: Liveness, Readiness, and Startup Probes
+  author: Kubernetes
+  url: https://kubernetes.io/docs/concepts/workloads/pods/probes/
+  type: doc
+  origin: true
+  note: Les trois sondes, et les pannes en cascade d'une sonde de vie mal conçue
+  noteEn: "The three probes, and cascading failures from a badly designed liveness probe"
+azure-health-endpoint:
+  title: Health Endpoint Monitoring pattern
+  author: Microsoft (Azure Architecture Center)
+  url: https://learn.microsoft.com/en-us/azure/architecture/patterns/health-endpoint-monitoring
+  type: doc
+  note: Contrôles superficiels et profonds, coût, sécurité, surveillance externe
+  noteEn: "Shallow and deep checks, cost, security, external monitoring"
+spring-boot-actuator-endpoints:
+  title: "Spring Boot reference: Endpoints (Actuator)"
+  author: Spring
+  url: https://docs.spring.io/spring-boot/reference/actuator/endpoints.html
+  type: doc
+  note: Sondes liveness et readiness ; ne pas y mettre les systèmes extérieurs
+  noteEn: "Liveness and readiness probes; keep external systems out of them"

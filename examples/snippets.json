@@ -594,6 +594,18 @@
       "lang": "ts",
       "title": "api-versions.ts",
       "to": "ts/src/snippets/api-versioning/api-versions.ts"
+    },
+    {
+      "fiche": "system/ops/observability",
+      "lang": "ts",
+      "title": "traceparent.ts",
+      "to": "ts/src/snippets/observability/traceparent.ts"
+    },
+    {
+      "fiche": "system/resilience/health-endpoint",
+      "lang": "ts",
+      "title": "health.ts",
+      "to": "ts/src/snippets/health-endpoint/health.ts"
     }
   ]
 }

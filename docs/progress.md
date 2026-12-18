@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 109 / 275 | `████████░░░░░░░░░░░░` 40 % |
-| **Terminées (FR + EN, relues)** | 14 / 275 | `█░░░░░░░░░░░░░░░░░░░` 5 % |
+| **Écrites en français** | 111 / 275 | `████████░░░░░░░░░░░░` 40 % |
+| **Terminées (FR + EN, relues)** | 16 / 275 | `█░░░░░░░░░░░░░░░░░░░` 6 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -14,7 +14,7 @@
 | Niveau | Concepts | À écrire | À traduire et relire | Terminées |
 |---|---|---|---|---|
 | 0 · Fondamentaux | 19 | 0 | 19 | 0 |
-| 1 · Système | 74 | 51 | 15 | 8 |
+| 1 · Système | 74 | 49 | 15 | 10 |
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 49 | 47 | 5 |
 | 4 · Interface et UX | 41 | 41 | 0 | 0 |
@@ -36,7 +36,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Hexagonal Architecture (Ports & Adapters)](../site/src/content/docs/app/styles/hexagonal.mdx) · cité par 19
 - [ ] [Strategy](../site/src/content/docs/patterns/gof-behavioral/strategy.mdx) · cité par 17
 - [ ] [Dependency Injection](../site/src/content/docs/patterns/modern/dependency-injection.mdx) · cité par 15
-- [ ] [Microservices](../site/src/content/docs/system/styles/microservices.mdx) · cité par 14
+- [ ] [Microservices](../site/src/content/docs/system/styles/microservices.mdx) · cité par 15
 - [ ] [Idempotency](../site/src/content/docs/fundamentals/distributed/idempotency.mdx) · cité par 13
 - [ ] [Coupling & Cohesion](../site/src/content/docs/fundamentals/principles/coupling-cohesion.mdx) · cité par 13
 - [ ] [Value Object](../site/src/content/docs/patterns/ddd/value-object.mdx) · cité par 13
@@ -67,20 +67,20 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [CQRS](../site/src/content/docs/system/data/cqrs.mdx) · cité par 9
 - [ ] [Domain Model](../site/src/content/docs/patterns/enterprise/domain-model.mdx) · cité par 8
 - [ ] [Saga](../site/src/content/docs/system/data/saga.mdx) · cité par 8
+- [ ] [Circuit Breaker](../site/src/content/docs/system/resilience/circuit-breaker.mdx) · cité par 8
+- [ ] [Retry (backoff & jitter)](../site/src/content/docs/system/resilience/retry.mdx) · cité par 8
 - [ ] [Composition over Inheritance](../site/src/content/docs/fundamentals/principles/composition-over-inheritance.mdx) · cité par 7
 - [ ] [Observer](../site/src/content/docs/patterns/gof-behavioral/observer.mdx) · cité par 7
-- [ ] [Circuit Breaker](../site/src/content/docs/system/resilience/circuit-breaker.mdx) · cité par 7
-- [ ] [Retry (backoff & jitter)](../site/src/content/docs/system/resilience/retry.mdx) · cité par 7
+- [ ] [Timeout](../site/src/content/docs/system/resilience/timeout.mdx) · cité par 7
 - [ ] [Package by Feature vs by Layer](../site/src/content/docs/app/organization/package-by-feature.mdx) · cité par 6
 - [ ] [Architecture Characteristics](../site/src/content/docs/fundamentals/qualities/architecture-characteristics.mdx) · cité par 6
 - [ ] [Big Ball of Mud](../site/src/content/docs/patterns/anti-patterns/big-ball-of-mud.mdx) · cité par 6
 - [ ] [Distributed Monolith](../site/src/content/docs/patterns/anti-patterns/distributed-monolith.mdx) · cité par 6
 - [ ] [God Object](../site/src/content/docs/patterns/anti-patterns/god-object.mdx) · cité par 6
 - [ ] [Builder](../site/src/content/docs/patterns/gof-creational/builder.mdx) · cité par 6
-- [ ] [Timeout](../site/src/content/docs/system/resilience/timeout.mdx) · cité par 6
+- [ ] [Event-Driven Architecture](../site/src/content/docs/system/styles/event-driven.mdx) · cité par 6
 - [ ] [DRY · KISS · YAGNI](../site/src/content/docs/fundamentals/principles/dry-kiss-yagni.mdx) · cité par 5
 - [ ] [Optimistic & Pessimistic Lock](../site/src/content/docs/patterns/enterprise/optimistic-pessimistic-lock.mdx) · cité par 5
-- [ ] [Event-Driven Architecture](../site/src/content/docs/system/styles/event-driven.mdx) · cité par 5
 - [ ] [Ubiquitous Language](../site/src/content/docs/patterns/ddd/ubiquitous-language.mdx) · cité par 4
 - [ ] [Iterator](../site/src/content/docs/patterns/gof-behavioral/iterator.mdx) · cité par 4
 - [ ] [Middleware / Pipeline](../site/src/content/docs/patterns/modern/middleware.mdx) · cité par 4
@@ -135,19 +135,17 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (166)
+## À écrire (164)
 
-### Essentiel (45)
+### Essentiel (43)
 
 - [ ] Trade-off Analysis · Décider et documenter › Méthode · cité par 2
 - [ ] Records · Code › Idiomes Java · cité par 2
 - [ ] From / Into conversions · Code › Idiomes Rust · cité par 2
-- [ ] Observability (logs, metrics, traces) · Système › Déploiement et exploitation · cité par 2
 - [ ] Undo over Confirmation · Interface et UX › Patterns d'interaction · cité par 2
 - [ ] C4 Model · Décider et documenter › Méthode · cité par 1
 - [ ] Result / Either · Code › Modernes et transverses · cité par 1
 - [ ] External Configuration Store · Système › Déploiement et exploitation · cité par 1
-- [ ] Health Endpoint Monitoring · Système › Résilience · cité par 1
 - [ ] Secrets Management · Système › Sécurité · cité par 1
 - [ ] Autonomous Agents · Applications IA › Workflows et agents · cité par 0
 - [ ] Prompt Chaining · Applications IA › Workflows et agents · cité par 0
@@ -201,6 +199,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] gRPC · Système › Styles d'API · cité par 2
 - [ ] Competing Consumers · Système › Communication et intégration · cité par 2
 - [ ] Compensating Transaction · Système › Données · cité par 2
+- [ ] SLO & Error Budget · Système › Déploiement et exploitation · cité par 2
 - [ ] Bulkhead · Système › Résilience · cité par 2
 - [ ] Service-Based Architecture · Système › Styles d'architecture système · cité par 2
 - [ ] Clone to Satisfy the Borrow Checker · Code › Anti-patterns · cité par 1
@@ -215,7 +214,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service Discovery · Système › Communication et intégration · cité par 1
 - [ ] Sidecar · Système › Communication et intégration · cité par 1
 - [ ] Shared Database · Système › Données · cité par 1
-- [ ] SLO & Error Budget · Système › Déploiement et exploitation · cité par 1
 - [ ] Zero Trust · Système › Sécurité · cité par 1
 - [ ] Pipes & Filters · Système › Styles d'architecture système · cité par 1
 - [ ] Evaluator-Optimizer · Applications IA › Workflows et agents · cité par 0
@@ -315,7 +313,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (14)
+## Terminées (16)
 
 - [x] [Architecture Decision Record (ADR)](../site/src/content/docs/decide/method/adr.mdx)
 - [x] [Active Record](../site/src/content/docs/patterns/enterprise/active-record.mdx)
@@ -330,4 +328,6 @@ Relire **avant** de traduire, avec ces questions :
 - [x] [Publish-Subscribe](../site/src/content/docs/system/communication/publish-subscribe.mdx)
 - [x] [Idempotent Consumer (Inbox)](../site/src/content/docs/system/data/idempotent-consumer.mdx)
 - [x] [Strangler Fig](../site/src/content/docs/system/migration/strangler-fig.mdx)
+- [x] [Observability (logs, metrics, traces)](../site/src/content/docs/system/ops/observability.mdx)
+- [x] [Health Endpoint Monitoring](../site/src/content/docs/system/resilience/health-endpoint.mdx)
 - [x] [Monolith](../site/src/content/docs/system/styles/monolith.mdx)
