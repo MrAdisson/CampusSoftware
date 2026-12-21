@@ -3437,3 +3437,70 @@ seven-2014-knightmare:
   type: case-study
   note: Le récit de l'incident Knight Capital, d'après le rapport de la SEC
   noteEn: "The Knight Capital incident, retold from the SEC filing"
+azure-federated-identity:
+  title: Federated Identity pattern (Azure Architecture Center)
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/architecture/patterns/federated-identity
+  type: doc
+openid-connect-core:
+  title: OpenID Connect Core 1.0
+  author: OpenID Foundation
+  year: 2023
+  url: https://openid.net/specs/openid-connect-core-1_0.html
+  type: doc
+  origin: true
+  note: "Contrôles du jeton d'identité (3.1.3.7) ; iss et sub, seuls identifiants stables (5.7). Version avec les corrections de 2023"
+  noteEn: "ID token checks (3.1.3.7); iss and sub, the only stable identifiers (5.7). Edition with the 2023 errata"
+oauth-not-authentication:
+  title: User Authentication with OAuth 2.0
+  author: oauth.net
+  url: https://oauth.net/articles/authentication/
+  type: article
+  note: « OAuth 2.0 is not an authentication protocol »
+rfc6749-oauth2:
+  title: "RFC 6749: The OAuth 2.0 Authorization Framework"
+  author: D. Hardt (IETF)
+  year: 2012
+  url: https://www.rfc-editor.org/rfc/rfc6749
+  type: doc
+  origin: true
+rfc9700-oauth-security:
+  title: "RFC 9700: Best Current Practice for OAuth 2.0 Security"
+  author: T. Lodderstedt et al. (IETF)
+  year: 2025
+  url: https://www.rfc-editor.org/rfc/rfc9700
+  type: doc
+rfc7636-pkce:
+  title: "RFC 7636: Proof Key for Code Exchange (PKCE)"
+  author: N. Sakimura, J. Bradley & N. Agarwal (IETF)
+  year: 2015
+  url: https://www.rfc-editor.org/rfc/rfc7636
+  type: doc
+oauth-browser-based-apps:
+  title: OAuth 2.0 for Browser-Based Applications (IETF draft)
+  author: IETF OAuth Working Group
+  year: 2026
+  url: https://datatracker.ietf.org/doc/html/draft-ietf-oauth-browser-based-apps
+  type: doc
+  note: Le Backend for Frontend, recommandé pour les applications qui traitent des données personnelles
+  noteEn: "The Backend for Frontend, recommended for applications that handle personal data"
+google-openid-connect:
+  title: OpenID Connect (Google for Developers)
+  author: Google
+  url: https://developers.google.com/identity/openid-connect/openid-connect
+  type: doc
+entra-authn-authz:
+  title: Authentication vs. authorization (Microsoft identity platform)
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/entra/identity-platform/authentication-vs-authorization
+  type: doc
+github-actions-oidc:
+  title: OpenID Connect (GitHub Actions)
+  author: GitHub
+  url: https://docs.github.com/en/actions/concepts/security/openid-connect
+  type: doc
+openid-certified:
+  title: Certified OpenID Connect Implementations
+  author: OpenID Foundation
+  url: https://openid.net/developers/certified-openid-connect-implementations/
+  type: doc

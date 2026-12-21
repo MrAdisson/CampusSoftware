@@ -709,6 +709,19 @@
       "lang": "ts",
       "title": "registry.ts",
       "to": "ts/src/snippets/feature-flags/registry.ts"
+    },
+    {
+      "fiche": "system/security/federated-identity",
+      "lang": "ts",
+      "title": "login.ts",
+      "to": "ts/src/snippets/federated-identity/login.ts"
+    },
+    {
+      "fiche": "system/security/federated-identity",
+      "lang": "ts",
+      "title": "id-token.ts",
+      "to": "ts/src/snippets/federated-identity/id-token.ts",
+      "prepend": "import type { Pending, Provider } from \"./login\";"
     }
   ]
 }

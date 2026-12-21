@@ -1,0 +1,214 @@
+---
+title: Federated Identity (OAuth 2 / OIDC)
+description: "Confier la connexion des utilisateurs à un service d'identité de confiance (Google, l'annuaire de leur entreprise). L'application ne voit jamais le mot de passe : elle reçoit un jeton signé qui dit qui est là."
+aka: [Identité fédérée, "Authentification unique (SSO)", Connexion déléguée, OpenID Connect]
+tldr: "Au lieu de gérer des mots de passe, l'application renvoie vers un **fournisseur d'identité**, qui vérifie la personne et répond par un jeton signé. **OpenID Connect** (OIDC) est le protocole pour ça : il dit **qui** est connecté. Il s'appuie sur **OAuth 2**, qui répond à une autre question : **à quoi** une application a le droit d'accéder au nom de quelqu'un. Le parcours à utiliser aujourd'hui : le code d'autorisation avec PKCE. À ne pas programmer soi-même : une bibliothèque certifiée s'en charge."
+signals:
+  - "Chaque application de l'entreprise a sa propre table d'utilisateurs et ses propres mots de passe"
+  - "Une personne quitte l'entreprise, et son compte reste ouvert dans une application oubliée"
+  - "Un client professionnel demande : « peut-on se connecter avec nos comptes ? »"
+  - "Une application demande le mot de passe d'un autre service pour y lire des données"
+useWhen:
+  - "Plusieurs applications partagent les mêmes utilisateurs, qui ne veulent se connecter qu'une fois"
+  - "Un logiciel vendu à des entreprises, dont chacune a son annuaire"
+  - "Se connecter avec un compte que les gens ont déjà"
+  - "Un programme accède à un service sans mot de passe stocké (intégration continue, traitement de nuit)"
+avoidWhen:
+  - "Une application fermée, une poignée d'utilisateurs, aucun annuaire : la connexion fournie par le framework peut suffire"
+  - "Les utilisateurs n'ont pas de compte chez un fournisseur, et n'en veulent pas"
+contexts: [backend, frontend, mobile, infra]
+seenIn:
+  - where: Se connecter avec Google
+    how: "OpenID Connect. Google demande de reconnaître une personne à son champ `sub`, jamais à son adresse e-mail."
+  - where: Microsoft Entra ID
+    how: "L'annuaire de l'entreprise sert à toutes ses applications ; OpenID Connect, ou SAML, courant dans les logiciels d'entreprise."
+  - where: GitHub Actions
+    how: "Un déploiement présente un jeton OIDC à AWS ou Azure et reçoit un accès valable le temps du travail, sans clé enregistrée."
+tradeoffs:
+  simplicity: 2
+  operational_simplicity: 4
+  onboarding: 4
+  fault_isolation: 2
+related:
+  - { id: secrets-management, rel: combined-with, note: "le secret que l'application présente au fournisseur d'identité se range dans un coffre" }
+  - { id: backend-for-frontend, rel: combined-with, note: "garder les jetons sur le serveur, et ne donner au navigateur qu'un cookie de session" }
+  - { id: api-gateway, rel: combined-with, note: "vérifier le jeton une première fois à l'entrée" }
+  - { id: zero-trust, rel: combined-with, note: "chaque appel prouve son identité, même à l'intérieur du réseau" }
+sources: [azure-federated-identity, openid-connect-core, oauth-not-authentication, rfc6749-oauth2, rfc9700-oauth-security, rfc7636-pkce, oauth-browser-based-apps, google-openid-connect, entra-authn-authz, github-actions-oidc, openid-certified]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : un mot de passe de plus
+
+Une société vend un logiciel de notes de frais. Chaque salarié de chaque entreprise cliente y crée un compte. Trois ennuis arrivent vite :
+
+- les gens oublient ce mot de passe de plus, ou réutilisent celui d'un autre site ;
+- quelqu'un quitte son entreprise, et personne ne pense à fermer son compte ici ;
+- la base contient des milliers de mots de passe à protéger.
+
+Or ces entreprises ont déjà un annuaire, où chaque salarié se connecte le matin. Autant lui faire confiance.
+
+## L'idée : demander à qui sait
+
+<div class="pseudo">
+
+L'application ne vérifie plus les gens, elle vérifie un jeton
+
+```pseudo
+quand quelqu'un arrive sans session
+    l'envoyer chez le fournisseur d'identité de son entreprise
+        (là-bas : mot de passe, code sur le téléphone…)
+    il revient avec un code, utilisable une seule fois
+    échanger ce code contre un jeton signé, de serveur à serveur
+    vérifier le jeton, puis ouvrir une session
+
+ensuite, l'application décide seule de ce que la personne peut faire
+```
+
+</div>
+
+L'application a confié l'**authentification** (qui est là ?) et gardé l'**autorisation** (cette personne peut-elle valider cette note de frais ?). Un départ se traite à un seul endroit, l'annuaire.
+
+## OAuth 2 et OpenID Connect : deux questions différentes
+
+La confusion est fréquente, et dangereuse. Le site de référence oauth.net le dit sans détour : OAuth 2.0 n'est **pas** un protocole d'authentification.
+
+| | OAuth 2.0 | OpenID Connect |
+|---|---|---|
+| Question | cette application peut-elle agir en mon nom ? | qui vient de se connecter ? |
+| Exemple | laisser le logiciel lire mon agenda | « Se connecter avec Google » |
+| Ce qu'on reçoit | un **jeton d'accès** (*access token*) | un **jeton d'identité** (*ID token*), en plus |
+| Destinataire du jeton | l'API appelée | l'application elle-même |
+
+OpenID Connect est une fine couche posée sur OAuth 2.0. Le jeton d'identité est un JWT, un petit document JSON signé, dont chaque champ s'appelle un *claim* : `iss` (qui l'a émis), `sub` (la personne), `aud` (l'application à qui il est destiné), `exp` (sa fin de validité).
+
+Un jeton d'accès, lui, ne prouve pas que quelqu'un est là. C'est comme un badge de parking : il ouvre la barrière, il ne dit pas qui conduit. Il peut servir longtemps après le départ de la personne, ou avoir été obtenu par une autre application.
+
+## Le parcours : code d'autorisation avec PKCE
+
+```mermaid
+sequenceDiagram
+    participant N as Navigateur
+    participant A as Notes de frais
+    participant F as Fournisseur d'identité
+    N->>A: ouvrir la page
+    A-->>N: redirection, avec state, nonce et empreinte
+    N->>F: se connecter
+    F-->>N: retour, avec un code à usage unique
+    N->>A: code et state
+    A->>F: code, preuve d'identité de l'application, verifier
+    F-->>A: jeton d'identité, jeton d'accès
+    A-->>N: cookie de session
+```
+
+Le code passe par le navigateur, donc par un endroit peu sûr. Les jetons, eux, voyagent de serveur à serveur. Trois valeurs tirées au hasard à chaque connexion ferment les failles restantes :
+
+| Valeur | Question à laquelle elle répond |
+|---|---|
+| `state` | cette réponse correspond-elle à une demande partie de ce navigateur ? |
+| `verifier` (PKCE) | celui qui échange le code est-il celui qui l'a demandé ? |
+| `nonce` | ce jeton a-t-il été émis pour cette connexion, et pas rejoué ? |
+
+PKCE se prononce « pixy ». L'application tire un secret (le *verifier*), n'envoie d'abord que son empreinte SHA-256, et montre le secret au moment de l'échange. Un code volé en route ne sert à rien sans lui. La recommandation de sécurité de l'IETF (RFC 9700, 2025) l'exige des applications sans serveur, mobiles ou dans le navigateur, et le recommande à toutes les autres.
+
+## Le code : pour comprendre, pas pour remplacer une bibliothèque
+
+La fondation OpenID publie la liste des bibliothèques certifiées : en choisir une. Voici ce qu'elle fait, en deux temps. Au départ :
+
+```ts title="login.ts"
+import { createHash, randomBytes } from "node:crypto";
+
+export type Provider = {
+  issuer: string; // l'adresse qui identifie le fournisseur
+  authorizeUrl: string;
+  clientId: string; // notre application, connue du fournisseur
+  redirectUri: string;
+};
+
+/** À garder dans la session, côté serveur, jusqu'au retour du navigateur. */
+export type Pending = { state: string; nonce: string; verifier: string };
+
+const random = () => randomBytes(32).toString("base64url");
+
+export const fingerprint = (verifier: string) =>
+  createHash("sha256").update(verifier).digest("base64url");
+
+export function startLogin(provider: Provider): { url: string; pending: Pending } {
+  const pending = { state: random(), nonce: random(), verifier: random() };
+  const url = new URL(provider.authorizeUrl);
+  url.search = new URLSearchParams({
+    response_type: "code",
+    client_id: provider.clientId,
+    redirect_uri: provider.redirectUri,
+    scope: "openid email", // « openid » demande le jeton d'identité
+    state: pending.state,
+    nonce: pending.nonce,
+    code_challenge: fingerprint(pending.verifier), // l'empreinte, jamais le secret
+    code_challenge_method: "S256",
+  }).toString();
+  return { url: url.href, pending };
+}
+```
+
+Au retour, une fois le `state` comparé et le code échangé, on contrôle le contenu du jeton d'identité :
+
+```ts title="id-token.ts"
+export type Claims = {
+  iss: string;
+  sub: string;
+  aud: string | string[];
+  exp: number; // en secondes depuis 1970
+  nonce?: string;
+};
+
+/** À appeler après la vérification de la signature. Refuse, ou dit qui est là. */
+export function identify(
+  claims: Claims,
+  provider: Provider,
+  pending: Pending,
+  now: Date,
+): { issuer: string; subject: string } {
+  if (claims.iss !== provider.issuer) throw new Error("émis par un autre fournisseur");
+  const audience = [claims.aud].flat();
+  if (audience.length !== 1 || audience[0] !== provider.clientId) {
+    throw new Error("destiné à une autre application");
+  }
+  if (now.getTime() >= claims.exp * 1000) throw new Error("expiré");
+  if (claims.nonce !== pending.nonce) throw new Error("émis pour une autre connexion");
+  return { issuer: claims.iss, subject: claims.sub };
+}
+```
+
+La fonction renvoie **deux** valeurs, `issuer` et `subject`. La spécification est formelle : ensemble, ce sont les seules à identifier une personne de façon stable. Une adresse e-mail change, et peut être attribuée à quelqu'un d'autre.
+
+## Quel parcours pour quelle application ?
+
+| Application | Parcours |
+|---|---|
+| Site avec un serveur | code d'autorisation, avec PKCE |
+| Application mobile ou de bureau | code d'autorisation, PKCE obligatoire |
+| Application dans le navigateur (SPA) | un petit serveur qui garde les jetons, un <Ref id="backend-for-frontend" /> : fortement recommandé dès qu'il y a des données personnelles |
+| Programme sans utilisateur | *client credentials* : l'application s'identifie elle-même, avec OAuth seul |
+| *Ancien parcours implicite* | à éviter : le jeton passe dans l'adresse de la page |
+| *Mot de passe confié à l'application* | interdit par la RFC 9700 |
+
+Les deux derniers figurent dans la norme OAuth de 2012 : on les croise encore dans du code ou des tutoriels anciens.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : aucun mot de passe à stocker ; une seule connexion pour plusieurs applications ; un compte fermé à un seul endroit ; la double vérification gérée par le fournisseur.
+- **Payé** : un protocole à comprendre et à configurer chez chaque fournisseur ; des erreurs de réglage difficiles à lire.
+- **Limite** : le fournisseur devient un point de passage unique. S'il tombe, plus personne ne se connecte.
+
+## Pièges courants
+
+- **Prendre un jeton d'accès pour une preuve d'identité.** Une autre application peut en détenir un, parfaitement valide, pour la même personne. Seul le jeton d'identité, avec le bon `aud`, dit que la connexion est pour vous.
+- **Reconnaître les gens à leur e-mail.** Utiliser `iss` et `sub`. L'e-mail sert à écrire à la personne, pas à l'identifier.
+- **Lire le jeton sans le vérifier.** Un JWT se décode sans clé : n'importe qui peut en fabriquer un. Signature, émetteur, destinataire, date, `nonce` : tout se contrôle.
+- **Des adresses de retour trop larges.** Accepter `https://*.exemple.fr` laisse fuir le code vers un sous-domaine oublié. La RFC 9700 impose au fournisseur une comparaison exacte.
+- **Croire qu'un départ coupe tout de suite l'accès.** La session ouverte dans l'application continue de vivre : elle est indépendante du jeton. Garder des sessions courtes, ou se faire prévenir des départs.
+- **Confondre connecté et autorisé.** Le jeton dit que c'est Léa, de l'entreprise Dupont. C'est à l'application de vérifier que Léa peut voir **cette** note de frais.
+- **Garder les jetons dans le navigateur.** Un script malveillant dans la page peut les lire. Un cookie `HttpOnly`, lui, est hors de sa portée.

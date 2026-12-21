@@ -1,0 +1,208 @@
+---
+title: Federated Identity (OAuth 2 / OIDC)
+description: "Handing user sign-in over to a trusted identity service (Google, their company directory). The application never sees the password: it receives a signed token that says who is there."
+aka: [Federated authentication, "Single sign-on (SSO)", Delegated sign-in, OpenID Connect]
+tldr: "Instead of managing passwords, the application sends people to an **identity provider**, which checks them and answers with a signed token. **OpenID Connect** (OIDC) is the protocol for this: it says **who** is signed in. It builds on **OAuth 2**, which answers another question: **what** an application may access on someone's behalf. The flow to use today: the authorization code with PKCE. Do not program it yourself: a certified library does the job."
+signals:
+  - "Every application in the company has its own user table and its own passwords"
+  - "Someone leaves the company, and their account stays open in a forgotten application"
+  - "A business customer asks: \"can we sign in with our own accounts?\""
+  - "An application asks for the password of another service to read data from it"
+useWhen:
+  - "Several applications share the same users, who want to sign in only once"
+  - "Software sold to companies, each with its own directory"
+  - "Signing in with an account people already have"
+  - "A program accesses a service without a stored password (continuous integration, nightly job)"
+avoidWhen:
+  - "A closed application, a handful of users, no directory: the framework's own sign-in may be enough"
+  - "Users have no account with a provider, and do not want one"
+seenIn:
+  - where: Sign in with Google
+    how: "OpenID Connect. Google asks applications to recognise a person by their `sub` field, never by their email address."
+  - where: Microsoft Entra ID
+    how: "The company directory serves all its applications; OpenID Connect, or SAML, common in enterprise software."
+  - where: GitHub Actions
+    how: "A deployment presents an OIDC token to AWS or Azure and receives access valid for the duration of the job, with no stored key."
+notes:
+  secrets-management: "the secret the application presents to the identity provider belongs in a vault"
+  backend-for-frontend: "keep the tokens on the server, and give the browser only a session cookie"
+  api-gateway: "check the token a first time at the entrance"
+  zero-trust: "every call proves its identity, even inside the network"
+translationOf: "9f7520d9ca14"
+---
+import Tradeoffs from '../../../../../components/Tradeoffs.astro';
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: one more password
+
+A company sells expense report software. Every employee of every customer company creates an account in it. Three problems soon appear:
+
+- people forget this extra password, or reuse one from another site;
+- someone leaves their company, and nobody thinks of closing their account here;
+- the database holds thousands of passwords to protect.
+
+Yet these companies already have a directory, where every employee signs in each morning. Better to trust it.
+
+## The idea: ask the one who knows
+
+<div class="pseudo">
+
+The application no longer checks people, it checks a token
+
+```pseudo
+when someone arrives without a session
+    send them to their company's identity provider
+        (over there: password, code on the phone…)
+    they come back with a code, usable only once
+    exchange this code for a signed token, server to server
+    check the token, then open a session
+
+from then on, the application alone decides what they may do
+```
+
+</div>
+
+The application has handed over **authentication** (who is there?) and kept **authorisation** (may they approve this expense report?). A departure is handled in a single place, the directory.
+
+## OAuth 2 and OpenID Connect: two different questions
+
+The confusion is common, and dangerous. The reference site oauth.net says it bluntly: OAuth 2.0 is **not** an authentication protocol.
+
+| | OAuth 2.0 | OpenID Connect |
+|---|---|---|
+| Question | may this application act on my behalf? | who has just signed in? |
+| Example | letting the software read my calendar | "Sign in with Google" |
+| What you receive | an **access token** | an **ID token**, in addition |
+| Who the token is for | the API being called | the application itself |
+
+OpenID Connect is a thin layer on top of OAuth 2.0. The ID token is a JWT, a small signed JSON document whose fields are called *claims*: `iss` (who issued it), `sub` (the person), `aud` (the application it is meant for), `exp` (when it stops being valid).
+
+An access token, for its part, does not prove that anyone is there. It is like a car park badge: it raises the barrier, it does not say who is driving. It may work long after the person has left, or have been obtained by another application.
+
+## The flow: authorization code with PKCE
+
+```mermaid
+sequenceDiagram
+    participant N as Browser
+    participant A as Expense reports
+    participant F as Identity provider
+    N->>A: open the page
+    A-->>N: redirect, with state, nonce and fingerprint
+    N->>F: sign in
+    F-->>N: back, with a single-use code
+    N->>A: code and state
+    A->>F: code, proof of the application's identity, verifier
+    F-->>A: ID token, access token
+    A-->>N: session cookie
+```
+
+The code goes through the browser, so through a place that is not very safe. The tokens travel from server to server. Three values drawn at random for each sign-in close the remaining gaps:
+
+| Value | The question it answers |
+|---|---|
+| `state` | does this response match a request that left from this browser? |
+| `verifier` (PKCE) | is the one exchanging the code the one who asked for it? |
+| `nonce` | was this token issued for this sign-in, and not replayed? |
+
+PKCE is pronounced "pixy". The application draws a secret (the *verifier*), first sends only its SHA-256 fingerprint, and shows the secret at exchange time. A code stolen along the way is useless without it. The IETF security recommendation (RFC 9700, 2025) requires it of applications without a server, on mobile or in the browser, and recommends it to all the others.
+
+## The code: to understand, not to replace a library
+
+The OpenID Foundation publishes the list of certified libraries: pick one. Here is what it does, in two stages. On the way out:
+
+```ts title="login.ts"
+import { createHash, randomBytes } from "node:crypto";
+
+export type Provider = {
+  issuer: string; // the address that identifies the provider
+  authorizeUrl: string;
+  clientId: string; // our application, known to the provider
+  redirectUri: string;
+};
+
+/** To keep in the session, on the server, until the browser comes back. */
+export type Pending = { state: string; nonce: string; verifier: string };
+
+const random = () => randomBytes(32).toString("base64url");
+
+export const fingerprint = (verifier: string) =>
+  createHash("sha256").update(verifier).digest("base64url");
+
+export function startLogin(provider: Provider): { url: string; pending: Pending } {
+  const pending = { state: random(), nonce: random(), verifier: random() };
+  const url = new URL(provider.authorizeUrl);
+  url.search = new URLSearchParams({
+    response_type: "code",
+    client_id: provider.clientId,
+    redirect_uri: provider.redirectUri,
+    scope: "openid email", // "openid" asks for the ID token
+    state: pending.state,
+    nonce: pending.nonce,
+    code_challenge: fingerprint(pending.verifier), // the fingerprint, never the secret
+    code_challenge_method: "S256",
+  }).toString();
+  return { url: url.href, pending };
+}
+```
+
+On the way back, once the `state` has been compared and the code exchanged, the content of the ID token is checked:
+
+```ts title="id-token.ts"
+export type Claims = {
+  iss: string;
+  sub: string;
+  aud: string | string[];
+  exp: number; // in seconds since 1970
+  nonce?: string;
+};
+
+/** Call it after checking the signature. Refuses, or says who is there. */
+export function identify(
+  claims: Claims,
+  provider: Provider,
+  pending: Pending,
+  now: Date,
+): { issuer: string; subject: string } {
+  if (claims.iss !== provider.issuer) throw new Error("issued by another provider");
+  const audience = [claims.aud].flat();
+  if (audience.length !== 1 || audience[0] !== provider.clientId) {
+    throw new Error("meant for another application");
+  }
+  if (now.getTime() >= claims.exp * 1000) throw new Error("expired");
+  if (claims.nonce !== pending.nonce) throw new Error("issued for another sign-in");
+  return { issuer: claims.iss, subject: claims.sub };
+}
+```
+
+The function returns **two** values, `issuer` and `subject`. The specification is clear: together, they are the only ones that identify a person in a stable way. An email address changes, and can be given to someone else.
+
+## Which flow for which application?
+
+| Application | Flow |
+|---|---|
+| Website with a server | authorization code, with PKCE |
+| Mobile or desktop application | authorization code, PKCE mandatory |
+| Application in the browser (SPA) | a small server that keeps the tokens, a <Ref id="backend-for-frontend" />: strongly recommended as soon as personal data is involved |
+| Program without a user | *client credentials*: the application identifies itself, with OAuth alone |
+| *Old implicit flow* | to avoid: the token goes through the page address |
+| *Password handed to the application* | forbidden by RFC 9700 |
+
+The last two are in the 2012 OAuth standard: you still come across them in old code or tutorials.
+
+## Trade-offs
+
+<Tradeoffs />
+
+- **Gained**: no password to store; a single sign-in for several applications; an account closed in one place; two-factor checks handled by the provider.
+- **Paid**: a protocol to understand and to configure with each provider; configuration errors that are hard to read.
+- **Limit**: the provider becomes a single point everyone goes through. If it goes down, nobody can sign in.
+
+## Common pitfalls
+
+- **Taking an access token for proof of identity.** Another application may hold one, perfectly valid, for the same person. Only the ID token, with the right `aud`, says that the sign-in is meant for you.
+- **Recognising people by their email.** Use `iss` and `sub`. The email is for writing to the person, not for identifying them.
+- **Reading the token without checking it.** A JWT can be decoded without a key: anyone can make one. Signature, issuer, audience, date, `nonce`: everything is checked.
+- **Return addresses that are too broad.** Accepting `https://*.example.com` lets the code leak to a forgotten subdomain. RFC 9700 requires the provider to compare exactly.
+- **Believing that a departure cuts access at once.** The session open in the application lives on: it is independent of the token. Keep sessions short, or arrange to be told about departures.
+- **Confusing signed in with allowed.** The token says this is Léa, from the Dupont company. It is up to the application to check that Léa may see **this** expense report.
+- **Keeping the tokens in the browser.** A malicious script in the page can read them. An `HttpOnly` cookie is out of its reach.

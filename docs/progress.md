@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 121 / 275 | `█████████░░░░░░░░░░░` 44 % |
-| **Terminées (FR + EN, relues)** | 26 / 275 | `██░░░░░░░░░░░░░░░░░░` 9 % |
+| **Écrites en français** | 122 / 275 | `█████████░░░░░░░░░░░` 44 % |
+| **Terminées (FR + EN, relues)** | 27 / 275 | `██░░░░░░░░░░░░░░░░░░` 10 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -14,7 +14,7 @@
 | Niveau | Concepts | À écrire | À traduire et relire | Terminées |
 |---|---|---|---|---|
 | 0 · Fondamentaux | 19 | 0 | 19 | 0 |
-| 1 · Système | 74 | 45 | 15 | 14 |
+| 1 · Système | 74 | 44 | 15 | 15 |
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 46 | 47 | 8 |
 | 4 · Interface et UX | 41 | 40 | 0 | 1 |
@@ -107,11 +107,11 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Premature Abstraction](../site/src/content/docs/patterns/anti-patterns/premature-abstraction.mdx) · cité par 6
 - [ ] [Transaction Script](../site/src/content/docs/patterns/enterprise/transaction-script.mdx) · cité par 6
 - [ ] [Command / Query Handlers](../site/src/content/docs/patterns/modern/command-handler.mdx) · cité par 6
+- [ ] [Backend for Frontend (BFF)](../site/src/content/docs/system/communication/backend-for-frontend.mdx) · cité par 6
 - [ ] [CAP & PACELC](../site/src/content/docs/fundamentals/distributed/cap-pacelc.mdx) · cité par 5
 - [ ] [Tell, Don't Ask](../site/src/content/docs/fundamentals/principles/tell-dont-ask.mdx) · cité par 5
 - [ ] [Service Locator](../site/src/content/docs/patterns/anti-patterns/service-locator.mdx) · cité par 5
 - [ ] [Domain Service](../site/src/content/docs/patterns/ddd/domain-service.mdx) · cité par 5
-- [ ] [Backend for Frontend (BFF)](../site/src/content/docs/system/communication/backend-for-frontend.mdx) · cité par 5
 - [ ] [Functional Core, Imperative Shell](../site/src/content/docs/app/styles/functional-core-imperative-shell.mdx) · cité par 4
 - [ ] [Unidirectional Data Flow (Flux · Redux · MVU)](../site/src/content/docs/app/styles/unidirectional-data-flow.mdx) · cité par 4
 - [ ] [Law of Demeter](../site/src/content/docs/fundamentals/principles/law-of-demeter.mdx) · cité par 4
@@ -135,12 +135,11 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (154)
+## À écrire (153)
 
-### Essentiel (33)
+### Essentiel (32)
 
 - [ ] Dataclasses · Code › Idiomes Python · cité par 1
-- [ ] Federated Identity (OAuth 2 / OIDC) · Système › Sécurité · cité par 1
 - [ ] Nielsen's 10 Usability Heuristics · Interface et UX › Heuristiques et principes · cité par 1
 - [ ] Autonomous Agents · Applications IA › Workflows et agents · cité par 0
 - [ ] Prompt Chaining · Applications IA › Workflows et agents · cité par 0
@@ -181,6 +180,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] In-Process Event Bus · Code › Modernes et transverses · cité par 3
 - [ ] Event-Carried State Transfer · Système › Données · cité par 3
 - [ ] SLO & Error Budget · Système › Déploiement et exploitation · cité par 3
+- [ ] Zero Trust · Système › Sécurité · cité par 3
 - [ ] Lazy Load · Code › Enterprise (PoEAA) · cité par 2
 - [ ] Money · Code › Enterprise (PoEAA) · cité par 2
 - [ ] Fluent Interface · Code › Modernes et transverses · cité par 2
@@ -191,7 +191,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Competing Consumers · Système › Communication et intégration · cité par 2
 - [ ] Compensating Transaction · Système › Données · cité par 2
 - [ ] Bulkhead · Système › Résilience · cité par 2
-- [ ] Zero Trust · Système › Sécurité · cité par 2
 - [ ] Service-Based Architecture · Système › Styles d'architecture système · cité par 2
 - [ ] Clone to Satisfy the Borrow Checker · Code › Anti-patterns · cité par 1
 - [ ] Enum Singleton · Code › Idiomes Java · cité par 1
@@ -303,7 +302,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (26)
+## Terminées (27)
 
 - [x] [Architecture Decision Record (ADR)](../site/src/content/docs/decide/method/adr.mdx)
 - [x] [C4 Model](../site/src/content/docs/decide/method/c4-model.mdx)
@@ -328,6 +327,7 @@ Relire **avant** de traduire, avec ces questions :
 - [x] [Observability (logs, metrics, traces)](../site/src/content/docs/system/ops/observability.mdx)
 - [x] [The Twelve-Factor App](../site/src/content/docs/system/ops/twelve-factor.mdx)
 - [x] [Health Endpoint Monitoring](../site/src/content/docs/system/resilience/health-endpoint.mdx)
+- [x] [Federated Identity (OAuth 2 / OIDC)](../site/src/content/docs/system/security/federated-identity.mdx)
 - [x] [Secrets Management](../site/src/content/docs/system/security/secrets-management.mdx)
 - [x] [Monolith](../site/src/content/docs/system/styles/monolith.mdx)
 - [x] [Undo over Confirmation](../site/src/content/docs/ux/interaction/undo-over-confirmation.mdx)
