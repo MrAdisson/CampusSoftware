@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 141 / 275 | `██████████░░░░░░░░░░` 51 % |
-| **Terminées (FR + EN, relues)** | 46 / 275 | `███░░░░░░░░░░░░░░░░░` 17 % |
+| **Écrites en français** | 142 / 275 | `██████████░░░░░░░░░░` 52 % |
+| **Terminées (FR + EN, relues)** | 47 / 275 | `███░░░░░░░░░░░░░░░░░` 17 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -18,7 +18,7 @@
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 44 | 47 | 10 |
 | 4 · Interface et UX | 41 | 40 | 0 | 1 |
-| 5 · Applications IA | 21 | 5 | 0 | 16 |
+| 5 · Applications IA | 21 | 4 | 0 | 17 |
 | 6 · Décider et documenter | 6 | 2 | 1 | 3 |
 
 ## À traduire et à relire (95)
@@ -67,10 +67,10 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Service Layer](../site/src/content/docs/patterns/enterprise/service-layer.mdx) · cité par 9
 - [ ] [Factory Method](../site/src/content/docs/patterns/gof-creational/factory-method.mdx) · cité par 9
 - [ ] [CQRS](../site/src/content/docs/system/data/cqrs.mdx) · cité par 9
+- [ ] [Retry (backoff & jitter)](../site/src/content/docs/system/resilience/retry.mdx) · cité par 9
 - [ ] [Timeout](../site/src/content/docs/system/resilience/timeout.mdx) · cité par 9
 - [ ] [Architecture Characteristics](../site/src/content/docs/fundamentals/qualities/architecture-characteristics.mdx) · cité par 8
 - [ ] [Saga](../site/src/content/docs/system/data/saga.mdx) · cité par 8
-- [ ] [Retry (backoff & jitter)](../site/src/content/docs/system/resilience/retry.mdx) · cité par 8
 - [ ] [Composition over Inheritance](../site/src/content/docs/fundamentals/principles/composition-over-inheritance.mdx) · cité par 7
 - [ ] [Observer](../site/src/content/docs/patterns/gof-behavioral/observer.mdx) · cité par 7
 - [ ] [Package by Feature vs by Layer](../site/src/content/docs/app/organization/package-by-feature.mdx) · cité par 6
@@ -135,7 +135,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (134)
+## À écrire (133)
 
 ### Essentiel (22)
 
@@ -162,7 +162,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Gestalt Principles · Interface et UX › Lois et perception · cité par 0
 - [ ] Jakob's Law · Interface et UX › Lois et perception · cité par 0
 
-### Courant (78)
+### Courant (77)
 
 - [ ] Sealed Interfaces · Code › Idiomes Java · cité par 4
 - [ ] Model Routing · Applications IA › Architecture d'une app LLM · cité par 3
@@ -170,7 +170,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] In-Process Event Bus · Code › Modernes et transverses · cité par 3
 - [ ] Event-Carried State Transfer · Système › Données · cité par 3
 - [ ] Zero Trust · Système › Sécurité · cité par 3
-- [ ] Evaluator-Optimizer · Applications IA › Workflows et agents · cité par 2
 - [ ] Prompt & Semantic Caching · Applications IA › Architecture d'une app LLM · cité par 2
 - [ ] Money · Code › Enterprise (PoEAA) · cité par 2
 - [ ] Fluent Interface · Code › Modernes et transverses · cité par 2
@@ -283,9 +282,10 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (46)
+## Terminées (47)
 
 - [x] [Autonomous Agents](../site/src/content/docs/ai/agents/agents.mdx)
+- [x] [Evaluator-Optimizer](../site/src/content/docs/ai/agents/evaluator-optimizer.mdx)
 - [x] [Orchestrator-Workers](../site/src/content/docs/ai/agents/orchestrator-workers.mdx)
 - [x] [Parallelization (sectioning, voting)](../site/src/content/docs/ai/agents/parallelization.mdx)
 - [x] [Prompt Chaining](../site/src/content/docs/ai/agents/prompt-chaining.mdx)

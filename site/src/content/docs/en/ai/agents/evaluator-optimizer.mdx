@@ -1,0 +1,186 @@
+---
+title: Evaluator-Optimizer
+description: "A first call writes, a second one rereads and says precisely what is wrong. This is repeated until it is good, or until the limit you set."
+aka: [Maker-checker, Critic loop, Reflection loop]
+tldr: "A text is rarely perfect the first time. With **evaluator-optimizer**, one call to the model **writes**, then another check **rereads** and lists the defects. The first one corrects, and the loop starts again. Two conditions for this to work: clear criteria, and a critique that brings **something new**: a test, a rule, a fact. Just asking the model “are you sure?” can make its answer worse. And there must always be a limit: three versions at most, then the best one is kept."
+signals:
+  - "You reread every answer and always send back the same kind of remarks"
+  - "The second version, after your remarks, is clearly better than the first"
+  - "The answer must respect several rules at once, and forgets one"
+useWhen:
+  - "You can write the criteria, and say whether a text meets them"
+  - "A precise remark really makes the answer better"
+  - "Quality matters more than waiting: a published text, a translation, code"
+avoidWhen:
+  - "The first answer is already enough: each round adds two calls"
+  - "A rule in the instructions fixes the problem once and for all"
+  - "Nobody can say what a good answer is: the reviewer will not know either"
+seenIn:
+  - where: Anthropic's guide to agents
+    how: "It mentions literary translation: a second call spots the nuances the first one missed."
+  - where: Azure architecture guide
+    how: "Under the name *maker-checker*: one proposes, the other checks against written criteria, with a maximum number of rounds."
+  - where: LangGraph
+    how: "Its documentation shows the loop: the answer is evaluated, then redone with the remarks, until it is accepted."
+notes:
+  prompt-chaining: "each step only once, without going back"
+  evals: "there, you score the system before changing it; here, you correct this answer, right away"
+  guardrails: "there, you block what is forbidden; here, you improve what is allowed"
+  retry: "there, the same request is made again; here, what was wrong is added"
+  human-in-the-loop: "when the limit is reached, a person decides"
+  cost-latency: "three versions means up to six calls"
+translationOf: "f7f47cd28977"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: the museum label
+
+A museum writes, for each painting, a label meant for 8-year-old children. A model drafts them. There are three rules: 60 words at most, the date of the painting, and sentences a child understands.
+
+The first version is pretty, but it is 90 words long and mentions “chiaroscuro”. The museum educator answers: “Too long, and that word is too hard.” The next version is good. They do this forty times a week.
+
+## The idea: write, reread, correct
+
+```mermaid
+flowchart LR
+  D[Request] --> E[Write]
+  E --> R{Reread}
+  R -->|precise<br/>remarks| E
+  R -->|nothing to say| F[Publish]
+  R -->|limit<br/>reached| H[Keep the best one,<br/>tell a person]
+```
+
+<div class="pseudo">
+
+Like an author and their editor
+
+```pseudo
+repeat, at most 3 times:
+    text = write, with the previous version and the remarks
+    remarks = first the checks made by code,
+              then, if they pass, the opinion of a model
+    if there is no remark → finished
+
+otherwise → return the BEST version, with its known defects
+```
+
+</div>
+
+The reviewer does not have to be a model. Counting words or looking for a date is done better by code, immediately and at no cost. Keep the model for what code cannot judge: “Does a child understand this sentence?”
+
+## The code
+
+```python title="refine.py"
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+
+Model = Callable[[str], str]
+Writer = Callable[[str, Sequence[str]], str]  # previous version, remarks → new version
+Reviewer = Callable[[str], list[str]]  # text → remarks; none: it is good
+
+
+@dataclass(frozen=True)
+class Draft:
+    text: str
+    passed: int  # how many reviewers accepted it
+    problems: tuple[str, ...]
+
+    @property
+    def quality(self) -> tuple[int, int]:
+        return self.passed, -len(self.problems)
+
+
+def refine(write: Writer, reviewers: Sequence[Reviewer], max_drafts: int = 3) -> Draft:
+    """Reviewers go from cheapest to dearest. Returns the best version, not the last."""
+    best = last = review(write("", ()), reviewers)
+    for _ in range(max_drafts - 1):
+        if not last.problems:
+            break
+        last = review(write(last.text, last.problems), reviewers)
+        best = max(last, best, key=lambda draft: draft.quality)
+    return best
+
+
+def review(text: str, reviewers: Sequence[Reviewer]) -> Draft:
+    for passed, reviewer in enumerate(reviewers):
+        if problems := reviewer(text):
+            return Draft(text, passed, tuple(problems))  # no need to pay for the next ones
+    return Draft(text, len(reviewers), ())
+```
+
+And the museum's two reviewers, one in code, the other with a model:
+
+```python title="museum_label.py"
+def check_rules(max_words: int, date: str) -> Reviewer:
+    def check(text: str) -> list[str]:
+        problems = []
+        if (count := len(text.split())) > max_words:
+            problems.append(f"{count} words, instead of {max_words} at most")
+        if date not in text:
+            problems.append(f"the date is missing: {date}")
+        return problems
+
+    return check
+
+
+def ask_critic(ask: Model) -> Reviewer:
+    def check(text: str) -> list[str]:
+        answer = ask(
+            "You are rereading a museum label for 8-year-old children.\n"
+            "One line per difficult sentence: the sentence, then the problem.\n"
+            "If everything is clear, answer only OK.\n"
+            f"<text>{text}</text>"
+        )
+        lines = [line.strip() for line in answer.splitlines() if line.strip()]
+        return [] if lines == ["OK"] else lines or ["the reviewer answered nothing"]
+
+    return check
+```
+
+- **The best version, not the last.** Fixing one defect can create another. The third version can be less good than the second.
+- **The remaining defects travel with the text.** The screen can display “to be reread: the date is missing”.
+
+## “Are you sure?” is not enough
+
+Two studies from 2023 seem to contradict each other:
+
+- **Self-Refine**: a model that critiques and then corrects its own texts. Over seven tasks, results gained about 20 points on average.
+- **“Large Language Models Cannot Self-Correct Reasoning Yet”**: on reasoning problems, without outside information, models struggled to correct themselves. Sometimes, their answer became **worse**.
+
+One way to reconcile them: everything depends on the critique. Seeing that a text is too cold is easier than writing a good one. Finding the mistake in your own calculation already requires knowing how to do it. These models are old, but the practical lesson still holds: **give the reviewer something the author did not have.**
+
+| Reviewer | What it brings that is new |
+|---|---|
+| Tests that are run | a fact: it works, or it does not |
+| A rule in code | an exact count |
+| A model with a written grid | attention on a single point |
+| A model with the original document | what is needed to check the claims |
+| The same model, “are you sure?” | almost nothing |
+
+## A good remark
+
+| Vague | Useful |
+|---|---|
+| “Improve the text” | “90 words, instead of 60 at most” |
+| “Too complicated” | “‘chiaroscuro’: a child does not know this word” |
+| “6 out of 10” | the list of what is missing to get 10 |
+
+## When to stop?
+
+Two exits are needed: **it is good**, and **that is enough**. The Azure guide recommends planning what happens at the limit: hand over to a person, or return the best version with a warning.
+
+With three versions, there are at most three drafts and three rereadings: six calls. Measure how many texts are accepted at each round. If almost all of them pass at the second, put the most frequent remark **in the first instructions**: you save one round every time.
+
+## Trade-offs
+
+- **Gained**: more consistent quality; written criteria, which can therefore be discussed; the remaining defects are known.
+- **Paid**: up to several times the price and the wait of a single answer.
+- **Hard to show live**: the text is only certain after the rereading. Display the current step rather than a version that is going to change.
+
+## Common pitfalls
+
+- **An endless loop.** The author and the reviewer never agree, and every round is paid for. The limit is in the code.
+- **A reviewer that always finds something.** If you ask it for defects, it gives some. Plan a clear “OK” answer, and check that it does come.
+- **A reviewer that is too kind.** A model can prefer texts written by itself, and long texts. Compare its opinions with those of a person on thirty examples: see <Ref id="evals" />.
+- **Redoing the whole text at each remark.** Give the previous version and ask to change only what is quoted.
+- **Pleasing the reviewer, not the reader.** The text ends up ticking every box and losing its interest. Reread some yourself from time to time.

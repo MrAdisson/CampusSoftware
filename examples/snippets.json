@@ -932,6 +932,19 @@
       "title": "TripPlanner.java",
       "to": "java/core/src/main/java/snippets/orchestrator_workers/TripPlanner.java",
       "prepend": "package snippets.orchestrator_workers;\n\nimport java.time.Duration;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Optional;\nimport java.util.concurrent.Callable;\nimport java.util.concurrent.Executors;\nimport java.util.concurrent.Future;\nimport java.util.concurrent.TimeUnit;"
+    },
+    {
+      "fiche": "ai/agents/evaluator-optimizer",
+      "lang": "python",
+      "title": "refine.py",
+      "to": "python/snippets/evaluator_optimizer/refine.py"
+    },
+    {
+      "fiche": "ai/agents/evaluator-optimizer",
+      "lang": "python",
+      "title": "museum_label.py",
+      "to": "python/snippets/evaluator_optimizer/museum_label.py",
+      "prepend": "from evaluator_optimizer.refine import Model, Reviewer"
     }
   ]
 }

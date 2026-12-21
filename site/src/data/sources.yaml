@@ -4253,3 +4253,20 @@ claude-code-subagents:
   author: Anthropic
   url: https://code.claude.com/docs/en/sub-agents
   type: doc
+aws-agentic-evaluator:
+  title: "Workflow for evaluators and reflect-refine loops (Agentic AI patterns and workflows on AWS)"
+  author: Amazon Web Services
+  url: https://docs.aws.amazon.com/prescriptive-guidance/latest/agentic-ai-patterns/workflow-for-evaluators-and-reflect-refine-loops.html
+  type: doc
+madaan-2023-self-refine:
+  title: "Self-Refine: Iterative Refinement with Self-Feedback"
+  author: Aman Madaan et al.
+  year: 2023
+  url: https://arxiv.org/abs/2303.17651
+  type: article
+huang-2023-self-correct:
+  title: "Large Language Models Cannot Self-Correct Reasoning Yet"
+  author: Jie Huang et al.
+  year: 2023
+  url: https://arxiv.org/abs/2310.01798
+  type: article

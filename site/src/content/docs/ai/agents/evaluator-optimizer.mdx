@@ -1,0 +1,187 @@
+---
+title: Evaluator-Optimizer
+description: "Un premier appel écrit, un second relit et dit précisément ce qui ne va pas. On recommence jusqu'à ce que ce soit bon, ou jusqu'à la limite fixée."
+aka: [Maker-checker, Boucle de critique, Reflection loop]
+tldr: "Un texte est rarement parfait du premier coup. Avec **evaluator-optimizer**, un appel au modèle **écrit**, puis un autre contrôle **relit** et liste les défauts. Le premier corrige, et on recommence. Deux conditions pour que cela marche : des critères clairs, et une critique qui apporte **quelque chose de nouveau** : un test, une règle, un fait. Demander seulement au modèle « es-tu sûr ? » peut dégrader sa réponse. Et il faut toujours une limite : trois versions au plus, puis on garde la meilleure."
+signals:
+  - "Vous relisez chaque réponse et renvoyez toujours le même genre de remarques"
+  - "La deuxième version, après vos remarques, est nettement meilleure que la première"
+  - "La réponse doit respecter plusieurs règles à la fois, et en oublie une"
+useWhen:
+  - "On peut écrire les critères, et dire si un texte les respecte"
+  - "Une remarque précise fait vraiment progresser la réponse"
+  - "La qualité compte plus que l'attente : un texte publié, une traduction, du code"
+avoidWhen:
+  - "La première réponse suffit déjà : chaque tour ajoute deux appels"
+  - "Une règle dans la consigne corrige le problème une fois pour toutes"
+  - "Personne ne sait dire ce qu'est une bonne réponse : le relecteur ne le saura pas non plus"
+contexts: [ai, backend]
+seenIn:
+  - where: Guide des agents d'Anthropic
+    how: "Il cite la traduction littéraire : un second appel repère les nuances que le premier a manquées."
+  - where: Guide d'architecture d'Azure
+    how: "Sous le nom *maker-checker* : l'un propose, l'autre vérifie selon des critères écrits, avec un nombre maximal de tours."
+  - where: LangGraph
+    how: "Sa documentation montre la boucle : la réponse est évaluée, puis refaite avec les remarques, jusqu'à être acceptée."
+related:
+  - { id: prompt-chaining, rel: alternative, note: "chaque étape une seule fois, sans retour en arrière" }
+  - { id: evals, rel: confused-with, note: "là, on note le système avant de le changer ; ici, on corrige cette réponse, tout de suite" }
+  - { id: guardrails, rel: confused-with, note: "là, on bloque ce qui est interdit ; ici, on améliore ce qui est permis" }
+  - { id: retry, rel: confused-with, note: "là, on refait la même demande ; ici, on ajoute ce qui n'allait pas" }
+  - { id: human-in-the-loop, rel: combined-with, note: "quand la limite est atteinte, une personne décide" }
+  - { id: cost-latency, rel: combined-with, note: "trois versions, c'est jusqu'à six appels" }
+sources: [anthropic-effective-agents, azure-agent-patterns, langgraph-workflows, aws-agentic-evaluator, madaan-2023-self-refine, huang-2023-self-correct, llm-judge-paper]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : l'étiquette du musée
+
+Un musée écrit, pour chaque tableau, une étiquette destinée aux enfants de 8 ans. Un modèle les rédige. Il y a trois règles : 60 mots au plus, la date du tableau, et des phrases qu'un enfant comprend.
+
+La première version est jolie, mais elle fait 90 mots et parle de « clair-obscur ». La médiatrice du musée répond : « Trop long, et ce mot est trop difficile. » La version suivante est bonne. Elle fait cela quarante fois par semaine.
+
+## L'idée : écrire, relire, corriger
+
+```mermaid
+flowchart LR
+  D[Demande] --> E[Écrire]
+  E --> R{Relire}
+  R -->|remarques<br/>précises| E
+  R -->|rien à dire| F[Publier]
+  R -->|limite<br/>atteinte| H[Garder la meilleure,<br/>prévenir une personne]
+```
+
+<div class="pseudo">
+
+Comme un auteur et son éditrice
+
+```pseudo
+répéter, au plus 3 fois :
+    texte = écrire, avec la version d'avant et les remarques
+    remarques = d'abord les contrôles du code,
+                puis, s'ils passent, l'avis d'un modèle
+    s'il n'y a pas de remarque → terminé
+
+sinon → rendre la MEILLEURE version, avec ses défauts connus
+```
+
+</div>
+
+Le relecteur n'est pas forcément un modèle. Compter des mots ou chercher une date, du code le fait mieux, tout de suite et sans frais. Gardez le modèle pour ce que le code ne sait pas juger : « Un enfant comprend-il cette phrase ? »
+
+## Le code
+
+```python title="refine.py"
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+
+Model = Callable[[str], str]
+Writer = Callable[[str, Sequence[str]], str]  # version d'avant, remarques → nouvelle version
+Reviewer = Callable[[str], list[str]]  # texte → remarques ; aucune : c'est bon
+
+
+@dataclass(frozen=True)
+class Draft:
+    text: str
+    passed: int  # combien de relecteurs l'ont acceptée
+    problems: tuple[str, ...]
+
+    @property
+    def quality(self) -> tuple[int, int]:
+        return self.passed, -len(self.problems)
+
+
+def refine(write: Writer, reviewers: Sequence[Reviewer], max_drafts: int = 3) -> Draft:
+    """Les relecteurs vont du moins cher au plus cher. Rend la meilleure version, pas la dernière."""
+    best = last = review(write("", ()), reviewers)
+    for _ in range(max_drafts - 1):
+        if not last.problems:
+            break
+        last = review(write(last.text, last.problems), reviewers)
+        best = max(last, best, key=lambda draft: draft.quality)
+    return best
+
+
+def review(text: str, reviewers: Sequence[Reviewer]) -> Draft:
+    for passed, reviewer in enumerate(reviewers):
+        if problems := reviewer(text):
+            return Draft(text, passed, tuple(problems))  # inutile de payer les suivants
+    return Draft(text, len(reviewers), ())
+```
+
+Et les deux relecteurs du musée, l'un en code, l'autre avec un modèle :
+
+```python title="museum_label.py"
+def check_rules(max_words: int, date: str) -> Reviewer:
+    def check(text: str) -> list[str]:
+        problems = []
+        if (count := len(text.split())) > max_words:
+            problems.append(f"{count} mots, au lieu de {max_words} au plus")
+        if date not in text:
+            problems.append(f"la date manque : {date}")
+        return problems
+
+    return check
+
+
+def ask_critic(ask: Model) -> Reviewer:
+    def check(text: str) -> list[str]:
+        answer = ask(
+            "Tu relis une étiquette de musée pour des enfants de 8 ans.\n"
+            "Une ligne par phrase difficile : la phrase, puis ce qui gêne.\n"
+            "Si tout est clair, réponds seulement OK.\n"
+            f"<texte>{text}</texte>"
+        )
+        lines = [line.strip() for line in answer.splitlines() if line.strip()]
+        return [] if lines == ["OK"] else lines or ["le relecteur n'a rien répondu"]
+
+    return check
+```
+
+- **La meilleure version, pas la dernière.** Corriger un défaut peut en créer un autre. La troisième version peut être moins bonne que la deuxième.
+- **Les défauts restants voyagent avec le texte.** L'écran peut afficher « à relire : la date manque ».
+
+## « Es-tu sûr ? » ne suffit pas
+
+Deux études de 2023 semblent se contredire :
+
+- **Self-Refine** : un modèle qui critique puis corrige ses propres textes. Sur sept tâches, les résultats gagnaient environ 20 points en moyenne.
+- **« Les LLM ne savent pas encore corriger leur raisonnement »** : sur des problèmes de raisonnement, sans information extérieure, les modèles avaient du mal à se corriger. Parfois, leur réponse devenait **moins bonne**.
+
+Une façon de les accorder : tout dépend de la critique. Voir qu'un texte est trop froid est plus facile que d'en écrire un bon. Trouver l'erreur dans son propre calcul demande déjà de savoir le faire. Ces modèles sont anciens, mais la leçon pratique reste valable : **donnez au relecteur quelque chose que l'auteur n'avait pas.**
+
+| Relecteur | Ce qu'il apporte de nouveau |
+|---|---|
+| Des tests qu'on exécute | un fait : ça marche, ou non |
+| Une règle en code | un compte exact |
+| Un modèle avec une grille écrite | une attention sur un seul point |
+| Un modèle avec le document d'origine | de quoi vérifier les affirmations |
+| Le même modèle, « es-tu sûr ? » | presque rien |
+
+## Une bonne remarque
+
+| Vague | Utile |
+|---|---|
+| « Améliore le texte » | « 90 mots, au lieu de 60 au plus » |
+| « Trop compliqué » | « “clair-obscur” : un enfant ne connaît pas ce mot » |
+| « 6 sur 10 » | la liste de ce qui manque pour avoir 10 |
+
+## Quand s'arrêter ?
+
+Il faut deux sorties : **c'est bon**, et **c'est assez**. Le guide d'Azure conseille de prévoir ce qui se passe à la limite : passer à une personne, ou rendre la meilleure version avec un avertissement.
+
+Avec trois versions, on fait au plus trois écritures et trois relectures : six appels. Mesurez combien de textes sont acceptés à chaque tour. Si presque tous passent au deuxième, mettez la remarque la plus fréquente **dans la première consigne** : vous économisez un tour à chaque fois.
+
+## Compromis
+
+- **Gagné** : une qualité plus régulière ; des critères écrits, donc discutables ; les défauts restants sont connus.
+- **Payé** : jusqu'à plusieurs fois le prix et l'attente d'une seule réponse.
+- **Difficile à montrer en direct** : le texte n'est sûr qu'après la relecture. Affichez l'étape en cours plutôt qu'une version qui va changer.
+
+## Pièges courants
+
+- **Une boucle sans fin.** L'auteur et le relecteur ne sont jamais d'accord, et chaque tour se paie. La limite est dans le code.
+- **Un relecteur qui trouve toujours quelque chose.** Si on lui demande des défauts, il en donne. Prévoyez une réponse « OK » claire, et vérifiez qu'elle arrive.
+- **Un relecteur trop gentil.** Un modèle peut préférer les textes écrits par lui-même, et les textes longs. Comparez ses avis à ceux d'une personne sur trente exemples : voir <Ref id="evals" />.
+- **Refaire tout le texte à chaque remarque.** Donnez la version d'avant et demandez de ne changer que ce qui est cité.
+- **Plaire au relecteur, pas au lecteur.** Le texte finit par cocher toutes les cases et perdre son intérêt. Relisez-en vous-même de temps en temps.
