@@ -945,6 +945,12 @@
       "title": "museum_label.py",
       "to": "python/snippets/evaluator_optimizer/museum_label.py",
       "prepend": "from evaluator_optimizer.refine import Model, Reviewer"
+    },
+    {
+      "fiche": "ai/architecture/model-routing",
+      "lang": "rust",
+      "title": "receipts.rs",
+      "to": "rust/src/snippets/receipts.rs"
     }
   ]
 }

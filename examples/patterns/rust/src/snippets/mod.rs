@@ -13,6 +13,7 @@ pub mod exhaustive_checks;
 pub mod from_into_effort;
 pub mod from_into_import;
 pub mod newtype;
+pub mod receipts;
 pub mod repository;
 pub mod reranking;
 pub mod result_type;

@@ -4270,3 +4270,41 @@ huang-2023-self-correct:
   year: 2023
   url: https://arxiv.org/abs/2310.01798
   type: article
+chen-2023-frugalgpt:
+  title: "FrugalGPT: How to Use Large Language Models While Reducing Cost and Improving Performance"
+  author: Lingjiao Chen, Matei Zaharia, James Zou
+  year: 2023
+  url: https://arxiv.org/abs/2305.05176
+  type: article
+ong-2024-routellm:
+  title: "RouteLLM: Learning to Route LLMs with Preference Data"
+  author: Isaac Ong et al.
+  year: 2024
+  url: https://arxiv.org/abs/2406.18665
+  type: article
+lmsys-routellm:
+  title: "RouteLLM: An Open-Source Framework for Cost-Effective LLM Routing"
+  author: Isaac Ong et al. (LMSYS)
+  year: 2024
+  url: https://www.lmsys.org/blog/2024-07-01-routellm/
+  type: article
+foundry-model-router:
+  title: "What is model router in Microsoft Foundry?"
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-router
+  type: doc
+bedrock-prompt-routing:
+  title: "Understanding intelligent prompt routing in Amazon Bedrock"
+  author: Amazon Web Services
+  url: https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-routing.html
+  type: doc
+openrouter-auto:
+  title: "Auto Router"
+  author: OpenRouter
+  url: https://openrouter.ai/docs/guides/routing/routers/auto-router
+  type: doc
+claude-choosing-model:
+  title: "Choosing the right model (Claude)"
+  author: Anthropic
+  url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
+  type: doc

@@ -1,0 +1,169 @@
+---
+title: Model Routing
+description: "Envoyer chaque demande au modèle le moins cher qui la réussit : un petit pour le facile, un grand pour le difficile."
+aka: [Routage de modèles, Cascade de modèles, Model cascade]
+tldr: "Chez un même fournisseur, un grand modèle peut coûter vingt fois plus cher qu'un petit. Or toutes les demandes ne sont pas difficiles. **Model routing** choisit le modèle selon la demande. Il y a deux façons. **Choisir avant** : une règle ou un petit classifieur devine la difficulté. **Essayer, puis monter**, la *cascade* : le petit modèle répond, un contrôle vérifie, et le grand ne prend que ce qui a échoué. La cascade est très efficace quand on sait **vérifier** la réponse. Sinon, on ne fait que deviner, et il faut mesurer."
+signals:
+  - "Le grand modèle passe ses journées à classer des courriels"
+  - "Un petit modèle réussit neuf cas sur dix, mais les échecs empêchent de l'adopter"
+  - "La facture augmente avec le nombre de demandes, pas avec leur difficulté"
+useWhen:
+  - "Le volume est assez grand pour que l'écart de prix compte"
+  - "Les demandes sont de difficulté très inégale"
+  - "Vous avez des exemples notés, pour vérifier que la qualité ne baisse pas"
+avoidWhen:
+  - "Un petit modèle réussit déjà presque tout : utilisez-le partout"
+  - "Vous n'avez pas encore de mesure de qualité : vous économiseriez sans voir ce que vous perdez ([[evals]])"
+  - "Un réglage plus simple suffit : une consigne plus courte, ou moins d'effort demandé au modèle ([[cost-latency]])"
+contexts: [ai, backend]
+seenIn:
+  - where: Model router de Microsoft Foundry
+    how: "On appelle un seul nom. Un modèle entraîné juge la difficulté et choisit parmi une quarantaine de modèles."
+  - where: Amazon Bedrock
+    how: "Son *intelligent prompt routing* choisit entre les modèles d'une même famille, en prédisant la qualité de chaque réponse."
+  - where: OpenRouter
+    how: "Le modèle `openrouter/auto` note la demande, puis choisit un modèle et un niveau d'effort."
+related:
+  - { id: routing-workflow, rel: confused-with, note: "là, on choisit quel traitement suivre ; ici, quel modèle répond" }
+  - { id: cost-latency, rel: part-of, note: "une des façons de réduire la facture, après les plus simples" }
+  - { id: llm-gateway, rel: combined-with, note: "l'endroit où ranger cette règle, une seule fois pour toutes les équipes" }
+  - { id: fallback, rel: confused-with, note: "là, on change de modèle parce qu'il est en panne ; ici, parce que sa réponse ne suffit pas" }
+  - { id: prompt-caching, rel: combined-with, note: "changer de modèle en pleine conversation fait perdre le cache" }
+  - { id: evals, rel: combined-with, note: "savoir quelles demandes le petit modèle réussit" }
+sources: [chen-2023-frugalgpt, ong-2024-routellm, lmsys-routellm, foundry-model-router, bedrock-prompt-routing, openrouter-auto, claude-choosing-model, anthropic-pricing, anthropic-effective-agents]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : les tickets de caisse
+
+Une application de notes de frais lit des photos de tickets. Un grand modèle les lit très bien, mais il y a 100 000 tickets par mois. Un petit modèle coûte vingt fois moins cher et lit bien les tickets nets. Sur les tickets froissés, il se trompe.
+
+L'équipe hésite entre payer trop et se tromper trop. Mais un ticket a une qualité rare : **on peut vérifier la lecture**. La somme des lignes doit être égale au total.
+
+## L'idée : le petit d'abord, le grand si besoin
+
+```mermaid
+flowchart LR
+  T[Ticket] --> S[Petit modèle]
+  S --> C{Somme des lignes<br/>= total ?}
+  C -->|oui| OK[Accepter]
+  C -->|non| L[Grand modèle]
+  L --> C2{Somme<br/>= total ?}
+  C2 -->|oui| OK
+  C2 -->|non| P[Une personne]
+```
+
+<div class="pseudo">
+
+Comme à l'hôpital : l'infirmier d'abord, le chirurgien si c'est grave
+
+```pseudo
+pour chaque modèle, du moins cher au plus cher :
+    réponse = demander au modèle
+    si la réponse passe le contrôle → la rendre, et noter quel modèle
+
+aucun n'a réussi → une personne
+```
+
+</div>
+
+## Le code
+
+```rust title="receipts.rs"
+#[derive(Debug, Clone, PartialEq)]
+pub struct Receipt {
+    pub lines: Vec<u32>, // en centimes
+    pub total: u32,
+}
+
+impl Receipt {
+    /// Le contrôle ne demande rien à un modèle : c'est ce qui rend la cascade sûre.
+    pub fn is_consistent(&self) -> bool {
+        !self.lines.is_empty()
+            && self.lines.iter().map(|&line| u64::from(line)).sum::<u64>() == u64::from(self.total)
+    }
+}
+
+pub trait Reader {
+    /// `None` : le modèle est en panne, ou sa réponse n'est pas lisible.
+    fn read(&self, photo: &[u8]) -> Option<Receipt>;
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Outcome {
+    /// `level` : 0 pour le modèle le moins cher. À compter, chaque jour.
+    Read {
+        receipt: Receipt,
+        level: usize,
+    },
+    NeedsPerson,
+}
+
+/// `readers` : du moins cher au plus cher.
+pub fn read_receipt(photo: &[u8], readers: &[&dyn Reader]) -> Outcome {
+    for (level, reader) in readers.iter().enumerate() {
+        if let Some(receipt) = reader.read(photo).filter(Receipt::is_consistent) {
+            return Outcome::Read { receipt, level };
+        }
+    }
+    Outcome::NeedsPerson
+}
+```
+
+Le champ `level` est le plus important à suivre. Si la part de tickets qui montent au grand modèle passe de 20 % à 60 %, quelque chose a changé : une nouvelle caisse, une nouvelle version du modèle.
+
+## Combien gagne-t-on ?
+
+L'écart de prix est réel : chez Anthropic, en décembre 2026, un token coûte 20 fois plus cher avec Sonnet 5.5 qu'avec Haiku 5.5, et 40 fois plus avec Opus 5.5. Prenons un petit modèle à 1 centime et un grand à 20 centimes par demande, pour 100 demandes.
+
+| Part qui monte au grand | Coût de la cascade | Tout au grand modèle |
+|---|---|---|
+| 10 % | 100 + 200 = **300** | 2 000 |
+| 25 % | 100 + 500 = **600** | 2 000 |
+| 60 % | 100 + 1 200 = **1 300** | 2 000 |
+| 95 % | 100 + 1 900 = **2 000** | 2 000 |
+
+On paie toujours le petit, plus le grand quand il échoue. Si le grand ne coûte que quatre fois plus, la cascade ne rapporte plus rien dès que 75 % des demandes montent. Et une demande difficile **attend deux fois** : le petit, puis le grand.
+
+## Quatre façons de choisir
+
+Elles sont rangées de la plus simple à la plus complexe.
+
+| Façon | Qui décide | Bien pour | Limite |
+|---|---|---|---|
+| Par tâche | vous, dans la configuration | trier avec un petit modèle, rédiger un contrat avec un grand | ne voit pas la difficulté de chaque demande |
+| Par règle | du code : longueur, langue, type de document | des cas faciles à reconnaître | des règles à entretenir |
+| Cascade | un contrôle, après la réponse | ce qui se vérifie : un calcul, un format, des tests | une double attente pour le difficile |
+| Par prédiction | un modèle entraîné, avant la réponse | des demandes variées, impossibles à vérifier | il se trompe parfois, et on ne le voit pas |
+
+**Commencez par la première.** Elle ne demande aucun code au moment de l'appel : chaque tâche a son modèle, dans un fichier.
+
+Et avant même de changer de modèle, essayez son réglage d'effort, s'il en a un. La documentation de Claude dit que régler l'effort marche souvent mieux que changer de modèle.
+
+## Les routeurs prêts à l'emploi
+
+Microsoft, Amazon et OpenRouter en proposent. Leurs propres documentations donnent des limites utiles à connaître :
+
+- celui d'Amazon Bedrock n'est optimisé que pour des demandes **en anglais**, et ne tient pas compte de vos propres mesures ;
+- avec celui de Microsoft, la taille de texte acceptée à coup sûr est celle du **plus petit** modèle de la liste ;
+- les modèles proposés changent. La réponse à une même question peut donc changer aussi.
+
+## Est-ce que ça marche ?
+
+RouteLLM, un travail de recherche de 2024, choisissait entre un modèle cher et un modèle peu cher. En gardant 95 % de la qualité du grand, l'économie était de plus de 85 % sur un jeu de questions, mais de **35 % seulement** sur un autre, fait de problèmes de calcul. FrugalGPT, en 2023, annonçait jusqu'à 98 % avec une cascade.
+
+Retenez surtout l'écart entre ces chiffres. Le gain dépend de **vos** demandes. Prenez-en deux cents, faites-les passer dans les deux modèles, et comptez combien le petit en réussit : voir <Ref id="evals" />.
+
+## Compromis
+
+- **Gagné** : une facture plus basse, et des réponses plus rapides pour le facile.
+- **Payé** : deux modèles à tester au lieu d'un, à chaque changement de consigne ou de version.
+- **Un comportement moins régulier** : deux demandes proches peuvent recevoir deux styles différents.
+
+## Pièges courants
+
+- **Regarder le prix sans la qualité.** La facture baisse tout de suite. Les clients mécontents se voient bien plus tard.
+- **Demander au petit modèle s'il est sûr de lui.** Ce n'est pas un contrôle. Vérifiez sur vos exemples si sa confiance a un rapport avec la réalité avant de vous y fier.
+- **Changer de modèle au milieu d'une conversation.** Le nouveau modèle doit tout relire au prix fort, car le cache du premier ne lui sert pas : voir <Ref id="prompt-caching" />. Choisissez au début, puis gardez.
+- **Garder la même consigne pour les deux.** Un petit modèle a parfois besoin d'exemples ou d'étapes plus courtes. Testez chaque paire consigne et modèle.
+- **Économiser au mauvais endroit.** Pour dix demandes par jour, le temps passé à construire tout cela coûte plus que le grand modèle.

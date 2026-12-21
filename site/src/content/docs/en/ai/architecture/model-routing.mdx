@@ -1,0 +1,168 @@
+---
+title: Model Routing
+description: "Send each request to the cheapest model that succeeds at it: a small one for the easy ones, a large one for the hard ones."
+aka: [Model cascade, LLM routing]
+tldr: "With a single provider, a large model can cost twenty times more than a small one. Yet not all requests are hard. **Model routing** chooses the model according to the request. There are two ways. **Choose beforehand**: a rule or a small classifier guesses the difficulty. **Try, then move up**, the *cascade*: the small model answers, a check verifies, and the large one only takes what failed. The cascade is very effective when you can **verify** the answer. Otherwise you are only guessing, and you must measure."
+signals:
+  - "The large model spends its days sorting emails"
+  - "A small model succeeds nine times out of ten, but its failures prevent you from adopting it"
+  - "The bill grows with the number of requests, not with their difficulty"
+useWhen:
+  - "The volume is large enough for the price gap to matter"
+  - "The requests vary greatly in difficulty"
+  - "You have scored examples, to check that quality does not drop"
+avoidWhen:
+  - "A small model already succeeds at almost everything: use it everywhere"
+  - "You have no quality measurement yet: you would save money without seeing what you lose ([[evals]])"
+  - "A simpler setting is enough: shorter instructions, or less effort asked of the model ([[cost-latency]])"
+seenIn:
+  - where: Model router in Microsoft Foundry
+    how: "You call a single name. A trained model judges the difficulty and chooses among some forty models."
+  - where: Amazon Bedrock
+    how: "Its *intelligent prompt routing* chooses between the models of one family, by predicting the quality of each answer."
+  - where: OpenRouter
+    how: "The `openrouter/auto` model rates the request, then chooses a model and an effort level."
+notes:
+  routing-workflow: "there, you choose which process to follow; here, which model answers"
+  cost-latency: "one of the ways to reduce the bill, after the simplest ones"
+  llm-gateway: "the place to keep this rule, once for all the teams"
+  fallback: "there, the model is changed because it is down; here, because its answer is not good enough"
+  prompt-caching: "changing model in the middle of a conversation loses the cache"
+  evals: "know which requests the small model succeeds at"
+translationOf: "75a94b8a74f6"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: till receipts
+
+An expenses application reads photos of receipts. A large model reads them very well, but there are 100,000 receipts a month. A small model costs twenty times less and reads clean receipts well. On crumpled receipts, it makes mistakes.
+
+The team hesitates between paying too much and being wrong too often. But a receipt has a rare quality: **the reading can be verified**. The sum of the lines must equal the total.
+
+## The idea: the small one first, the large one if needed
+
+```mermaid
+flowchart LR
+  T[Receipt] --> S[Small model]
+  S --> C{Sum of lines<br/>= total?}
+  C -->|yes| OK[Accept]
+  C -->|no| L[Large model]
+  L --> C2{Sum<br/>= total?}
+  C2 -->|yes| OK
+  C2 -->|no| P[A person]
+```
+
+<div class="pseudo">
+
+Like in a hospital: the nurse first, the surgeon if it is serious
+
+```pseudo
+for each model, from cheapest to dearest:
+    answer = ask the model
+    if the answer passes the check → return it, and record which model
+
+none succeeded → a person
+```
+
+</div>
+
+## The code
+
+```rust title="receipts.rs"
+#[derive(Debug, Clone, PartialEq)]
+pub struct Receipt {
+    pub lines: Vec<u32>, // in cents
+    pub total: u32,
+}
+
+impl Receipt {
+    /// The check asks nothing of a model: that is what makes the cascade safe.
+    pub fn is_consistent(&self) -> bool {
+        !self.lines.is_empty()
+            && self.lines.iter().map(|&line| u64::from(line)).sum::<u64>() == u64::from(self.total)
+    }
+}
+
+pub trait Reader {
+    /// `None`: the model is down, or its answer cannot be read.
+    fn read(&self, photo: &[u8]) -> Option<Receipt>;
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Outcome {
+    /// `level`: 0 for the cheapest model. Count it, every day.
+    Read {
+        receipt: Receipt,
+        level: usize,
+    },
+    NeedsPerson,
+}
+
+/// `readers`: from cheapest to dearest.
+pub fn read_receipt(photo: &[u8], readers: &[&dyn Reader]) -> Outcome {
+    for (level, reader) in readers.iter().enumerate() {
+        if let Some(receipt) = reader.read(photo).filter(Receipt::is_consistent) {
+            return Outcome::Read { receipt, level };
+        }
+    }
+    Outcome::NeedsPerson
+}
+```
+
+The `level` field is the most important one to follow. If the share of receipts that move up to the large model goes from 20% to 60%, something has changed: a new till, a new version of the model.
+
+## How much do you gain?
+
+The price gap is real: at Anthropic, in December 2026, a token costs 20 times more with Sonnet 5.5 than with Haiku 5.5, and 40 times more with Opus 5.5. Take a small model at 1 cent and a large one at 20 cents per request, for 100 requests.
+
+| Share moving up to the large one | Cost of the cascade | Everything on the large model |
+|---|---|---|
+| 10% | 100 + 200 = **300** | 2,000 |
+| 25% | 100 + 500 = **600** | 2,000 |
+| 60% | 100 + 1,200 = **1,300** | 2,000 |
+| 95% | 100 + 1,900 = **2,000** | 2,000 |
+
+You always pay for the small one, plus the large one when it fails. If the large one only costs four times more, the cascade brings nothing as soon as 75% of requests move up. And a hard request **waits twice**: for the small one, then the large one.
+
+## Four ways to choose
+
+They are ordered from the simplest to the most complex.
+
+| Way | Who decides | Good for | Limit |
+|---|---|---|---|
+| By task | you, in the configuration | sorting with a small model, drafting a contract with a large one | does not see how hard each request is |
+| By rule | code: length, language, type of document | cases that are easy to recognise | rules to maintain |
+| Cascade | a check, after the answer | what can be verified: a calculation, a format, tests | a double wait for the hard ones |
+| By prediction | a trained model, before the answer | varied requests, impossible to verify | it is sometimes wrong, and you do not see it |
+
+**Start with the first.** It needs no code at the time of the call: each task has its model, in a file.
+
+And before even changing models, try its effort setting, if it has one. Claude's documentation says that tuning effort often works better than switching models.
+
+## Ready-made routers
+
+Microsoft, Amazon and OpenRouter offer some. Their own documentation gives limits worth knowing:
+
+- the one from Amazon Bedrock is only optimised for requests **in English**, and does not take your own measurements into account;
+- with the one from Microsoft, the size of text that is certain to be accepted is that of the **smallest** model in the list;
+- the models on offer change. So the answer to the same question can change too.
+
+## Does it work?
+
+RouteLLM, a piece of research from 2024, chose between an expensive model and a cheap one. While keeping 95% of the large one's quality, the saving was over 85% on one set of questions, but **only 35%** on another, made of arithmetic problems. FrugalGPT, in 2023, announced up to 98% with a cascade.
+
+Above all, remember the gap between these figures. The gain depends on **your** requests. Take two hundred of them, run them through both models, and count how many the small one succeeds at: see <Ref id="evals" />.
+
+## Trade-offs
+
+- **Gained**: a lower bill, and faster answers for the easy ones.
+- **Paid**: two models to test instead of one, at every change of instructions or version.
+- **Less consistent behaviour**: two similar requests can receive two different styles.
+
+## Common pitfalls
+
+- **Looking at the price without the quality.** The bill goes down at once. Unhappy customers only show much later.
+- **Asking the small model whether it is sure of itself.** That is not a check. Verify on your examples whether its confidence has anything to do with reality before relying on it.
+- **Changing models in the middle of a conversation.** The new model has to read everything again at full price, because the first one's cache is of no use to it: see <Ref id="prompt-caching" />. Choose at the start, then keep it.
+- **Keeping the same instructions for both.** A small model sometimes needs examples or shorter steps. Test each pair of instructions and model.
+- **Saving in the wrong place.** For ten requests a day, the time spent building all this costs more than the large model.

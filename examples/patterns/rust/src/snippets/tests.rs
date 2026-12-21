@@ -369,3 +369,59 @@ mod reranking {
         assert!(!best_passages(&Fixed(vec![0.9]), "?", passages(3), 0.3, 2).reranked);
     }
 }
+
+mod receipts {
+    use crate::snippets::receipts::*;
+    use std::cell::Cell;
+
+    /// Always gives the same answer, and counts how often it is asked.
+    struct Fake(Option<Receipt>, Cell<u32>);
+    impl Reader for Fake {
+        fn read(&self, _: &[u8]) -> Option<Receipt> {
+            self.1.set(self.1.get() + 1);
+            self.0.clone()
+        }
+    }
+    fn answers(lines: &[u32], total: u32) -> Fake {
+        let lines = lines.to_vec();
+        Fake(Some(Receipt { lines, total }), Cell::new(0))
+    }
+    fn level(outcome: Outcome) -> Option<usize> {
+        match outcome {
+            Outcome::Read { level, .. } => Some(level),
+            Outcome::NeedsPerson => None,
+        }
+    }
+
+    #[test]
+    fn the_large_model_is_not_asked_when_the_small_one_is_right() {
+        let (small, large) = (answers(&[250, 400], 650), answers(&[250, 400], 650));
+        assert_eq!(level(read_receipt(b"", &[&small, &large])), Some(0));
+        assert_eq!(large.1.get(), 0);
+    }
+
+    #[test]
+    fn a_wrong_sum_or_a_failure_goes_up_one_level() {
+        let large = answers(&[250, 400], 650);
+        for small in [answers(&[250, 40], 650), Fake(None, Cell::new(0))] {
+            assert_eq!(level(read_receipt(b"", &[&small, &large])), Some(1));
+        }
+    }
+
+    #[test]
+    fn nobody_is_right_so_a_person_reads_it() {
+        let empty = answers(&[], 0); // an empty reading must not pass as consistent
+        let huge = answers(&[u32::MAX, 1], 0); // nor a sum that overflows
+        assert_eq!(read_receipt(b"", &[&empty, &huge]), Outcome::NeedsPerson);
+        assert_eq!(read_receipt(b"", &[]), Outcome::NeedsPerson);
+    }
+
+    #[test]
+    fn the_table_of_the_page_is_right() {
+        let cascade = |small: u32, large: u32, going_up: u32| 100 * small + going_up * large;
+        for (going_up, cents) in [(10, 300), (25, 600), (60, 1_300), (95, 2_000)] {
+            assert_eq!(cascade(1, 20, going_up), cents);
+        }
+        assert_eq!(cascade(1, 4, 75), 100 * 4); // four times dearer: nothing left to gain
+    }
+}

@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 142 / 275 | `██████████░░░░░░░░░░` 52 % |
-| **Terminées (FR + EN, relues)** | 47 / 275 | `███░░░░░░░░░░░░░░░░░` 17 % |
+| **Écrites en français** | 143 / 275 | `██████████░░░░░░░░░░` 52 % |
+| **Terminées (FR + EN, relues)** | 48 / 275 | `███░░░░░░░░░░░░░░░░░` 17 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -18,7 +18,7 @@
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 44 | 47 | 10 |
 | 4 · Interface et UX | 41 | 40 | 0 | 1 |
-| 5 · Applications IA | 21 | 4 | 0 | 17 |
+| 5 · Applications IA | 21 | 3 | 0 | 18 |
 | 6 · Décider et documenter | 6 | 2 | 1 | 3 |
 
 ## À traduire et à relire (95)
@@ -135,7 +135,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (133)
+## À écrire (132)
 
 ### Essentiel (22)
 
@@ -162,15 +162,15 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Gestalt Principles · Interface et UX › Lois et perception · cité par 0
 - [ ] Jakob's Law · Interface et UX › Lois et perception · cité par 0
 
-### Courant (77)
+### Courant (76)
 
 - [ ] Sealed Interfaces · Code › Idiomes Java · cité par 4
-- [ ] Model Routing · Applications IA › Architecture d'une app LLM · cité par 3
+- [ ] Prompt & Semantic Caching · Applications IA › Architecture d'une app LLM · cité par 3
 - [ ] Lazy Load · Code › Enterprise (PoEAA) · cité par 3
 - [ ] In-Process Event Bus · Code › Modernes et transverses · cité par 3
 - [ ] Event-Carried State Transfer · Système › Données · cité par 3
+- [ ] Fallback · Système › Résilience · cité par 3
 - [ ] Zero Trust · Système › Sécurité · cité par 3
-- [ ] Prompt & Semantic Caching · Applications IA › Architecture d'une app LLM · cité par 2
 - [ ] Money · Code › Enterprise (PoEAA) · cité par 2
 - [ ] Fluent Interface · Code › Modernes et transverses · cité par 2
 - [ ] Lazy Initialization · Code › Modernes et transverses · cité par 2
@@ -181,7 +181,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Compensating Transaction · Système › Données · cité par 2
 - [ ] Canary Release · Système › Déploiement et exploitation · cité par 2
 - [ ] Bulkhead · Système › Résilience · cité par 2
-- [ ] Fallback · Système › Résilience · cité par 2
 - [ ] Pipes & Filters · Système › Styles d'architecture système · cité par 2
 - [ ] Service-Based Architecture · Système › Styles d'architecture système · cité par 2
 - [ ] Long-Running LLM Jobs · Applications IA › Architecture d'une app LLM · cité par 1
@@ -282,7 +281,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (47)
+## Terminées (48)
 
 - [x] [Autonomous Agents](../site/src/content/docs/ai/agents/agents.mdx)
 - [x] [Evaluator-Optimizer](../site/src/content/docs/ai/agents/evaluator-optimizer.mdx)
@@ -294,6 +293,7 @@ Relire **avant** de traduire, avec ces questions :
 - [x] [Cost & Latency Management](../site/src/content/docs/ai/architecture/cost-latency.mdx)
 - [x] [LLM Gateway](../site/src/content/docs/ai/architecture/llm-gateway.mdx)
 - [x] [LLM Observability](../site/src/content/docs/ai/architecture/llm-observability.mdx)
+- [x] [Model Routing](../site/src/content/docs/ai/architecture/model-routing.mdx)
 - [x] [Evals (offline & online)](../site/src/content/docs/ai/quality/evals.mdx)
 - [x] [Guardrails](../site/src/content/docs/ai/quality/guardrails.mdx)
 - [x] [Human-in-the-Loop](../site/src/content/docs/ai/quality/human-in-the-loop.mdx)
