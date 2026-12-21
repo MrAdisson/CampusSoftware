@@ -2,6 +2,7 @@
 //! Ces fichiers sont générés : on corrige la fiche, puis on régénère.
 
 pub mod aggregate;
+pub mod chat_cost;
 pub mod dependency_injection;
 pub mod discriminated_unions;
 pub mod domain_event;

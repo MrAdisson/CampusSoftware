@@ -1,0 +1,187 @@
+---
+title: Cost & Latency Management
+description: "Savoir où partent l'argent et le temps d'une application qui utilise un modèle, puis agir dans le bon ordre, sans perdre en qualité."
+aka: [Maîtrise du coût et de la latence, LLM FinOps]
+tldr: "Un LLM, un grand modèle de langage, se paie au **token**, un morceau de mot : tant pour les tokens lus, plus cher pour les tokens écrits. La **latence** est le temps d'attente. Les deux ont souvent la même cause : trop de texte et trop d'appels. L'ordre qui marche : **mesurer**, supprimer les appels inutiles, raccourcir ce qui est écrit, réutiliser ce qui a déjà été lu, et seulement ensuite essayer un modèle plus petit. À chaque étape, vérifier que les réponses restent bonnes."
+signals:
+  - "Le coût par conversation monte, alors que rien n'a changé dans le code"
+  - "Les longues discussions coûtent beaucoup plus cher que les courtes"
+  - "Les gens attendent huit secondes devant un écran vide"
+  - "Le plus gros modèle est utilisé partout, même pour ranger un message dans une case"
+useWhen:
+  - "L'application marche, ses réponses sont bonnes, et l'usage grandit"
+  - "Vous devez donner un prix ou un budget avant de lancer"
+  - "Une attente fait abandonner les gens"
+avoidWhen:
+  - "Les réponses ne sont pas encore bonnes : réglez d'abord la qualité, avec un modèle capable"
+  - "La dépense est de quelques euros par mois : votre temps coûte plus cher"
+contexts: [ai, backend]
+seenIn:
+  - where: Batch API, chez Anthropic et OpenAI
+    how: "Moitié prix pour les demandes qui peuvent attendre : le traitement se fait dans les 24 heures."
+  - where: Prompt caching, chez Anthropic et OpenAI
+    how: "Le début d'une consigne déjà envoyée est relu à prix réduit, et plus vite."
+  - where: Fast mode, chez Anthropic et OpenAI
+    how: "Le contraire : le même modèle, plus rapide, à un prix plus élevé."
+related:
+  - { id: llm-observability, rel: combined-with, note: "les mesures d'abord : quelle étape prend le temps, laquelle prend l'argent" }
+  - { id: evals, rel: combined-with, note: "la preuve qu'une économie n'a pas abîmé les réponses" }
+  - { id: prompt-caching, rel: combined-with, note: "ne pas repayer le même début de consigne" }
+  - { id: model-routing, rel: combined-with, note: "un petit modèle pour le facile, un grand pour le difficile" }
+  - { id: streaming-responses, rel: combined-with, note: "afficher la réponse pendant qu'elle s'écrit" }
+  - { id: async-llm-jobs, rel: combined-with, note: "pour ce qui peut attendre une heure ou une nuit" }
+  - { id: llm-gateway, rel: combined-with, note: "l'endroit où poser les budgets" }
+  - { id: cache-aside, rel: combined-with, note: "la même question, la même réponse : ne pas rappeler le modèle" }
+sources: [openai-latency, openai-cost, anthropic-reduce-latency, anthropic-pricing, anthropic-prompt-caching, openai-prompt-caching, anthropic-batch, nng-response-times, owasp-unbounded-consumption]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : les courgettes
+
+Une application de cuisine a un assistant. « Que faire avec trois courgettes ? » Puis : « sans four », « pour quatre », « et les enfants n'aiment pas l'ail »… Certaines discussions font quarante messages.
+
+Un mois plus tard, deux plaintes. La comptable : la facture est bien plus haute que prévu. Les gens : la réponse met une éternité à s'afficher. L'équipe pense à changer de modèle. Mais personne n'a regardé où vont l'argent et le temps.
+
+## Où va le temps
+
+```mermaid
+flowchart LR
+  A["Chercher<br/>les recettes<br/>0,3 s"] --> B["Lire la consigne,<br/>jusqu'au premier mot<br/>0,9 s"] --> C["Écrire<br/>400 mots<br/>6 s"]
+```
+
+Ces durées sont un exemple : mesurez les vôtres. Elles montrent deux attentes différentes :
+
+- **Le temps jusqu'au premier mot** (*time to first token*). Il grandit surtout avec ce que le modèle doit lire et n'a pas déjà en cache, et avec sa réflexion avant de répondre.
+- **Le temps jusqu'à la fin.** Il grandit avec ce qu'il écrit.
+
+Raccourcir la réponse agit donc sur les deux tableaux : moins d'attente, et moins de tokens au prix fort.
+
+## Où va l'argent
+
+Un modèle ne garde pas la conversation en tête. À chaque message, l'application lui renvoie **tout** : les instructions, les anciens messages, la nouvelle question. Le quarantième message fait donc relire les trente-neuf premiers.
+
+<div class="pseudo">
+
+Comme relire le livre depuis la première page pour chaque nouvelle phrase
+
+```pseudo
+coût d'un message = ce qui est lu × prix de lecture
+                  + ce qui est écrit × prix d'écriture
+
+coût d'une conversation = la somme, message après message,
+                          et ce qui est lu grandit à chaque fois
+```
+
+</div>
+
+```rust title="chat_cost.rs"
+/// Prix en dollars par million de tokens.
+pub struct Price {
+    pub input: f64,
+    pub cache_write: f64,
+    pub cache_read: f64,
+    pub output: f64,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct Usage {
+    pub input: u64,
+    pub cache_write: u64,
+    pub cache_read: u64,
+    pub output: u64,
+}
+
+impl Price {
+    pub fn cost(&self, usage: Usage) -> f64 {
+        let dollars = |tokens: u64, price: f64| tokens as f64 * price / 1_000_000.0;
+        dollars(usage.input, self.input)
+            + dollars(usage.cache_write, self.cache_write)
+            + dollars(usage.cache_read, self.cache_read)
+            + dollars(usage.output, self.output)
+    }
+}
+
+/// Tailles en tokens.
+pub struct Chat {
+    pub messages: u64,
+    pub instructions: u64,
+    pub question: u64,
+    pub answer: u64,
+}
+
+impl Chat {
+    pub fn usage(&self, with_cache: bool) -> Usage {
+        let mut usage = Usage::default();
+        let mut cached = 0; // ce que le cache contient déjà
+        for past in 0..self.messages {
+            // Tout est renvoyé : instructions, échanges passés, nouvelle question
+            let sent = self.instructions + past * (self.question + self.answer) + self.question;
+            if with_cache {
+                usage.cache_read += cached;
+                usage.cache_write += sent - cached;
+                cached = sent;
+            } else {
+                usage.input += sent;
+            }
+            usage.output += self.answer;
+        }
+        usage
+    }
+}
+```
+
+Avec 3 000 tokens d'instructions, 50 par question, 300 par réponse, et les prix de Claude Sonnet 5.5 en décembre 2026 :
+
+| Messages | Sans cache | Avec cache |
+|---|---|---|
+| 5 | 0,05 $ | 0,03 $ |
+| 20 | 0,32 $ | 0,10 $ |
+| 40 | 0,91 $ | 0,20 $ |
+
+Huit fois plus de messages, dix-sept fois plus cher sans cache. Le calcul suppose que la personne répond avant que le cache n'expire : cinq minutes par défaut chez Anthropic, avec un délai remis à zéro à chaque utilisation. Pour une question isolée, mettre en cache coûte au contraire un peu plus.
+
+## Dans quel ordre agir
+
+| Levier | Coût | Attente | Le risque |
+|---|---|---|---|
+| **Ne pas appeler le modèle** : une règle, un calcul, un modèle de phrase, une réponse déjà en cache | baisse | baisse | aucun, si la règle est juste |
+| **Écrire moins** : « réponds en trois phrases », moins de champs, moins de réflexion pour les tâches simples | baisse | baisse | une réponse trop sèche |
+| **Réutiliser** : le début stable de la consigne en premier, pour qu'il soit relu depuis le cache | baisse | baisse | aucun sur la réponse |
+| **Lire moins** : cinq passages utiles au lieu de vingt, résumer les vieux messages | baisse | baisse | perdre une information, et vider le cache |
+| **Regrouper les appels** : une demande qui fait deux étapes simples | baisse | baisse | une consigne plus confuse |
+| **Un modèle plus petit** pour certaines tâches | baisse | baisse | des erreurs sur les cas difficiles |
+| **En parallèle** : lancer ensemble ce qui est indépendant | inchangé | baisse | payer un travail finalement inutile |
+| **En différé** (*batch*) | moitié moins | jusqu'à 24 h | réservé à ce qui peut attendre |
+
+Les trois premières lignes ne demandent presque aucun sacrifice : commencez par là. Le modèle plus petit vient après, et seulement avec des <Ref id="evals" /> qui montrent que les réponses tiennent.
+
+## L'attente ressentie
+
+Le groupe Nielsen Norman donne trois repères. Jusqu'à 0,1 seconde, la réaction paraît immédiate. Jusqu'à 1 seconde, on remarque l'attente sans perdre le fil. Au-delà de 10 secondes, on pense à autre chose.
+
+- **Afficher au fil de l'eau** (*streaming*) ne rend pas le modèle plus rapide, mais la lecture commence après une seconde au lieu de sept. Si un contrôle doit lire la réponse avant la personne, gardez-en assez en réserve pour le faire.
+- **Dire ce qui se passe** : « Je cherche dans vos recettes… » vaut mieux qu'un rond qui tourne.
+- **Regarder les plus lentes.** La médiane cache les gens qui attendent vingt secondes. Suivez aussi le *p95*, la durée que 95 % des demandes ne dépassent pas.
+
+## Mettre des plafonds
+
+Avec un paiement à l'usage, une erreur ou une personne malveillante peut vider votre budget en une nuit. L'OWASP, une fondation qui travaille sur la sécurité des logiciels, nomme cela *denial of wallet*. Il faut des limites à plusieurs endroits :
+
+- une longueur maximale de question, et de réponse ;
+- un nombre d'appels par personne et par jour ;
+- un nombre de tours pour un <Ref id="agents">agent</Ref> ;
+- un budget par application, avec une alerte avant la limite.
+
+## Compromis
+
+- **Gagné** : une dépense qu'on peut prévoir, des réponses plus rapides, et souvent plus courtes, donc plus lisibles.
+- **Payé** : du temps d'équipe, et un système plus compliqué à chaque levier ajouté.
+- **À surveiller** : le coût d'une demande **réussie**, pas celui d'un appel. Un modèle deux fois moins cher qui oblige à recommencer trois fois coûte plus.
+
+## Pièges courants
+
+- **Optimiser avant que cela marche.** Le conseil d'Anthropic : d'abord une consigne qui donne de bonnes réponses, ensuite la vitesse.
+- **Couper avec la longueur maximale.** Ce plafond ne demande pas au modèle d'être bref, il l'arrête au milieu d'une phrase. Chez OpenAI, il compte aussi la réflexion : trop bas, il peut ne rien rester à afficher.
+- **Comparer les prix par token.** Deux modèles ne découpent pas le texte de la même façon. Anthropic indique qu'à partir de Claude 4.7, le même texte donne environ 30 % de tokens en plus. Comparez le coût d'une même tâche.
+- **Mettre la date et l'heure en tête de consigne.** Le début change à chaque appel, donc rien n'est relu depuis le cache.
+- **Oublier les reprises.** Une demande qui échoue trois fois avant de réussir peut être payée plusieurs fois, et l'attente s'additionne.

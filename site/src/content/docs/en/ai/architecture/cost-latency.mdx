@@ -1,0 +1,186 @@
+---
+title: Cost & Latency Management
+description: "Know where the money and the time go in an application that uses a model, then act in the right order, without losing quality."
+aka: [LLM cost control, LLM FinOps]
+tldr: "An LLM, a large language model, is paid for by the **token**, a piece of a word: so much for the tokens read, more for the tokens written. **Latency** is the waiting time. Both often have the same cause: too much text and too many calls. The order that works: **measure**, remove useless calls, shorten what is written, reuse what has already been read, and only then try a smaller model. At each step, check that the answers are still good."
+signals:
+  - "The cost per conversation is rising, although nothing has changed in the code"
+  - "Long discussions cost far more than short ones"
+  - "People wait eight seconds in front of an empty screen"
+  - "The largest model is used everywhere, even to put a message in a category"
+useWhen:
+  - "The application works, its answers are good, and usage is growing"
+  - "You have to give a price or a budget before launching"
+  - "Waiting makes people give up"
+avoidWhen:
+  - "The answers are not good yet: settle quality first, with a capable model"
+  - "The spend is a few euros a month: your time costs more"
+seenIn:
+  - where: Batch API, at Anthropic and OpenAI
+    how: "Half price for requests that can wait: they are processed within 24 hours."
+  - where: Prompt caching, at Anthropic and OpenAI
+    how: "The start of a prompt already sent is read again at a reduced price, and faster."
+  - where: Fast mode, at Anthropic and OpenAI
+    how: "The opposite: the same model, faster, at a higher price."
+notes:
+  llm-observability: "measurements first: which step takes the time, which one takes the money"
+  evals: "the proof that a saving has not damaged the answers"
+  prompt-caching: "not paying again for the same start of a prompt"
+  model-routing: "a small model for the easy cases, a large one for the hard ones"
+  streaming-responses: "display the answer while it is being written"
+  async-llm-jobs: "for what can wait an hour or a night"
+  llm-gateway: "the place to set budgets"
+  cache-aside: "same question, same answer: do not call the model again"
+translationOf: "ce5c699ede87"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## Typical case: the courgettes
+
+A cooking application has an assistant. “What can I make with three courgettes?” Then: “without an oven”, “for four”, “and the children don't like garlic”… Some discussions run to forty messages.
+
+A month later, two complaints. The accountant: the bill is far higher than expected. The users: the answer takes forever to appear. The team thinks about changing model. But nobody has looked at where the money and the time go.
+
+## Where the time goes
+
+```mermaid
+flowchart LR
+  A["Search<br/>the recipes<br/>0.3 s"] --> B["Read the prompt,<br/>up to the first word<br/>0.9 s"] --> C["Write<br/>400 words<br/>6 s"]
+```
+
+These durations are an example: measure yours. They show two different waits:
+
+- **The time to the first word** (*time to first token*). It grows mostly with what the model has to read and does not already have in cache, and with its thinking before answering.
+- **The time to the end.** It grows with what the model writes.
+
+Shortening the answer therefore helps on both counts: less waiting, and fewer tokens at the high price.
+
+## Where the money goes
+
+A model does not keep the conversation in mind. With each message, the application sends it **everything** again: the instructions, the earlier messages, the new question. So the fortieth message makes it read the first thirty-nine again.
+
+<div class="pseudo">
+
+Like rereading the book from page one for each new sentence
+
+```pseudo
+cost of a message = what is read × reading price
+                  + what is written × writing price
+
+cost of a conversation = the sum, message after message,
+                         and what is read grows each time
+```
+
+</div>
+
+```rust title="chat_cost.rs"
+/// Price in dollars per million tokens.
+pub struct Price {
+    pub input: f64,
+    pub cache_write: f64,
+    pub cache_read: f64,
+    pub output: f64,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct Usage {
+    pub input: u64,
+    pub cache_write: u64,
+    pub cache_read: u64,
+    pub output: u64,
+}
+
+impl Price {
+    pub fn cost(&self, usage: Usage) -> f64 {
+        let dollars = |tokens: u64, price: f64| tokens as f64 * price / 1_000_000.0;
+        dollars(usage.input, self.input)
+            + dollars(usage.cache_write, self.cache_write)
+            + dollars(usage.cache_read, self.cache_read)
+            + dollars(usage.output, self.output)
+    }
+}
+
+/// Sizes in tokens.
+pub struct Chat {
+    pub messages: u64,
+    pub instructions: u64,
+    pub question: u64,
+    pub answer: u64,
+}
+
+impl Chat {
+    pub fn usage(&self, with_cache: bool) -> Usage {
+        let mut usage = Usage::default();
+        let mut cached = 0; // what the cache already holds
+        for past in 0..self.messages {
+            // Everything is sent again: instructions, past exchanges, new question
+            let sent = self.instructions + past * (self.question + self.answer) + self.question;
+            if with_cache {
+                usage.cache_read += cached;
+                usage.cache_write += sent - cached;
+                cached = sent;
+            } else {
+                usage.input += sent;
+            }
+            usage.output += self.answer;
+        }
+        usage
+    }
+}
+```
+
+With 3,000 tokens of instructions, 50 per question, 300 per answer, and the prices of Claude Sonnet 5.5 in December 2026:
+
+| Messages | Without cache | With cache |
+|---|---|---|
+| 5 | $0.05 | $0.03 |
+| 20 | $0.32 | $0.10 |
+| 40 | $0.91 | $0.20 |
+
+Eight times as many messages, seventeen times the cost without a cache. The calculation assumes that the person answers before the cache expires: five minutes by default at Anthropic, with the clock reset at each use. For a single question, caching costs a little more instead.
+
+## In what order to act
+
+| Lever | Cost | Wait | The risk |
+|---|---|---|---|
+| **Do not call the model**: a rule, a calculation, a template, an answer already in cache | down | down | none, if the rule is right |
+| **Write less**: “answer in three sentences”, fewer fields, less thinking for simple tasks | down | down | an answer that is too curt |
+| **Reuse**: the stable start of the prompt first, so that it is read from the cache | down | down | none on the answer |
+| **Read less**: five useful passages instead of twenty, summarize old messages | down | down | losing information, and emptying the cache |
+| **Group calls**: one request that does two simple steps | down | down | a more confusing prompt |
+| **A smaller model** for some tasks | down | down | mistakes on hard cases |
+| **In parallel**: start independent work together | unchanged | down | paying for work that turns out useless |
+| **Later** (*batch*) | half | up to 24 h | only for what can wait |
+
+The first three lines ask for almost no sacrifice: start there. The smaller model comes later, and only with <Ref id="evals" /> showing that the answers hold up.
+
+## The wait as people feel it
+
+The Nielsen Norman Group gives three limits. Up to 0.1 second, the reaction seems immediate. Up to 1 second, people notice the wait without losing their train of thought. Beyond 10 seconds, they think about something else.
+
+- **Displaying the text as it comes** (*streaming*) does not make the model faster, but reading starts after one second instead of seven. If a check has to read the answer before the person does, hold back enough of it to run that check.
+- **Say what is happening**: “Searching your recipes…” is better than a spinning circle.
+- **Look at the slowest ones.** The median hides the people who wait twenty seconds. Also follow the *p95*, the duration that 95% of requests do not exceed.
+
+## Setting caps
+
+With pay-per-use, a mistake or a malicious person can empty your budget in one night. OWASP, a foundation that works on software security, calls it *denial of wallet*. You need limits in several places:
+
+- a maximum length for the question, and for the answer;
+- a number of calls per person and per day;
+- a number of turns for an <Ref id="agents">agent</Ref>;
+- a budget per application, with an alert before the limit.
+
+## Trade-offs
+
+- **Gained**: a spend you can predict, faster answers, and often shorter ones, so easier to read.
+- **Paid**: the team's time, and a system that gets more complicated with each lever added.
+- **Keep an eye on**: the cost of a **successful** request, not of a call. A model at half the price that forces three retries costs more.
+
+## Common pitfalls
+
+- **Optimizing before it works.** Anthropic's advice: first a prompt that gives good answers, then speed.
+- **Cutting with the maximum length.** This cap does not ask the model to be brief, it stops it in the middle of a sentence. At OpenAI, it also counts thinking: set too low, it can leave nothing to display.
+- **Comparing prices per token.** Two models do not split text in the same way. Anthropic states that from Claude 4.7 onwards, the same text gives about 30% more tokens. Compare the cost of the same task.
+- **Putting the date and time at the top of the prompt.** The start changes at each call, so nothing is read from the cache.
+- **Forgetting retries.** A request that fails three times before succeeding may be paid for several times, and the waits add up.

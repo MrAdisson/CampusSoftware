@@ -881,6 +881,12 @@
       "title": "answer-with-trace.ts",
       "to": "ts/src/snippets/llm-observability/answer-with-trace.ts",
       "prepend": "import { traceStep, type Tracer } from \"./trace-step\";"
+    },
+    {
+      "fiche": "ai/architecture/cost-latency",
+      "lang": "rust",
+      "title": "chat_cost.rs",
+      "to": "rust/src/snippets/chat_cost.rs"
     }
   ]
 }

@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 134 / 275 | `██████████░░░░░░░░░░` 49 % |
-| **Terminées (FR + EN, relues)** | 39 / 275 | `███░░░░░░░░░░░░░░░░░` 14 % |
+| **Écrites en français** | 135 / 275 | `██████████░░░░░░░░░░` 49 % |
+| **Terminées (FR + EN, relues)** | 40 / 275 | `███░░░░░░░░░░░░░░░░░` 15 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -18,7 +18,7 @@
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 44 | 47 | 10 |
 | 4 · Interface et UX | 41 | 40 | 0 | 1 |
-| 5 · Applications IA | 21 | 12 | 0 | 9 |
+| 5 · Applications IA | 21 | 11 | 0 | 10 |
 | 6 · Décider et documenter | 6 | 2 | 1 | 3 |
 
 ## À traduire et à relire (95)
@@ -81,10 +81,10 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Event-Driven Architecture](../site/src/content/docs/system/styles/event-driven.mdx) · cité par 6
 - [ ] [DRY · KISS · YAGNI](../site/src/content/docs/fundamentals/principles/dry-kiss-yagni.mdx) · cité par 5
 - [ ] [Optimistic & Pessimistic Lock](../site/src/content/docs/patterns/enterprise/optimistic-pessimistic-lock.mdx) · cité par 5
+- [ ] [Cache-Aside](../site/src/content/docs/system/data/cache-aside.mdx) · cité par 5
 - [ ] [Ubiquitous Language](../site/src/content/docs/patterns/ddd/ubiquitous-language.mdx) · cité par 4
 - [ ] [Iterator](../site/src/content/docs/patterns/gof-behavioral/iterator.mdx) · cité par 4
 - [ ] [Middleware / Pipeline](../site/src/content/docs/patterns/modern/middleware.mdx) · cité par 4
-- [ ] [Cache-Aside](../site/src/content/docs/system/data/cache-aside.mdx) · cité par 4
 - [ ] [Database per Service](../site/src/content/docs/system/data/database-per-service.mdx) · cité par 4
 - [ ] [MVC · MVP · MVVM](../site/src/content/docs/app/styles/mvc.mdx) · cité par 3
 
@@ -135,11 +135,10 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (141)
+## À écrire (140)
 
-### Essentiel (23)
+### Essentiel (22)
 
-- [ ] Cost & Latency Management · Applications IA › Architecture d'une app LLM · cité par 2
 - [ ] Dataclasses · Code › Idiomes Python · cité par 1
 - [ ] Rate Limiting & Throttling · Système › Résilience · cité par 1
 - [ ] Nielsen's 10 Usability Heuristics · Interface et UX › Heuristiques et principes · cité par 1
@@ -173,6 +172,8 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Zero Trust · Système › Sécurité · cité par 3
 - [ ] Evaluator-Optimizer · Applications IA › Workflows et agents · cité par 2
 - [ ] Routing Workflow · Applications IA › Workflows et agents · cité par 2
+- [ ] Model Routing · Applications IA › Architecture d'une app LLM · cité par 2
+- [ ] Prompt & Semantic Caching · Applications IA › Architecture d'une app LLM · cité par 2
 - [ ] Hybrid Search · Applications IA › RAG et connaissance · cité par 2
 - [ ] Reranking · Applications IA › RAG et connaissance · cité par 2
 - [ ] Money · Code › Enterprise (PoEAA) · cité par 2
@@ -189,8 +190,8 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Based Architecture · Système › Styles d'architecture système · cité par 2
 - [ ] Orchestrator-Workers · Applications IA › Workflows et agents · cité par 1
 - [ ] Parallelization (sectioning, voting) · Applications IA › Workflows et agents · cité par 1
-- [ ] Model Routing · Applications IA › Architecture d'une app LLM · cité par 1
-- [ ] Prompt & Semantic Caching · Applications IA › Architecture d'une app LLM · cité par 1
+- [ ] Long-Running LLM Jobs · Applications IA › Architecture d'une app LLM · cité par 1
+- [ ] Streaming Responses · Applications IA › Architecture d'une app LLM · cité par 1
 - [ ] Clone to Satisfy the Borrow Checker · Code › Anti-patterns · cité par 1
 - [ ] Enum Singleton · Code › Idiomes Java · cité par 1
 - [ ] Optional · Code › Idiomes Java · cité par 1
@@ -209,8 +210,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Modal vs Non-modal Dialog · Interface et UX › Patterns d'interaction · cité par 1
 - [ ] Notifications (toast, banner, inline) · Interface et UX › Patterns d'interaction · cité par 1
 - [ ] Optimistic UI · Interface et UX › Patterns d'interaction · cité par 1
-- [ ] Long-Running LLM Jobs · Applications IA › Architecture d'une app LLM · cité par 0
-- [ ] Streaming Responses · Applications IA › Architecture d'une app LLM · cité par 0
 - [ ] Architecture Review Checklist · Décider et documenter › Méthode · cité par 0
 - [ ] Golden Hammer · Code › Anti-patterns · cité par 0
 - [ ] Actor Model · Code › Concurrence · cité par 0
@@ -290,11 +289,12 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (39)
+## Terminées (40)
 
 - [x] [Autonomous Agents](../site/src/content/docs/ai/agents/agents.mdx)
 - [x] [Prompt Chaining](../site/src/content/docs/ai/agents/prompt-chaining.mdx)
 - [x] [Tool Use & MCP](../site/src/content/docs/ai/agents/tool-use-mcp.mdx)
+- [x] [Cost & Latency Management](../site/src/content/docs/ai/architecture/cost-latency.mdx)
 - [x] [LLM Gateway](../site/src/content/docs/ai/architecture/llm-gateway.mdx)
 - [x] [LLM Observability](../site/src/content/docs/ai/architecture/llm-observability.mdx)
 - [x] [Evals (offline & online)](../site/src/content/docs/ai/quality/evals.mdx)

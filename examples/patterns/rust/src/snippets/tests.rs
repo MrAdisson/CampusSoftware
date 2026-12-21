@@ -259,3 +259,57 @@ fn only_a_parcel_in_preparation_can_change_address() {
         assert!(!status.can_change_address());
     }
 }
+
+mod chat_cost {
+    use crate::snippets::chat_cost::{Chat, Price, Usage};
+
+    /// Claude Sonnet 5.5, December 2026.
+    const PRICE: Price = Price {
+        input: 2.0,
+        cache_write: 2.5,
+        cache_read: 0.1,
+        output: 10.0,
+    };
+
+    fn chat(messages: u64) -> Chat {
+        Chat {
+            messages,
+            instructions: 3000,
+            question: 50,
+            answer: 300,
+        }
+    }
+
+    #[test]
+    fn the_table_of_the_page_is_right() {
+        let cents = |usage| (PRICE.cost(usage) * 100.0).round();
+        for (messages, without, with) in [(5, 5.0, 3.0), (20, 32.0, 10.0), (40, 91.0, 20.0)] {
+            assert_eq!(cents(chat(messages).usage(false)), without, "{messages}");
+            assert_eq!(cents(chat(messages).usage(true)), with, "{messages}");
+        }
+        let ratio = PRICE.cost(chat(40).usage(false)) / PRICE.cost(chat(5).usage(false));
+        assert_eq!(ratio.round(), 17.0);
+    }
+
+    #[test]
+    fn the_cache_changes_the_price_of_reading_not_what_is_read() {
+        let (without, with) = (chat(20).usage(false), chat(20).usage(true));
+        assert_eq!(without.input, with.cache_read + with.cache_write);
+        assert_eq!(without.output, with.output);
+        assert_eq!(
+            with,
+            Usage {
+                input: 0,
+                cache_write: 9700,
+                cache_read: 117_800,
+                output: 6000
+            }
+        );
+    }
+
+    #[test]
+    fn a_single_message_costs_more_with_a_cache() {
+        assert!(PRICE.cost(chat(1).usage(true)) > PRICE.cost(chat(1).usage(false)));
+        assert_eq!(chat(0).usage(true), Usage::default());
+    }
+}

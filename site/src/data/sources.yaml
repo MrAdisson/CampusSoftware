@@ -4014,3 +4014,50 @@ langfuse-masking:
   author: Langfuse
   url: https://langfuse.com/docs/observability/features/masking
   type: doc
+openai-latency:
+  title: Latency Optimization (OpenAI)
+  author: OpenAI
+  url: https://developers.openai.com/api/docs/guides/latency-optimization
+  type: doc
+openai-cost:
+  title: Cost Optimization (OpenAI)
+  author: OpenAI
+  url: https://developers.openai.com/api/docs/guides/cost-optimization
+  type: doc
+anthropic-reduce-latency:
+  title: Reducing Latency (Anthropic)
+  author: Anthropic
+  url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency
+  type: doc
+anthropic-pricing:
+  title: Pricing (Anthropic)
+  author: Anthropic
+  url: https://platform.claude.com/docs/en/about-claude/pricing
+  type: doc
+anthropic-prompt-caching:
+  title: Prompt Caching (Anthropic)
+  author: Anthropic
+  url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+  type: doc
+openai-prompt-caching:
+  title: Prompt Caching (OpenAI)
+  author: OpenAI
+  url: https://developers.openai.com/api/docs/guides/prompt-caching
+  type: doc
+anthropic-batch:
+  title: Batch Processing (Anthropic)
+  author: Anthropic
+  url: https://platform.claude.com/docs/en/build-with-claude/batch-processing
+  type: doc
+nng-response-times:
+  title: "Response Times: The 3 Important Limits"
+  author: Jakob Nielsen
+  year: 1993
+  url: https://www.nngroup.com/articles/response-times-3-important-limits/
+  type: article
+owasp-unbounded-consumption:
+  title: "LLM10:2025 Unbounded Consumption"
+  author: OWASP
+  year: 2025
+  url: https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/
+  type: doc
