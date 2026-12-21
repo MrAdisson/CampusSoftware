@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 124 / 275 | `█████████░░░░░░░░░░░` 45 % |
-| **Terminées (FR + EN, relues)** | 29 / 275 | `██░░░░░░░░░░░░░░░░░░` 11 % |
+| **Écrites en français** | 125 / 275 | `█████████░░░░░░░░░░░` 45 % |
+| **Terminées (FR + EN, relues)** | 30 / 275 | `██░░░░░░░░░░░░░░░░░░` 11 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -14,7 +14,7 @@
 | Niveau | Concepts | À écrire | À traduire et relire | Terminées |
 |---|---|---|---|---|
 | 0 · Fondamentaux | 19 | 0 | 19 | 0 |
-| 1 · Système | 74 | 44 | 15 | 15 |
+| 1 · Système | 74 | 43 | 15 | 16 |
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 44 | 47 | 10 |
 | 4 · Interface et UX | 41 | 40 | 0 | 1 |
@@ -59,6 +59,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Single Responsibility Principle](../site/src/content/docs/fundamentals/principles/solid-srp.mdx) · cité par 10
 - [ ] [Aggregate](../site/src/content/docs/patterns/ddd/aggregate.mdx) · cité par 10
 - [ ] [Decorator](../site/src/content/docs/patterns/gof-structural/decorator.mdx) · cité par 10
+- [ ] [Circuit Breaker](../site/src/content/docs/system/resilience/circuit-breaker.mdx) · cité par 10
 - [ ] [Consistency Models](../site/src/content/docs/fundamentals/distributed/consistency-models.mdx) · cité par 9
 - [ ] [Separation of Concerns](../site/src/content/docs/fundamentals/principles/separation-of-concerns.mdx) · cité par 9
 - [ ] [Conway's Law](../site/src/content/docs/fundamentals/qualities/conways-law.mdx) · cité par 9
@@ -66,11 +67,10 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Service Layer](../site/src/content/docs/patterns/enterprise/service-layer.mdx) · cité par 9
 - [ ] [Factory Method](../site/src/content/docs/patterns/gof-creational/factory-method.mdx) · cité par 9
 - [ ] [CQRS](../site/src/content/docs/system/data/cqrs.mdx) · cité par 9
-- [ ] [Circuit Breaker](../site/src/content/docs/system/resilience/circuit-breaker.mdx) · cité par 9
+- [ ] [Architecture Characteristics](../site/src/content/docs/fundamentals/qualities/architecture-characteristics.mdx) · cité par 8
 - [ ] [Saga](../site/src/content/docs/system/data/saga.mdx) · cité par 8
 - [ ] [Retry (backoff & jitter)](../site/src/content/docs/system/resilience/retry.mdx) · cité par 8
 - [ ] [Composition over Inheritance](../site/src/content/docs/fundamentals/principles/composition-over-inheritance.mdx) · cité par 7
-- [ ] [Architecture Characteristics](../site/src/content/docs/fundamentals/qualities/architecture-characteristics.mdx) · cité par 7
 - [ ] [Observer](../site/src/content/docs/patterns/gof-behavioral/observer.mdx) · cité par 7
 - [ ] [Timeout](../site/src/content/docs/system/resilience/timeout.mdx) · cité par 7
 - [ ] [Package by Feature vs by Layer](../site/src/content/docs/app/organization/package-by-feature.mdx) · cité par 6
@@ -135,7 +135,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (151)
+## À écrire (150)
 
 ### Essentiel (32)
 
@@ -172,13 +172,12 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Gestalt Principles · Interface et UX › Lois et perception · cité par 0
 - [ ] Jakob's Law · Interface et UX › Lois et perception · cité par 0
 
-### Courant (85)
+### Courant (84)
 
 - [ ] Sealed Interfaces · Code › Idiomes Java · cité par 4
 - [ ] Lazy Load · Code › Enterprise (PoEAA) · cité par 3
 - [ ] In-Process Event Bus · Code › Modernes et transverses · cité par 3
 - [ ] Event-Carried State Transfer · Système › Données · cité par 3
-- [ ] SLO & Error Budget · Système › Déploiement et exploitation · cité par 3
 - [ ] Zero Trust · Système › Sécurité · cité par 3
 - [ ] Money · Code › Enterprise (PoEAA) · cité par 2
 - [ ] Fluent Interface · Code › Modernes et transverses · cité par 2
@@ -188,6 +187,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] gRPC · Système › Styles d'API · cité par 2
 - [ ] Competing Consumers · Système › Communication et intégration · cité par 2
 - [ ] Compensating Transaction · Système › Données · cité par 2
+- [ ] Canary Release · Système › Déploiement et exploitation · cité par 2
 - [ ] Bulkhead · Système › Résilience · cité par 2
 - [ ] Service-Based Architecture · Système › Styles d'architecture système · cité par 2
 - [ ] Clone to Satisfy the Borrow Checker · Code › Anti-patterns · cité par 1
@@ -204,7 +204,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Sidecar · Système › Communication et intégration · cité par 1
 - [ ] Shared Database · Système › Données · cité par 1
 - [ ] Branch by Abstraction · Système › Migration et modernisation · cité par 1
-- [ ] Canary Release · Système › Déploiement et exploitation · cité par 1
 - [ ] Pipes & Filters · Système › Styles d'architecture système · cité par 1
 - [ ] Shneiderman's Eight Golden Rules · Interface et UX › Heuristiques et principes · cité par 1
 - [ ] Modal vs Non-modal Dialog · Interface et UX › Patterns d'interaction · cité par 1
@@ -300,7 +299,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (29)
+## Terminées (30)
 
 - [x] [Architecture Decision Record (ADR)](../site/src/content/docs/decide/method/adr.mdx)
 - [x] [C4 Model](../site/src/content/docs/decide/method/c4-model.mdx)
@@ -325,6 +324,7 @@ Relire **avant** de traduire, avec ces questions :
 - [x] [External Configuration Store](../site/src/content/docs/system/ops/external-configuration.mdx)
 - [x] [Feature Flags](../site/src/content/docs/system/ops/feature-flags.mdx)
 - [x] [Observability (logs, metrics, traces)](../site/src/content/docs/system/ops/observability.mdx)
+- [x] [SLO & Error Budget](../site/src/content/docs/system/ops/slo-error-budget.mdx)
 - [x] [The Twelve-Factor App](../site/src/content/docs/system/ops/twelve-factor.mdx)
 - [x] [Health Endpoint Monitoring](../site/src/content/docs/system/resilience/health-endpoint.mdx)
 - [x] [Federated Identity (OAuth 2 / OIDC)](../site/src/content/docs/system/security/federated-identity.mdx)

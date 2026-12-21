@@ -773,6 +773,12 @@
       "lang": "ts",
       "title": "recipe-mapper.ts",
       "to": "ts/src/snippets/data-mapper/recipe-mapper.ts"
+    },
+    {
+      "fiche": "system/ops/slo-error-budget",
+      "lang": "ts",
+      "title": "error-budget.ts",
+      "to": "ts/src/snippets/slo-error-budget/error-budget.ts"
     }
   ]
 }

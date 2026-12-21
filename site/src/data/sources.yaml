@@ -1024,6 +1024,48 @@ google-sre-slo:
   author: Google
   url: https://sre.google/sre-book/service-level-objectives/
   type: book
+google-sre-risk:
+  title: "Site Reliability Engineering, chapitre 3 : Embracing Risk"
+  titleEn: "Site Reliability Engineering, chapter 3: Embracing Risk"
+  author: Google
+  year: 2016
+  url: https://sre.google/sre-book/embracing-risk/
+  type: book
+  origin: true
+  note: Le budget d'erreur et la raison de ne pas viser 100 %
+  noteEn: "The error budget, and why not to aim for 100%"
+google-workbook-slo:
+  title: "The Site Reliability Workbook, chapter 2: Implementing SLOs"
+  author: Google
+  year: 2018
+  url: https://sre.google/workbook/implementing-slos/
+  type: book
+google-workbook-alerting:
+  title: "The Site Reliability Workbook, chapter 5: Alerting on SLOs"
+  author: Google
+  year: 2018
+  url: https://sre.google/workbook/alerting-on-slos/
+  type: book
+  note: Vitesses de consommation et fenêtres conseillées
+  noteEn: "Recommended burn rates and windows"
+google-workbook-policy:
+  title: "The Site Reliability Workbook, appendix B: Example Error Budget Policy"
+  author: Steven Thurgood (Google)
+  year: 2018
+  url: https://sre.google/workbook/error-budget-policy/
+  type: book
+aws-availability:
+  title: Availability (AWS Well-Architected, Reliability Pillar)
+  author: AWS
+  url: https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/availability.html
+  type: doc
+  note: Temps d'arrêt par objectif, et calcul avec dépendances
+  noteEn: "Downtime per target, and the calculation with dependencies"
+azure-reliability-metrics:
+  title: Define reliability targets (Azure Well-Architected Framework)
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/well-architected/reliability/metrics
+  type: doc
 head-first-software-architecture-excerpt:
   title: "Head First Software Architecture, chapitre 1 (extrait)"
   titleEn: "Head First Software Architecture, chapter 1 (excerpt)"

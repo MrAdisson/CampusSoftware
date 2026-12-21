@@ -1,0 +1,162 @@
+---
+title: SLO & Error Budget
+description: "Un objectif chiffré de fiabilité, vu du côté des utilisateurs (99,9 % des recherches réussissent), et la part d'échecs qu'il autorise. Tant qu'il reste de cette part, on livre ; quand elle est épuisée, on répare."
+aka: [Service Level Objective, Objectif de niveau de service, Budget d'erreur]
+tldr: "Viser 100 % est une erreur : c'est hors de portée, hors de prix, et les utilisateurs ne voient pas la différence. On fixe donc un objectif, le **SLO**, sur ce qu'ils vivent. L'écart avec 100 % devient un **budget d'erreur** : avec 99,9 %, un million de requêtes en autorise mille en échec. Ce budget tranche une vieille dispute : livrer vite ou rester stable ? S'il en reste, on livre ; s'il est vide, on se consacre à la fiabilité. Encore faut-il s'être mis d'accord avant."
+signals:
+  - "« Il faut que ça marche tout le temps » est le seul objectif écrit"
+  - "Après chaque panne, la même discussion : fallait-il livrer ce jour-là ?"
+  - "Des alertes la nuit pour un processeur à 90 %, sans que personne n'ait rien remarqué"
+  - "On dépense beaucoup pour un neuf de plus, sans savoir si quelqu'un le voit"
+useWhen:
+  - "Un service utilisé tous les jours, avec assez de trafic pour que des pourcentages aient un sens"
+  - "Plusieurs équipes se disputent la priorité entre nouveautés et stabilité"
+  - "Décider quand réveiller quelqu'un, et quand attendre le lendemain"
+avoidWhen:
+  - "Quelques dizaines de requêtes par jour : un seul échec fait plonger le chiffre"
+  - "Personne n'est prêt à ralentir les livraisons quand le budget est vide : le chiffre ne servirait qu'à décorer un tableau de bord"
+  - "Un produit qui cherche encore ses utilisateurs"
+contexts: [backend, infra]
+seenIn:
+  - where: Google
+    how: "Le budget est fixé par trimestre, à partir du SLO. Tant qu'il en reste, les livraisons continuent."
+  - where: Chubby, service interne de Google
+    how: "Trop fiable, il laissait croire qu'il ne tomberait jamais. Google le coupe exprès quand il dépasse trop son objectif, pour révéler les services qui en dépendent à tort."
+  - where: AWS Well-Architected
+    how: "Des repères par type d'application : 99,9 % pour un outil interne, 99,95 % pour le commerce en ligne, 99,999 % pour les retraits d'argent."
+related:
+  - { id: observability, rel: combined-with, note: "sans mesures fiables, pas d'objectif" }
+  - { id: architecture-characteristics, rel: combined-with, note: "choisir d'abord ce qui compte ; le SLO y met un chiffre" }
+  - { id: tradeoff-analysis, rel: combined-with, note: "chaque neuf de plus se paie : en argent, en délais, en complexité" }
+  - { id: canary, rel: combined-with, note: "essayer sur peu d'utilisateurs, donc dépenser peu de budget" }
+  - { id: feature-flags, rel: combined-with, note: "couper une nouveauté en quelques secondes arrête la dépense" }
+  - { id: circuit-breaker, rel: combined-with, note: "empêcher la panne d'un autre service de vider votre budget" }
+sources: [google-sre-slo, google-sre-risk, google-workbook-slo, google-workbook-alerting, google-workbook-policy, aws-availability, azure-reliability-metrics]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : le bus de 8 h 12
+
+Une application donne les prochains passages de bus. Lundi matin, une livraison la casse pendant dix minutes, à l'heure où tout le monde part au travail. L'équipe d'exploitation demande d'espacer les livraisons. L'équipe produit répond que ça marche « presque toujours ».
+
+Les deux ont raison, et personne n'a de chiffre. Combien d'échecs sont acceptables ? Sans réponse écrite à l'avance, c'est la voix la plus forte qui décide.
+
+## Trois sigles à ne pas confondre
+
+| Sigle | Ce que c'est | Pour les bus |
+|---|---|---|
+| **SLI**, *indicator* | la mesure | la part des recherches qui répondent sans erreur en moins d'une seconde |
+| **SLO**, *objective* | l'objectif sur cette mesure | 99,9 % sur 30 jours |
+| **SLA**, *agreement* | un contrat, avec des conséquences | « sous 99,5 %, la ville est remboursée de 10 % » |
+
+Pour distinguer les deux derniers, le livre *Site Reliability Engineering* de Google propose une question : que se passe-t-il si l'objectif est manqué ? S'il n'y a pas de conséquence prévue, c'est un SLO. L'objectif interne se fixe plus haut que le contrat, pour avoir le temps de réagir avant de devoir payer.
+
+La forme conseillée pour la mesure est toujours la même : **les bons événements, divisés par tous les événements**.
+
+## Le budget d'erreur
+
+<div class="pseudo">
+
+L'objectif dit aussi combien on a le droit d'échouer
+
+```pseudo
+objectif  99,9 % des recherches réussies sur 30 jours
+budget    100 % - 99,9 % = 0,1 %
+
+1 000 000 de recherches  → 1 000 échecs permis
+la panne de lundi        →   600 échecs, soit 60 % du budget
+
+s'il en reste   → livrer, essayer, prendre des risques
+s'il est vide   → réparer d'abord, jusqu'au retour à l'objectif
+```
+
+</div>
+
+La dispute change de nature. L'équipe produit et l'exploitation partagent le même compteur, et la même envie de ne pas le vider : une livraison bâclée coûte des livraisons futures. Le lien entre les deux est réel : Google attribue environ 70 % de ses pannes à des changements.
+
+## Combien de neufs ?
+
+Le même objectif, traduit en temps d'arrêt complet :
+
+| Objectif | Par mois (30 jours) | Par an |
+|---|---|---|
+| 99 % | 7 h 12 min | 3 jours 15 h |
+| 99,9 % | 43 min | 8 h 45 min |
+| 99,95 % | 22 min | 4 h 22 min |
+| 99,99 % | 4 min 19 s | 52 min |
+| 99,999 % | 26 s | 5 min |
+
+À 99,99 %, un humain réveillé la nuit n'a pas le temps d'ouvrir son ordinateur : la réparation doit être automatique. Chaque neuf de plus coûte davantage, et se voit moins. Entre l'application et le voyageur, il y a aussi un téléphone, un réseau mobile et un tunnel.
+
+**Les dépendances comptent.** Si l'application a besoin de deux services à 99,99 % en plus d'elle-même, elle aussi à 99,99 %, elle ne peut pas promettre mieux que 99,97 % : les disponibilités se multiplient.
+
+## Fixer un objectif
+
+1. **Partir de ce que vivent les utilisateurs**, pas de ce qui est facile à mesurer. « Je vois l'horaire en moins d'une seconde » plutôt que « le processeur est sous 80 % ».
+2. **Choisir peu d'objectifs.** Juste assez pour couvrir les parcours importants.
+3. **Compter en proportion, pas en moyenne.** Une moyenne de 200 ms cache les 5 % de recherches qui prennent dix secondes.
+4. **Commencer souple, resserrer ensuite.** Un objectif trop dur, manqué chaque mois, finit ignoré.
+5. **Écrire ce qui se passera quand le budget sera vide**, et le faire approuver par le produit, le développement et l'exploitation. S'ils refusent, l'objectif n'est pas le bon.
+
+Google recommande une fenêtre glissante de quatre semaines : elle contient toujours le même nombre de week-ends. Les exemples de cette fiche prennent 30 jours, comme ses règles d'alerte.
+
+## Alerter sur la vitesse, pas sur chaque erreur
+
+À quelle vitesse le budget brûle-t-il ? À vitesse 1 (*burn rate*), il sera vide pile à la fin des 30 jours. À vitesse 10, en trois jours. Si tout échoue, en 43 minutes. On réveille quelqu'un quand ça brûle vite, on ouvre un ticket quand ça brûle lentement.
+
+```ts title="error-budget.ts"
+export type Counts = { good: number; total: number };
+
+/** Ce qui est permis, et la part qu'il en reste (négative si l'objectif est manqué). */
+export function errorBudget(target: number, { good, total }: Counts) {
+  const allowed = total * (1 - target);
+  return { allowed, remaining: 1 - (total - good) / allowed };
+}
+
+/** 1 : le budget sera vide pile à la fin de la fenêtre. 10 : dix fois plus tôt. */
+export function burnRate(target: number, { good, total }: Counts): number {
+  return total === 0 ? 0 : (1 - good / total) / (1 - target);
+}
+
+// Réglages de départ conseillés par Google, pour un objectif sur 30 jours
+const RULES = [
+  { long: "1h", short: "5m", rate: 14.4, action: "wake-someone" }, // 2 % du budget
+  { long: "6h", short: "30m", rate: 6, action: "wake-someone" }, // 5 % du budget
+  { long: "3d", short: "6h", rate: 1, action: "open-ticket" }, // 10 % du budget
+] as const;
+
+export type Window = "5m" | "30m" | "1h" | "6h" | "3d";
+
+export function alertFor(target: number, recent: Record<Window, Counts>) {
+  const burning = (window: Window, rate: number) => burnRate(target, recent[window]) > rate;
+  const rule = RULES.find((r) => burning(r.long, r.rate) && burning(r.short, r.rate));
+  return rule?.action ?? "none";
+}
+```
+
+La fenêtre longue évite de réveiller quelqu'un pour trois erreurs isolées. La courte vérifie que le problème dure encore : sans elle, l'alerte sonnerait longtemps après la réparation. En pratique, ces règles s'écrivent dans l'outil de surveillance, Prometheus par exemple.
+
+## Que faire quand il est vide ?
+
+Voici ce que dit l'exemple de politique publié par Google, pour un jeu en ligne :
+
+- budget dépassé sur quatre semaines : plus aucun changement, sauf les urgences et les correctifs de sécurité, jusqu'au retour dans l'objectif ;
+- un seul incident qui coûte plus de 20 % du budget : une analyse écrite est obligatoire ;
+- un désaccord sur le calcul : la direction technique tranche.
+
+Le texte précise que ce n'est **pas une punition** : c'est la permission de se consacrer à la fiabilité.
+
+## Compromis
+
+- **Gagné** : une décision fondée sur un chiffre accepté d'avance ; moins d'alertes, et de meilleures ; le droit de prendre des risques tant qu'il reste du budget.
+- **Payé** : mesurer du point de vue des utilisateurs demande du travail ; il faut un accord entre équipes, et le tenir le jour où il dérange.
+- **Limite** : tout ne se met pas en pourcentage. Une seule facture fausse peut être plus grave que mille recherches ratées.
+
+## Pièges courants
+
+- **Viser 100 %.** Le budget est nul : la moindre erreur viole l'objectif, et toute livraison devient interdite.
+- **Copier le chiffre actuel.** « On est à 99,98 %, visons 99,98 % » condamne à des efforts héroïques pour un niveau que personne n'a demandé.
+- **Mesurer au mauvais endroit.** Le serveur répond, mais l'écran reste blanc à cause d'une erreur JavaScript. L'indicateur est vert, l'utilisateur est à l'arrêt.
+- **Un objectif sans suite.** Le budget est vide, et rien ne change. Le SLO n'est plus qu'un graphique.
+- **Un total qui cache une panne.** 99,9 % de toutes les requêtes réussissent, mais le paiement est cassé depuis une heure. Un objectif par parcours important.
+- **Garder tout son budget.** Un budget jamais entamé dit qu'on pourrait livrer plus vite, ou que l'objectif est trop bas.

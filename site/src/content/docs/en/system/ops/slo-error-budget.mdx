@@ -1,0 +1,161 @@
+---
+title: SLO & Error Budget
+description: "A reliability target in figures, seen from the users' side (99.9% of searches succeed), and the share of failures it allows. As long as some of that share is left, you ship; when it is used up, you repair."
+aka: [Service Level Objective, Reliability target, Error budget policy]
+tldr: "Aiming for 100% is a mistake: it is out of reach, too expensive, and users cannot tell the difference. So you set a target, the **SLO**, on what they experience. The gap with 100% becomes an **error budget**: at 99.9%, a million requests allow a thousand failures. This budget settles an old argument: ship fast or stay stable? If some is left, you ship; if it is empty, you work on reliability. Provided you agreed on it beforehand."
+signals:
+  - "\"It has to work all the time\" is the only written target"
+  - "After every outage, the same discussion: should we have released that day?"
+  - "Alerts at night for a processor at 90%, when nobody noticed anything"
+  - "A lot of money spent on one more nine, without knowing whether anyone sees it"
+useWhen:
+  - "A service used every day, with enough traffic for percentages to mean something"
+  - "Several teams argue over the priority between new features and stability"
+  - "Deciding when to wake someone up, and when to wait until the next day"
+avoidWhen:
+  - "A few dozen requests a day: a single failure sinks the figure"
+  - "Nobody is ready to slow down releases when the budget is empty: the figure would only decorate a dashboard"
+  - "A product still looking for its users"
+seenIn:
+  - where: Google
+    how: "The budget is set per quarter, from the SLO. As long as some is left, releases continue."
+  - where: Chubby, an internal Google service
+    how: "Too reliable, it led people to believe it would never go down. Google cuts it on purpose when it exceeds its target by too much, to reveal the services that wrongly depend on it."
+  - where: AWS Well-Architected
+    how: "Reference points per type of application: 99.9% for an internal tool, 99.95% for online commerce, 99.999% for cash withdrawals."
+notes:
+  observability: "without reliable measurements, no objective"
+  architecture-characteristics: "first choose what matters; the SLO puts a figure on it"
+  tradeoff-analysis: "every extra nine has a price: in money, in time, in complexity"
+  canary: "trying on few users, hence spending little budget"
+  feature-flags: "cutting a new feature within seconds stops the spending"
+  circuit-breaker: "keep another service's outage from emptying your budget"
+translationOf: "a2831c50e3c2"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: the 8:12 bus
+
+An application gives the next bus times. On Monday morning, a release breaks it for ten minutes, just when everyone leaves for work. The operations team asks for fewer releases. The product team answers that it works "almost always".
+
+Both are right, and nobody has a figure. How many failures are acceptable? Without an answer written in advance, the loudest voice decides.
+
+## Three acronyms not to confuse
+
+| Acronym | What it is | For the buses |
+|---|---|---|
+| **SLI**, *indicator* | the measurement | the share of searches that answer without an error in under one second |
+| **SLO**, *objective* | the target on this measurement | 99.9% over 30 days |
+| **SLA**, *agreement* | a contract, with consequences | "below 99.5%, the city gets 10% back" |
+
+To tell the last two apart, Google's book *Site Reliability Engineering* offers a question: what happens if the target is missed? If no consequence is planned, it is an SLO. The internal target is set higher than the contract, to leave time to react before having to pay.
+
+The advised form for the measurement is always the same: **good events, divided by all events**.
+
+## The error budget
+
+<div class="pseudo">
+
+The target also says how much you are allowed to fail
+
+```pseudo
+target   99.9% of searches succeed over 30 days
+budget   100% - 99.9% = 0.1%
+
+1,000,000 searches  → 1,000 failures allowed
+Monday's outage     →   600 failures, or 60% of the budget
+
+if some is left  → ship, try things, take risks
+if it is empty   → reliability first, until back within the target
+```
+
+</div>
+
+The argument changes. Product and operations share the same counter, and the same wish not to empty it: a sloppy release costs future releases. The link between the two is real: Google attributes about 70% of its outages to changes.
+
+## How many nines?
+
+The same target, translated into complete downtime:
+
+| Target | Per month (30 days) | Per year |
+|---|---|---|
+| 99% | 7 h 12 min | 3 days 15 h |
+| 99.9% | 43 min | 8 h 45 min |
+| 99.95% | 22 min | 4 h 22 min |
+| 99.99% | 4 min 19 s | 52 min |
+| 99.999% | 26 s | 5 min |
+
+At 99.99%, a human woken at night does not have time to open their computer: the repair must be automatic. Every extra nine costs more, and shows less. Between the application and the passenger, there is also a phone, a mobile network and a tunnel.
+
+**Dependencies count.** If the application needs two services at 99.99% on top of itself, also at 99.99%, it cannot promise better than 99.97%: availabilities multiply.
+
+## Setting a target
+
+1. **Start from what users experience**, not from what is easy to measure. "I see the bus time in under one second" rather than "the processor is below 80%".
+2. **Choose few targets.** Just enough to cover the important journeys.
+3. **Count in proportions, not averages.** An average of 200 ms hides the 5% of searches that take ten seconds.
+4. **Start loose, tighten later.** A target that is too hard, missed every month, ends up ignored.
+5. **Write down what will happen when the budget is empty**, and have it approved by product, development and operations. If they refuse, the target is not the right one.
+
+Google recommends a rolling window of four weeks: it always contains the same number of weekends. The examples on this page use 30 days, like its alerting rules.
+
+## Alert on speed, not on every error
+
+How fast is the budget burning? At speed 1 (*burn rate*), it will be empty exactly at the end of the 30 days. At speed 10, in three days. If everything fails, in 43 minutes. You wake someone up when it burns fast, and open a ticket when it burns slowly.
+
+```ts title="error-budget.ts"
+export type Counts = { good: number; total: number };
+
+/** What is allowed, and the share that is left (negative once the objective is missed). */
+export function errorBudget(target: number, { good, total }: Counts) {
+  const allowed = total * (1 - target);
+  return { allowed, remaining: 1 - (total - good) / allowed };
+}
+
+/** 1: the budget will be empty exactly at the end of the window. 10: ten times sooner. */
+export function burnRate(target: number, { good, total }: Counts): number {
+  return total === 0 ? 0 : (1 - good / total) / (1 - target);
+}
+
+// Starting values recommended by Google, for an objective over 30 days
+const RULES = [
+  { long: "1h", short: "5m", rate: 14.4, action: "wake-someone" }, // 2% of the budget
+  { long: "6h", short: "30m", rate: 6, action: "wake-someone" }, // 5% of the budget
+  { long: "3d", short: "6h", rate: 1, action: "open-ticket" }, // 10% of the budget
+] as const;
+
+export type Window = "5m" | "30m" | "1h" | "6h" | "3d";
+
+export function alertFor(target: number, recent: Record<Window, Counts>) {
+  const burning = (window: Window, rate: number) => burnRate(target, recent[window]) > rate;
+  const rule = RULES.find((r) => burning(r.long, r.rate) && burning(r.short, r.rate));
+  return rule?.action ?? "none";
+}
+```
+
+The long window avoids waking someone up for three isolated errors. The short one checks that the problem is still going on: without it, the alert would keep ringing long after the repair. In practice, these rules are written in the monitoring tool, Prometheus for example.
+
+## What to do when it is empty?
+
+Here is what the example policy published by Google says, for an online game:
+
+- budget exceeded over four weeks: no more changes, except emergencies and security fixes, until back within the target;
+- a single incident that costs more than 20% of the budget: a written analysis is mandatory;
+- a disagreement over the calculation: the technical director decides.
+
+The text makes clear that this is **not a punishment**: it is permission to focus on reliability.
+
+## Trade-offs
+
+- **Gained**: a decision based on a figure accepted in advance; fewer alerts, and better ones; the right to take risks as long as some budget is left.
+- **Paid**: measuring from the users' point of view takes work; teams must agree, and stick to it on the day it hurts.
+- **Limit**: not everything fits in a percentage. A single wrong invoice can be more serious than a thousand failed searches.
+
+## Common pitfalls
+
+- **Aiming for 100%.** The budget is zero: the smallest error breaks the target, and every release becomes forbidden.
+- **Copying the current figure.** "We are at 99.98%, let us aim for 99.98%" condemns you to heroic efforts for a level nobody asked for.
+- **Measuring in the wrong place.** The server answers, but the screen stays blank because of a JavaScript error. The indicator is green, the user is stuck.
+- **A target without consequences.** The budget is empty, and nothing changes. The SLO is just a chart.
+- **A total that hides an outage.** 99.9% of all requests succeed, but payment has been broken for an hour. One target per important journey.
+- **Hoarding the whole budget.** A budget never touched says that you could ship faster, or that the target is too low.
