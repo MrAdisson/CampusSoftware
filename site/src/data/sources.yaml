@@ -3703,3 +3703,39 @@ willison-trifecta:
   year: 2025
   url: https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/
   type: article
+openai-agents-guide:
+  title: A practical guide to building agents
+  author: OpenAI
+  url: https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf
+  type: doc
+willison-agent-definition:
+  title: "I think \"agent\" may finally have a widely enough agreed upon definition to be useful jargon now"
+  author: Simon Willison
+  year: 2025
+  url: https://simonwillison.net/2025/Sep/18/agents/
+  type: article
+react-paper:
+  title: "ReAct: Synergizing Reasoning and Acting in Language Models"
+  author: Shunyu Yao et al.
+  year: 2022
+  url: https://arxiv.org/abs/2210.03629
+  type: article
+  origin: true
+anthropic-context-engineering:
+  title: Effective context engineering for AI agents
+  author: Anthropic
+  year: 2025
+  url: https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
+  type: article
+anthropic-harnesses:
+  title: Effective harnesses for long-running agents
+  author: Anthropic
+  year: 2025
+  url: https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents
+  type: article
+anthropic-multi-agent:
+  title: How we built our multi-agent research system
+  author: Anthropic
+  year: 2025
+  url: https://www.anthropic.com/engineering/multi-agent-research-system
+  type: case-study

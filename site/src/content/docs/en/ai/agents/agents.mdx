@@ -1,0 +1,209 @@
+---
+title: Autonomous Agents
+description: "A program where the LLM itself chooses the next step: it uses a tool, reads the result, and starts again until it reaches a goal. Your code holds the loop, its limits and the final check."
+aka: [AI agent, LLM agent, Agentic loop]
+tldr: "An **agent** is an LLM, a large language model, that uses tools **in a loop** to reach a goal. In a workflow, your code knows the steps in advance. In an agent, the model chooses them one by one, from what it has just learned. This is useful when the path cannot be predicted. It is also slower, more expensive and less predictable. The loop fits in about thirty lines; the real work is around it: good tools, limits, a check of the result, and a person to hand over to."
+signals:
+  - "The diagram of the steps has so many branches that nobody keeps it up to date"
+  - "Each case means looking in a different place, depending on what was just found"
+  - "A person always follows the same method: look, try, check, start again"
+useWhen:
+  - "The number and order of the steps cannot be predicted"
+  - "The result can be checked: tests that pass, a complete file, a parcel located"
+  - "A mistake can be undone, or a person approves before it matters"
+avoidWhen:
+  - "The steps are known: a workflow is simpler, cheaper and more predictable ([[prompt-chaining]])"
+  - "An answer is needed within a second"
+  - "A mistake is serious, and nothing would reveal it in time"
+seenIn:
+  - where: Coding agents
+    how: "Read the code, change it, run the tests, fix. At every turn, the tests say whether progress is being made."
+  - where: Customer service
+    how: "The conversation leads to different searches and actions depending on the person. Along with coding, it is one of the two uses Anthropic finds particularly promising."
+  - where: Claude's Research feature
+    how: "A lead agent shares out the questions between several agents. According to Anthropic, this uses about fifteen times more tokens than a chat."
+notes:
+  tool-use-mcp: "no tools, no agent: they are how it sees and acts"
+  prompt-chaining: "your code sets the steps, instead of the model"
+  routing-workflow: "a single choice at the start, then a fixed path"
+  orchestrator-workers: "a model splits the work and hands it to others"
+  human-in-the-loop: "the person approves serious actions and takes over blocked cases"
+  guardrails: "what the agent is never allowed to do, written in the code"
+  evals: "measure the success rate on real cases, before and after each change"
+  llm-observability: "keep a record of every turn, or a mistake is impossible to explain"
+translationOf: "324971000da7"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: "where is my parcel?"
+
+An online shop gets this question a hundred times a day. Behind it are a hundred stories. The parcel is at a neighbour's. The address had no number. The carrier lost it. The order left in two packages.
+
+The team drew a diagram with all the branches. It is three pages long, and there is always a case missing. Yet a customer service person has no diagram. They look at the order, then at the tracking, and what they read tells them where to look next.
+
+## Workflow or agent?
+
+Anthropic separates the two with one question: **who chooses the next step?**
+
+| | Workflow | Agent |
+|---|---|---|
+| The steps are chosen by | your code | the model |
+| The path | known in advance | discovered along the way |
+| The cost of a request | almost constant | variable |
+| When it fails | you know at which step | you have to reread the whole journey |
+
+The advice from the same article: start with the simplest solution, and only add complexity if it really improves the result. This may mean not building an agent at all.
+
+## The loop
+
+```mermaid
+flowchart LR
+  B[Goal] --> M{The model<br/>chooses}
+  M -->|a tool| O[Your code<br/>runs it]
+  O -->|the result| M
+  M -->|"I am done"| V{Your code<br/>checks}
+  V -->|something is missing| M
+  V -->|all good| F[Finished]
+  M -->|limit reached| H[A person]
+```
+
+<div class="pseudo">
+
+Tools, in a loop, to reach a goal
+
+```pseudo
+history ← the goal
+repeat, at most 10 times:
+    ask the model: "what now?"
+    if it asks for tools    → run them, note the results
+    if it says it is done   → check; if it is true, finish
+hand over to a person, with the history
+```
+
+</div>
+
+At every turn, the model rereads the whole history: it is its only memory. The result of a tool brings it a real fact to rely on at the next turn. This back and forth between reasoning and acting was described in 2022 in the *ReAct* paper.
+
+## In code
+
+The model and the running of the tools are two functions received as parameters. <Ref id="tool-use-mcp" /> shows how to write the second one.
+
+```python title="agent.py"
+import json
+from collections import Counter
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Literal
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    name: str
+    input: dict[str, object]
+
+
+@dataclass(frozen=True)
+class Turn:
+    """One answer from the model: some text, and the tools it asks for."""
+
+    text: str
+    calls: tuple[ToolCall, ...] = ()
+    tokens: int = 0
+
+
+@dataclass(frozen=True)
+class Outcome:
+    status: Literal["done", "handed_over"]
+    reason: str
+    history: list[object]
+
+
+def run_agent(
+    goal: str,
+    model: Callable[[list[object]], Turn],
+    run_tool: Callable[[ToolCall], str],
+    what_is_missing: Callable[[], str | None],
+    max_turns: int = 10,
+    max_tokens: int = 50_000,
+) -> Outcome:
+    history: list[object] = [goal]
+    seen: Counter[str] = Counter()
+    spent = 0
+
+    for _ in range(max_turns):
+        turn = model(history)
+        history.append(turn)
+        spent += turn.tokens
+
+        if not turn.calls:  # the model says it is done: check the facts
+            missing = what_is_missing()
+            if missing is None:
+                return Outcome("done", turn.text, history)
+            history.append(f"This is not finished: {missing}")
+            continue
+
+        if spent > max_tokens:
+            return Outcome("handed_over", "over budget", history)
+
+        for call in turn.calls:
+            key = json.dumps([call.name, call.input], sort_keys=True)
+            seen[key] += 1
+            if seen[key] == 3:
+                return Outcome("handed_over", f"going round in circles on {call.name}", history)
+            history.append(run_tool(call))
+
+    return Outcome("handed_over", f"not finished after {max_turns} turns", history)
+```
+
+The loop is short. What matters is its four exits.
+
+| Exit | Why |
+|---|---|
+| The goal is reached, **and checked** | a model may announce that it is done when a part is missing |
+| Too many turns | without a limit, it can search forever for something that does not exist |
+| Too many tokens | every turn sends the whole history again: the cost climbs faster and faster |
+| The same call three times | it is no longer learning anything |
+
+The last three are not shameful failures. The agent **hands over** to a person, with everything it found. They do not start from zero.
+
+## The check is worth more than the instructions
+
+`what_is_missing` does not ask the model for its opinion. It looks at the real state: does the file contain a position for the parcel, or an open claim? For a coding agent, it is the tests.
+
+This is the best way to know whether a job suits an agent. If you cannot write this function, even in part, nobody will be able to say whether the agent succeeds.
+
+## Giving autonomy little by little
+
+Autonomy is set tool by tool, not all at once:
+
+1. **Read**: look up an order, a tracking record. Without asking.
+2. **Act, if it can be undone**: add a note to the file. Without asking, but leaving a record.
+3. **Act, if it matters**: refund, cancel, send. A person approves first.
+
+OpenAI's guide recommends keeping this approval for sensitive or irreversible actions until trust is established. And the limit goes in the code that runs the tool: a sentence in the instructions is not a protection. See <Ref id="guardrails" />.
+
+## When the task is long
+
+A model can only read a limited amount of text, its **context window**. And well before the limit, the more text there is, the less reliably it finds a precise piece of information. Three answers, described by Anthropic:
+
+- **summarise** the history, and start again from the summary (*compaction*). The simplest version: clear the old tool results;
+- **take notes** in a file, which the agent reads again later;
+- **hand a search to a sub-agent**, which reads a lot and only returns a summary.
+
+Before moving to several agents, OpenAI advises getting the most out of a single one: each extra agent adds complexity.
+
+## Trade-offs
+
+- **Gained**: unforeseen cases handled without writing one more branch; an agent that corrects its course when a tool fails.
+- **Paid**: more waiting and more tokens. In 2025, Anthropic measured about four times more tokens for an agent than for a simple chat.
+- **Less predictable**: the same request may follow two different paths. So a test does not compare the steps, it checks the result, over many cases: <Ref id="evals" />.
+- **Mistakes build up**: a misreading at the second turn steers all the following ones.
+
+## Common pitfalls
+
+- **An agent for a known job.** If you can write the list of steps, write it: it will be a workflow.
+- **A loop without a limit.** You find out from the bill.
+- **Believing "it's done".** Check the real state, not the sentence.
+- **Polishing the instructions and neglecting the tools.** For its coding agent, Anthropic says it spent more time on the tools than on the prompt.
+- **Not keeping the history.** The day the agent refunds by mistake, you must be able to reread every turn: <Ref id="llm-observability" />.
+- **Starting from a framework without looking underneath.** It saves time, but it can hide the prompts that are really sent. Understand the loop first.

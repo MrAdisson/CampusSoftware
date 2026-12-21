@@ -1,0 +1,210 @@
+---
+title: Autonomous Agents
+description: "Un programme où le LLM choisit lui-même l'étape suivante : il utilise un outil, lit le résultat, et recommence jusqu'à atteindre un but. Votre code tient la boucle, ses limites et la vérification finale."
+aka: [Agent IA, Agent LLM, Boucle agentique]
+tldr: "Un **agent** est un LLM, un grand modèle de langage, qui utilise des outils **en boucle** pour atteindre un but. Dans un workflow, votre code connaît les étapes d'avance. Dans un agent, le modèle les choisit une par une, d'après ce qu'il vient d'apprendre. C'est utile quand on ne peut pas prévoir le chemin. C'est aussi plus lent, plus cher et moins prévisible. La boucle tient en une trentaine de lignes ; le vrai travail est autour : de bons outils, des limites, une vérification du résultat, et une personne à qui passer la main."
+signals:
+  - "Le schéma des étapes a tant de branches que personne ne le tient à jour"
+  - "Chaque cas demande de chercher à un endroit différent, selon ce qu'on vient de trouver"
+  - "Une personne suit toujours la même méthode : regarder, essayer, vérifier, recommencer"
+useWhen:
+  - "Le nombre et l'ordre des étapes ne sont pas prévisibles"
+  - "Le résultat se vérifie : des tests qui passent, un dossier complet, un colis localisé"
+  - "Une erreur se rattrape, ou une personne valide avant qu'elle ne compte"
+avoidWhen:
+  - "Les étapes sont connues : un workflow est plus simple, moins cher et plus prévisible ([[prompt-chaining]])"
+  - "Il faut répondre en une seconde"
+  - "Une erreur est grave, et rien ne permet de la voir à temps"
+contexts: [ai, backend]
+seenIn:
+  - where: Agents de programmation
+    how: "Lire le code, le modifier, lancer les tests, corriger. Les tests disent à chaque tour si l'on avance."
+  - where: Service client
+    how: "La conversation mène à des recherches et à des actions différentes selon la personne. Avec la programmation, c'est l'un des deux usages qu'Anthropic juge particulièrement prometteurs."
+  - where: Fonction de recherche de Claude
+    how: "Un agent principal répartit les questions entre plusieurs agents. D'après Anthropic, cela consomme environ quinze fois plus de tokens qu'une discussion."
+related:
+  - { id: tool-use-mcp, rel: combined-with, note: "sans outils, pas d'agent : c'est par eux qu'il voit et agit" }
+  - { id: prompt-chaining, rel: alternative, note: "votre code fixe les étapes, au lieu du modèle" }
+  - { id: routing-workflow, rel: alternative, note: "un seul choix au départ, puis un chemin fixe" }
+  - { id: orchestrator-workers, rel: evolves-to, note: "un modèle découpe le travail et le confie à d'autres" }
+  - { id: human-in-the-loop, rel: combined-with, note: "la personne valide les actions graves et reprend les cas bloqués" }
+  - { id: guardrails, rel: combined-with, note: "ce que l'agent n'a jamais le droit de faire, écrit dans le code" }
+  - { id: evals, rel: combined-with, note: "mesurer le taux de réussite sur de vrais cas, avant et après chaque changement" }
+  - { id: llm-observability, rel: combined-with, note: "garder la trace de chaque tour, sinon une erreur est impossible à expliquer" }
+sources: [anthropic-effective-agents, openai-agents-guide, willison-agent-definition, react-paper, anthropic-context-engineering, anthropic-harnesses, anthropic-multi-agent, owasp-excessive-agency]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : « où est mon colis ? »
+
+Une boutique en ligne reçoit cette question cent fois par jour. Derrière, il y a cent histoires. Le colis est chez une voisine. L'adresse n'avait pas de numéro. Le transporteur l'a perdu. La commande est partie en deux paquets.
+
+L'équipe a dessiné un schéma avec toutes les branches. Il fait trois pages, et il manque toujours un cas. Pourtant, une personne du service client n'a pas de schéma. Elle regarde la commande, puis le suivi, et ce qu'elle lit lui dit où regarder ensuite.
+
+## Workflow ou agent ?
+
+Anthropic distingue les deux par une question : **qui choisit l'étape suivante ?**
+
+| | Workflow | Agent |
+|---|---|---|
+| Les étapes sont choisies par | votre code | le modèle |
+| Le chemin | connu d'avance | découvert en route |
+| Le coût d'une demande | presque constant | variable |
+| Quand ça échoue | on sait à quelle étape | il faut relire tout le parcours |
+
+Le conseil du même article : commencer par la solution la plus simple, et n'ajouter de la complexité que si elle améliore vraiment le résultat. Cela peut vouloir dire ne pas construire d'agent du tout.
+
+## La boucle
+
+```mermaid
+flowchart LR
+  B[But] --> M{Le modèle<br/>choisit}
+  M -->|un outil| O[Votre code<br/>l'exécute]
+  O -->|le résultat| M
+  M -->|« j'ai fini »| V{Votre code<br/>vérifie}
+  V -->|il manque…| M
+  V -->|c'est bon| F[Terminé]
+  M -->|limite atteinte| H[Une personne]
+```
+
+<div class="pseudo">
+
+Des outils, en boucle, pour atteindre un but
+
+```pseudo
+historique ← le but
+répéter, au plus 10 fois :
+    demander au modèle : « et maintenant ? »
+    s'il demande des outils → les exécuter, noter les résultats
+    s'il dit avoir fini     → vérifier ; si c'est vrai, terminer
+passer la main à une personne, avec l'historique
+```
+
+</div>
+
+À chaque tour, le modèle relit tout l'historique : c'est sa seule mémoire. Le résultat d'un outil lui apporte un fait réel, sur lequel s'appuyer au tour suivant. Cette alternance entre raisonner et agir a été décrite en 2022 dans l'article *ReAct*.
+
+## En code
+
+Le modèle et l'exécution des outils sont deux fonctions reçues en paramètre. <Ref id="tool-use-mcp" /> montre comment écrire la seconde.
+
+```python title="agent.py"
+import json
+from collections import Counter
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Literal
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    name: str
+    input: dict[str, object]
+
+
+@dataclass(frozen=True)
+class Turn:
+    """Une réponse du modèle : du texte, et les outils qu'il demande."""
+
+    text: str
+    calls: tuple[ToolCall, ...] = ()
+    tokens: int = 0
+
+
+@dataclass(frozen=True)
+class Outcome:
+    status: Literal["done", "handed_over"]
+    reason: str
+    history: list[object]
+
+
+def run_agent(
+    goal: str,
+    model: Callable[[list[object]], Turn],
+    run_tool: Callable[[ToolCall], str],
+    what_is_missing: Callable[[], str | None],
+    max_turns: int = 10,
+    max_tokens: int = 50_000,
+) -> Outcome:
+    history: list[object] = [goal]
+    seen: Counter[str] = Counter()
+    spent = 0
+
+    for _ in range(max_turns):
+        turn = model(history)
+        history.append(turn)
+        spent += turn.tokens
+
+        if not turn.calls:  # le modèle dit avoir fini : on vérifie dans les faits
+            missing = what_is_missing()
+            if missing is None:
+                return Outcome("done", turn.text, history)
+            history.append(f"Ce n'est pas fini : {missing}")
+            continue
+
+        if spent > max_tokens:
+            return Outcome("handed_over", "budget dépassé", history)
+
+        for call in turn.calls:
+            key = json.dumps([call.name, call.input], sort_keys=True)
+            seen[key] += 1
+            if seen[key] == 3:
+                return Outcome("handed_over", f"tourne en rond sur {call.name}", history)
+            history.append(run_tool(call))
+
+    return Outcome("handed_over", f"pas fini après {max_turns} tours", history)
+```
+
+La boucle est courte. Ce qui compte, ce sont ses quatre sorties.
+
+| Sortie | Pourquoi |
+|---|---|
+| Le but est atteint, **et vérifié** | un modèle peut annoncer qu'il a fini alors qu'il manque une partie |
+| Trop de tours | sans limite, il peut chercher sans fin quelque chose qui n'existe pas |
+| Trop de tokens | chaque tour renvoie tout l'historique : le coût grimpe de plus en plus vite |
+| Trois fois le même appel | il n'apprend plus rien |
+
+Les trois dernières ne sont pas des échecs honteux. L'agent **passe la main** à une personne, avec tout ce qu'il a trouvé. Elle ne repart pas de zéro.
+
+## La vérification vaut plus que la consigne
+
+`what_is_missing` ne demande pas son avis au modèle. Elle regarde l'état réel : le dossier contient-il une position du colis, ou une réclamation ouverte ? Pour un agent de programmation, ce sont les tests.
+
+C'est la meilleure façon de savoir si un travail convient à un agent. Si vous ne savez pas écrire cette fonction, même en partie, personne ne saura dire si l'agent réussit.
+
+## Donner de l'autonomie petit à petit
+
+L'autonomie se règle outil par outil, pas d'un seul bloc :
+
+1. **Lire** : consulter une commande, un suivi. Sans demander.
+2. **Agir, si ça se défait** : ajouter une note au dossier. Sans demander, mais avec une trace.
+3. **Agir, si ça compte** : rembourser, annuler, envoyer. Une personne valide d'abord.
+
+Le guide d'OpenAI recommande de garder cette validation pour les actions sensibles ou irréversibles, tant que la confiance n'est pas établie. Et la limite se place dans le code qui exécute l'outil : une phrase dans la consigne n'est pas une protection. Voir <Ref id="guardrails" />.
+
+## Quand la tâche est longue
+
+Un modèle ne peut lire qu'une quantité limitée de texte, sa **fenêtre de contexte**. Et bien avant la limite, plus il y a de texte, moins il retrouve sûrement une information précise. Trois réponses, décrites par Anthropic :
+
+- **résumer** l'historique, et repartir du résumé (*compaction*). La version la plus simple : effacer les vieux résultats d'outils ;
+- **prendre des notes** dans un fichier, que l'agent relit plus tard ;
+- **confier une recherche à un sous-agent**, qui lit beaucoup et ne rend qu'une synthèse.
+
+Avant de passer à plusieurs agents, OpenAI conseille de tirer le maximum d'un seul : chaque agent de plus ajoute de la complexité.
+
+## Compromis
+
+- **Gagné** : des cas imprévus traités sans écrire une branche de plus ; un agent qui corrige sa route quand un outil échoue.
+- **Payé** : plus d'attente et de tokens. Anthropic a mesuré, en 2025, environ quatre fois plus de tokens qu'une discussion simple pour un agent.
+- **Moins prévisible** : la même demande peut suivre deux chemins différents. Un test ne compare donc pas les étapes, il vérifie le résultat, sur de nombreux cas : <Ref id="evals" />.
+- **Les erreurs s'accumulent** : une mauvaise lecture au deuxième tour oriente tous les suivants.
+
+## Pièges courants
+
+- **Un agent pour un travail connu.** Si vous pouvez écrire la liste des étapes, écrivez-la : ce sera un workflow.
+- **Une boucle sans limite.** Le défaut se découvre sur la facture.
+- **Croire « c'est fait ».** Vérifiez l'état réel, pas la phrase.
+- **Soigner la consigne et négliger les outils.** Pour son agent de programmation, Anthropic dit avoir passé plus de temps sur les outils que sur la consigne.
+- **Ne pas garder l'historique.** Le jour où l'agent rembourse à tort, il faut pouvoir relire chaque tour : <Ref id="llm-observability" />.
+- **Partir d'un framework sans regarder dessous.** Il fait gagner du temps, mais peut cacher les consignes réellement envoyées. Comprenez d'abord la boucle.

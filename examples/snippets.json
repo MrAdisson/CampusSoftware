@@ -805,6 +805,12 @@
       "lang": "ts",
       "title": "run-tool.ts",
       "to": "ts/src/snippets/tool-use/run-tool.ts"
+    },
+    {
+      "fiche": "ai/agents/agents",
+      "lang": "python",
+      "title": "agent.py",
+      "to": "python/snippets/agents/agent.py"
     }
   ]
 }

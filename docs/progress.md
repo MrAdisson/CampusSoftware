@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 127 / 275 | `█████████░░░░░░░░░░░` 46 % |
-| **Terminées (FR + EN, relues)** | 32 / 275 | `██░░░░░░░░░░░░░░░░░░` 12 % |
+| **Écrites en français** | 128 / 275 | `█████████░░░░░░░░░░░` 47 % |
+| **Terminées (FR + EN, relues)** | 33 / 275 | `██░░░░░░░░░░░░░░░░░░` 12 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -18,7 +18,7 @@
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 44 | 47 | 10 |
 | 4 · Interface et UX | 41 | 40 | 0 | 1 |
-| 5 · Applications IA | 21 | 19 | 0 | 2 |
+| 5 · Applications IA | 21 | 18 | 0 | 3 |
 | 6 · Décider et documenter | 6 | 2 | 1 | 3 |
 
 ## À traduire et à relire (95)
@@ -135,19 +135,18 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (148)
+## À écrire (147)
 
-### Essentiel (30)
+### Essentiel (29)
 
-- [ ] Autonomous Agents · Applications IA › Workflows et agents · cité par 2
-- [ ] Guardrails · Applications IA › Qualité et sûreté · cité par 2
-- [ ] Evals (offline & online) · Applications IA › Qualité et sûreté · cité par 1
+- [ ] Guardrails · Applications IA › Qualité et sûreté · cité par 3
+- [ ] Evals (offline & online) · Applications IA › Qualité et sûreté · cité par 2
+- [ ] LLM Observability · Applications IA › Architecture d'une app LLM · cité par 1
 - [ ] Retrieval-Augmented Generation · Applications IA › RAG et connaissance · cité par 1
 - [ ] Dataclasses · Code › Idiomes Python · cité par 1
 - [ ] Nielsen's 10 Usability Heuristics · Interface et UX › Heuristiques et principes · cité par 1
 - [ ] Cost & Latency Management · Applications IA › Architecture d'une app LLM · cité par 0
 - [ ] LLM Gateway · Applications IA › Architecture d'une app LLM · cité par 0
-- [ ] LLM Observability · Applications IA › Architecture d'une app LLM · cité par 0
 - [ ] Chunking & Indexing · Applications IA › RAG et connaissance · cité par 0
 - [ ] Futures, Promises & async/await · Code › Concurrence · cité par 0
 - [ ] Producer-Consumer · Code › Concurrence · cité par 0
@@ -173,11 +172,12 @@ Relire **avant** de traduire, avec ces questions :
 ### Courant (84)
 
 - [ ] Sealed Interfaces · Code › Idiomes Java · cité par 4
+- [ ] Human-in-the-Loop · Applications IA › Qualité et sûreté · cité par 3
 - [ ] Lazy Load · Code › Enterprise (PoEAA) · cité par 3
 - [ ] In-Process Event Bus · Code › Modernes et transverses · cité par 3
 - [ ] Event-Carried State Transfer · Système › Données · cité par 3
 - [ ] Zero Trust · Système › Sécurité · cité par 3
-- [ ] Human-in-the-Loop · Applications IA › Qualité et sûreté · cité par 2
+- [ ] Routing Workflow · Applications IA › Workflows et agents · cité par 2
 - [ ] Money · Code › Enterprise (PoEAA) · cité par 2
 - [ ] Fluent Interface · Code › Modernes et transverses · cité par 2
 - [ ] Lazy Initialization · Code › Modernes et transverses · cité par 2
@@ -191,8 +191,8 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Pipes & Filters · Système › Styles d'architecture système · cité par 2
 - [ ] Service-Based Architecture · Système › Styles d'architecture système · cité par 2
 - [ ] Evaluator-Optimizer · Applications IA › Workflows et agents · cité par 1
+- [ ] Orchestrator-Workers · Applications IA › Workflows et agents · cité par 1
 - [ ] Parallelization (sectioning, voting) · Applications IA › Workflows et agents · cité par 1
-- [ ] Routing Workflow · Applications IA › Workflows et agents · cité par 1
 - [ ] Clone to Satisfy the Borrow Checker · Code › Anti-patterns · cité par 1
 - [ ] Enum Singleton · Code › Idiomes Java · cité par 1
 - [ ] Optional · Code › Idiomes Java · cité par 1
@@ -211,7 +211,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Modal vs Non-modal Dialog · Interface et UX › Patterns d'interaction · cité par 1
 - [ ] Notifications (toast, banner, inline) · Interface et UX › Patterns d'interaction · cité par 1
 - [ ] Optimistic UI · Interface et UX › Patterns d'interaction · cité par 1
-- [ ] Orchestrator-Workers · Applications IA › Workflows et agents · cité par 0
 - [ ] Long-Running LLM Jobs · Applications IA › Architecture d'une app LLM · cité par 0
 - [ ] Model Routing · Applications IA › Architecture d'une app LLM · cité par 0
 - [ ] Prompt & Semantic Caching · Applications IA › Architecture d'une app LLM · cité par 0
@@ -297,8 +296,9 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (32)
+## Terminées (33)
 
+- [x] [Autonomous Agents](../site/src/content/docs/ai/agents/agents.mdx)
 - [x] [Prompt Chaining](../site/src/content/docs/ai/agents/prompt-chaining.mdx)
 - [x] [Tool Use & MCP](../site/src/content/docs/ai/agents/tool-use-mcp.mdx)
 - [x] [Architecture Decision Record (ADR)](../site/src/content/docs/decide/method/adr.mdx)
