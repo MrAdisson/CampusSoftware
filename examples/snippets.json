@@ -722,6 +722,38 @@
       "title": "id-token.ts",
       "to": "ts/src/snippets/federated-identity/id-token.ts",
       "prepend": "import type { Pending, Provider } from \"./login\";"
+    },
+    {
+      "fiche": "patterns/idioms-ts/exhaustive-checks",
+      "lang": "ts",
+      "title": "parcel.ts",
+      "to": "ts/src/snippets/exhaustive-checks/parcel.ts"
+    },
+    {
+      "fiche": "patterns/idioms-ts/exhaustive-checks",
+      "lang": "ts",
+      "title": "labels.ts",
+      "to": "ts/src/snippets/exhaustive-checks/labels.ts",
+      "prepend": "import type { ParcelStatus } from \"./parcel\";"
+    },
+    {
+      "fiche": "patterns/idioms-ts/exhaustive-checks",
+      "lang": "java",
+      "title": "ParcelStatus.java",
+      "to": "java/core/src/main/java/snippets/exhaustive_checks/ParcelStatus.java",
+      "prepend": "package snippets.exhaustive_checks;"
+    },
+    {
+      "fiche": "patterns/idioms-ts/exhaustive-checks",
+      "lang": "python",
+      "title": "parcel.py",
+      "to": "python/snippets/exhaustive_checks/parcel.py"
+    },
+    {
+      "fiche": "patterns/idioms-ts/exhaustive-checks",
+      "lang": "rust",
+      "title": "parcel.rs",
+      "to": "rust/src/snippets/exhaustive_checks.rs"
     }
   ]
 }

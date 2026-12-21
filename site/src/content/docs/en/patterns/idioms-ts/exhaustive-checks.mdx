@@ -1,0 +1,233 @@
+---
+title: Exhaustiveness Checking (never)
+description: "Writing a `switch` so that the compiler rejects the program when a case is missing. Adding a status, a type or an error then gives you the list of places to complete."
+aka: [Exhaustive switch, assertNever, Exhaustive matching]
+tldr: "A `default` that swallows everything hides omissions: you add a case, everything compiles, and the wrong branch runs silently. So you handle **every case by name**, and close with a line that only compiles if none is left. In TypeScript, that is the `never` type; in Rust, `match` always does it; in Java, a `switch` without `default`; in Python, `assert_never` with a type checker."
+signals:
+  - "A final `default` or `else` that means \"all the others, I suppose\""
+  - "A new status added, and three screens showing it wrongly a week later"
+  - "A text search across the whole project to find the `switch` statements to update"
+useWhen:
+  - "The list of cases is closed and belongs to you: statuses, event types, failure reasons"
+  - "Forgetting a case would have a visible or costly consequence"
+  - "Several functions, in several places, decide on the same list"
+avoidWhen:
+  - "The list is open: HTTP codes, country codes, values from an external API. A deliberate default case is then the right answer"
+  - "Only one value matters, and all the others are truly handled the same way"
+seenIn:
+  - where: Rust
+    how: "An incomplete `match` does not compile (error E0004), and the message names the forgotten case."
+  - where: Java
+    how: "A `switch` that produces a value must cover every constant of an `enum` or every type of a `sealed` interface."
+  - where: typescript-eslint
+    how: "The `switch-exhaustiveness-check` rule reports forgotten cases, with nothing to add to the code."
+notes:
+  discriminated-unions: "the union gives the list of shapes, the check guarantees that all are handled"
+  sealed-interfaces: "in Java, what lets the compiler know the full list"
+  result-type: "a new failure reason shows up at every caller"
+  visitor: "the same guarantee through one method per shape, where the language lacks this `switch`"
+  solid-ocp: "adding a case without touching existing code, when people other than you add some"
+translationOf: "9f5569580ef7"
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../../components/Tradeoffs.astro';
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: the parcel that comes back
+
+A parcel tracking site knows four statuses: preparing, in transit, at the pickup point, delivered. A function says whether the address can still be changed:
+
+```ts title="before.ts"
+function canChangeAddress(status: ParcelStatus): boolean {
+  switch (status) {
+    case "in-transit":
+    case "at-pickup-point":
+    case "delivered":
+      return false;
+    default:
+      return true; // "preparing", obviously
+  }
+}
+```
+
+Six months later, a fifth status is added: returned to sender. Everything compiles, the tests pass. And the site offers to change the address of a parcel already on its way back. The `default` used to mean "preparing"; it now means "preparing, or anything new".
+
+## The solution: name every case, and prove it
+
+<div class="pseudo">
+
+The last case accepts nothing
+
+```pseudo
+depending on the status
+    preparing                    → yes
+    in transit, pickup, arrived  → no
+    is any case still possible?  → compilation error
+```
+
+</div>
+
+In TypeScript, at each `case`, the compiler removes one possibility from the type. When everything is handled, `never` remains, the type that has no value. A function that only accepts `never` therefore compiles only if no case was forgotten.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="parcel.ts"
+export type ParcelStatus =
+  | "preparing"
+  | "in-transit"
+  | "at-pickup-point"
+  | "delivered"
+  | "returned";
+
+export function canChangeAddress(status: ParcelStatus): boolean {
+  switch (status) {
+    case "preparing":
+      return true;
+    case "in-transit":
+    case "at-pickup-point":
+    case "delivered":
+    case "returned":
+      return false;
+    default:
+      return assertNever(status);
+  }
+}
+
+/** Accepts no value: the call only compiles if every case is handled. */
+export function assertNever(value: never): never {
+  throw new Error(`unhandled case: ${JSON.stringify(value)}`);
+}
+```
+
+Without the line `case "returned"`, the compiler names the omission: `Argument of type '"returned"' is not assignable to parameter of type 'never'`.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="ParcelStatus.java"
+public enum ParcelStatus {
+    PREPARING,
+    IN_TRANSIT,
+    AT_PICKUP_POINT,
+    DELIVERED,
+    RETURNED;
+
+    public boolean canChangeAddress() {
+        return switch (this) { // no default: a forgotten status does not compile
+            case PREPARING -> true;
+            case IN_TRANSIT, AT_PICKUP_POINT, DELIVERED, RETURNED -> false;
+        };
+    }
+}
+```
+
+The check applies because this `switch` **produces a value**. The old form, a series of statements on an `enum`, compiles even when incomplete.
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="parcel.py"
+from enum import Enum
+from typing import assert_never
+
+
+class ParcelStatus(Enum):
+    PREPARING = "preparing"
+    IN_TRANSIT = "in-transit"
+    AT_PICKUP_POINT = "at-pickup-point"
+    DELIVERED = "delivered"
+    RETURNED = "returned"
+
+
+def can_change_address(status: ParcelStatus) -> bool:
+    match status:
+        case ParcelStatus.PREPARING:
+            return True
+        case (
+            ParcelStatus.IN_TRANSIT
+            | ParcelStatus.AT_PICKUP_POINT
+            | ParcelStatus.DELIVERED
+            | ParcelStatus.RETURNED
+        ):
+            return False
+        case _:
+            assert_never(status)
+```
+
+Python itself checks nothing before execution: it is mypy or pyright that reports the omission. Without them in the integration pipeline, `assert_never` is only a late error.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="parcel.rs"
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ParcelStatus {
+    Preparing,
+    InTransit,
+    AtPickupPoint,
+    Delivered,
+    Returned,
+}
+
+impl ParcelStatus {
+    pub fn can_change_address(self) -> bool {
+        match self {
+            Self::Preparing => true,
+            Self::InTransit | Self::AtPickupPoint | Self::Delivered | Self::Returned => false,
+        }
+    }
+}
+```
+
+Nothing to add: every `match` must be complete.
+
+</TabItem>
+</Tabs>
+
+## Even shorter: a table
+
+When each case gives a simple value, a table is enough. `Record` requires one entry per status: forgetting one does not compile.
+
+```ts title="labels.ts"
+export const LABELS: Record<ParcelStatus, string> = {
+  preparing: "Preparing",
+  "in-transit": "In transit",
+  "at-pickup-point": "At the pickup point",
+  delivered: "Delivered",
+  returned: "Returned to sender",
+};
+```
+
+## By language
+
+| Language | Who checks | What to write |
+|---|---|---|
+| Rust | the compiler, always | nothing; avoid `_ =>` |
+| Java | the compiler, for a `switch` that produces a value, or that works on a `sealed` interface | no `default` |
+| TypeScript | the compiler, if you ask it to | `assertNever` in the `default`, or the ESLint rule |
+| Python | mypy or pyright | `assert_never`, or their option for checking `match` statements |
+
+The authors of Java's `switch` give the same advice: a complete `switch` **without** `default` is better than a complete `switch` with one. The `default`, they say, risks sweeping omissions under the rug.
+
+## And at runtime?
+
+The compiler reasons on declared types. A value from elsewhere can contradict them: an API that already has the `"lost"` status, a database filled by a more recent version. That is why `assertNever` **throws an error** instead of doing nothing. Java adds such a branch to the `switch` by itself.
+
+Better still: check the value at the entrance of the system, where it arrives. The rest of the code can then trust its types.
+
+## Trade-offs
+
+<Tradeoffs />
+
+- **Gained**: adding a case becomes a guided task, error after error; no default behaviour that nobody chose.
+- **Paid**: each new case forces a change in every `switch`. That is the point, but with fifty of them, it is a sign that the behaviour should live in a single place.
+- **Limit**: for a library, adding a case breaks its users' compilation. Rust has `#[non_exhaustive]` for this: the attribute announces that other cases will come, and forces other projects to keep a default branch.
+
+## Common pitfalls
+
+- **The convenience `default`.** `default: return ""` silences the compiler today and hides tomorrow's omission.
+- **The test that names only one case.** `if (status === "preparing")` or `matches!(status, Preparing)` in Rust are short, but a new status always lands on the "no" side, without a warning. Keep them for questions that truly concern one case only.
+- **An open list treated as closed.** The carrier adds a status without notice, and the whole page crashes. Translate its values into yours at the entrance, with an "unknown" case planned.
+- **A type that is too wide.** If `status` is a plain `string`, one possibility always remains, and the check is impossible. Declare the union.
+- **Python without a checker.** `assert_never` looks reassuring, but nobody runs it before production.

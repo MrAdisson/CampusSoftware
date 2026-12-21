@@ -2995,6 +2995,22 @@ typescript-narrowing:
   type: doc
   note: Unions discriminées et vérification d'exhaustivité avec never
   noteEn: "Discriminated unions and exhaustiveness checking with never"
+typescript-eslint-switch-exhaustiveness:
+  title: switch-exhaustiveness-check
+  author: typescript-eslint
+  url: https://typescript-eslint.io/rules/switch-exhaustiveness-check/
+  type: doc
+rust-book-match:
+  title: "The match Control Flow Construct (The Rust Programming Language, ch. 6)"
+  author: Steve Klabnik, Carol Nichols & Chris Krycho
+  url: https://doc.rust-lang.org/book/ch06-02-match.html
+  type: book
+  note: « Matches Are Exhaustive »
+rust-reference-non-exhaustive:
+  title: "The non_exhaustive attribute (The Rust Reference)"
+  author: The Rust Project
+  url: https://doc.rust-lang.org/reference/attributes/type_system.html
+  type: doc
 minsky-effective-ml:
   title: Effective ML Revisited
   author: Yaron Minsky (Jane Street)

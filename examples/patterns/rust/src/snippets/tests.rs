@@ -250,3 +250,12 @@ fn each_refusal_carries_its_own_data() {
         })
     );
 }
+
+#[test]
+fn only_a_parcel_in_preparation_can_change_address() {
+    use super::exhaustive_checks::ParcelStatus::*;
+    assert!(Preparing.can_change_address());
+    for status in [InTransit, AtPickupPoint, Delivered, Returned] {
+        assert!(!status.can_change_address());
+    }
+}

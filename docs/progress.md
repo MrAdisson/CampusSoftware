@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 122 / 275 | `█████████░░░░░░░░░░░` 44 % |
-| **Terminées (FR + EN, relues)** | 27 / 275 | `██░░░░░░░░░░░░░░░░░░` 10 % |
+| **Écrites en français** | 123 / 275 | `█████████░░░░░░░░░░░` 45 % |
+| **Terminées (FR + EN, relues)** | 28 / 275 | `██░░░░░░░░░░░░░░░░░░` 10 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -16,7 +16,7 @@
 | 0 · Fondamentaux | 19 | 0 | 19 | 0 |
 | 1 · Système | 74 | 44 | 15 | 15 |
 | 2 · Application | 13 | 0 | 13 | 0 |
-| 3 · Code | 101 | 46 | 47 | 8 |
+| 3 · Code | 101 | 45 | 47 | 9 |
 | 4 · Interface et UX | 41 | 40 | 0 | 1 |
 | 5 · Applications IA | 21 | 21 | 0 | 0 |
 | 6 · Décider et documenter | 6 | 2 | 1 | 3 |
@@ -54,13 +54,13 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Domain Event](../site/src/content/docs/patterns/ddd/domain-event.mdx) · cité par 11
 - [ ] [Module Boundaries (public API vs internal)](../site/src/content/docs/app/organization/module-boundaries.mdx) · cité par 10
 - [ ] [Fallacies of Distributed Computing](../site/src/content/docs/fundamentals/distributed/fallacies-of-distributed-computing.mdx) · cité par 10
+- [ ] [Open/Closed Principle](../site/src/content/docs/fundamentals/principles/solid-ocp.mdx) · cité par 10
 - [ ] [Single Responsibility Principle](../site/src/content/docs/fundamentals/principles/solid-srp.mdx) · cité par 10
 - [ ] [Aggregate](../site/src/content/docs/patterns/ddd/aggregate.mdx) · cité par 10
 - [ ] [Repository](../site/src/content/docs/patterns/enterprise/repository.mdx) · cité par 10
 - [ ] [Decorator](../site/src/content/docs/patterns/gof-structural/decorator.mdx) · cité par 10
 - [ ] [Consistency Models](../site/src/content/docs/fundamentals/distributed/consistency-models.mdx) · cité par 9
 - [ ] [Separation of Concerns](../site/src/content/docs/fundamentals/principles/separation-of-concerns.mdx) · cité par 9
-- [ ] [Open/Closed Principle](../site/src/content/docs/fundamentals/principles/solid-ocp.mdx) · cité par 9
 - [ ] [Conway's Law](../site/src/content/docs/fundamentals/qualities/conways-law.mdx) · cité par 9
 - [ ] [Service Layer](../site/src/content/docs/patterns/enterprise/service-layer.mdx) · cité par 9
 - [ ] [Factory Method](../site/src/content/docs/patterns/gof-creational/factory-method.mdx) · cité par 9
@@ -126,16 +126,16 @@ Relire **avant** de traduire, avec ces questions :
 
 ### Spécialisé (8)
 
+- [ ] [Visitor](../site/src/content/docs/patterns/gof-behavioral/visitor.mdx) · cité par 7
 - [ ] [Event Sourcing](../site/src/content/docs/system/data/event-sourcing.mdx) · cité par 7
 - [ ] [Memento](../site/src/content/docs/patterns/gof-behavioral/memento.mdx) · cité par 6
-- [ ] [Visitor](../site/src/content/docs/patterns/gof-behavioral/visitor.mdx) · cité par 6
 - [ ] [Bridge](../site/src/content/docs/patterns/gof-structural/bridge.mdx) · cité par 6
 - [ ] [Flyweight](../site/src/content/docs/patterns/gof-structural/flyweight.mdx) · cité par 6
 - [ ] [Prototype](../site/src/content/docs/patterns/gof-creational/prototype.mdx) · cité par 5
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (153)
+## À écrire (152)
 
 ### Essentiel (32)
 
@@ -172,11 +172,10 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Gestalt Principles · Interface et UX › Lois et perception · cité par 0
 - [ ] Jakob's Law · Interface et UX › Lois et perception · cité par 0
 
-### Courant (87)
+### Courant (86)
 
 - [ ] Data Mapper · Code › Enterprise (PoEAA) · cité par 4
-- [ ] Exhaustiveness Checking (never) · Code › Idiomes TypeScript · cité par 4
-- [ ] Sealed Interfaces · Code › Idiomes Java · cité par 3
+- [ ] Sealed Interfaces · Code › Idiomes Java · cité par 4
 - [ ] In-Process Event Bus · Code › Modernes et transverses · cité par 3
 - [ ] Event-Carried State Transfer · Système › Données · cité par 3
 - [ ] SLO & Error Budget · Système › Déploiement et exploitation · cité par 3
@@ -302,7 +301,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (27)
+## Terminées (28)
 
 - [x] [Architecture Decision Record (ADR)](../site/src/content/docs/decide/method/adr.mdx)
 - [x] [C4 Model](../site/src/content/docs/decide/method/c4-model.mdx)
@@ -313,6 +312,7 @@ Relire **avant** de traduire, avec ces questions :
 - [x] [From / Into conversions](../site/src/content/docs/patterns/idioms-rust/from-into.mdx)
 - [x] [Newtype](../site/src/content/docs/patterns/idioms-rust/newtype.mdx)
 - [x] [Discriminated Unions](../site/src/content/docs/patterns/idioms-ts/discriminated-unions.mdx)
+- [x] [Exhaustiveness Checking (never)](../site/src/content/docs/patterns/idioms-ts/exhaustive-checks.mdx)
 - [x] [Plugin](../site/src/content/docs/patterns/modern/plugin.mdx)
 - [x] [Result / Either](../site/src/content/docs/patterns/modern/result-type.mdx)
 - [x] [API Versioning & Compatibility](../site/src/content/docs/system/api/api-versioning.mdx)

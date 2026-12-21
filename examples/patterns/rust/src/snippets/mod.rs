@@ -8,6 +8,7 @@ pub mod domain_event;
 pub mod domain_service;
 pub mod dto;
 pub mod entity;
+pub mod exhaustive_checks;
 pub mod from_into_effort;
 pub mod from_into_import;
 pub mod newtype;

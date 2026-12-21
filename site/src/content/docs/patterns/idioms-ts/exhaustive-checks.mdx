@@ -1,0 +1,239 @@
+---
+title: Exhaustiveness Checking (never)
+description: "Écrire un `switch` de façon que le compilateur refuse le programme quand un cas manque. Ajouter un statut, un type ou une erreur donne alors la liste des endroits à compléter."
+aka: [Vérification d'exhaustivité, assertNever, Exhaustive switch]
+tldr: "Un `default` qui avale tout cache les oublis : on ajoute un cas, tout compile, et la mauvaise branche s'exécute en silence. On traite donc **chaque cas par son nom**, et on ferme avec une ligne qui ne compile que s'il n'en reste aucun. En TypeScript, c'est le type `never` ; en Rust, `match` le fait toujours ; en Java, un `switch` sans `default` ; en Python, `assert_never` avec un vérificateur de types."
+signals:
+  - "Un `default` ou un `else` final qui veut dire « tous les autres, je suppose »"
+  - "Un nouveau statut ajouté, et trois écrans qui l'affichent mal une semaine plus tard"
+  - "Une recherche de texte dans tout le projet pour trouver les `switch` à mettre à jour"
+useWhen:
+  - "La liste des cas est fermée et vous appartient : statuts, types d'événements, raisons d'échec"
+  - "Oublier un cas aurait une conséquence visible ou coûteuse"
+  - "Plusieurs fonctions, à plusieurs endroits, se décident sur la même liste"
+avoidWhen:
+  - "La liste est ouverte : codes HTTP, codes pays, valeurs d'une API extérieure. Un cas par défaut assumé est alors la bonne réponse"
+  - "Une seule valeur compte, et toutes les autres se traitent vraiment pareil"
+contexts: [frontend, backend, library]
+seenIn:
+  - where: Rust
+    how: "Un `match` incomplet ne compile pas (erreur E0004), et le message nomme le cas oublié."
+  - where: Java
+    how: "Un `switch` qui produit une valeur doit couvrir toutes les constantes d'un `enum` ou tous les types d'une interface `sealed`."
+  - where: typescript-eslint
+    how: "La règle `switch-exhaustiveness-check` signale les cas oubliés, sans rien ajouter au code."
+tradeoffs:
+  evolvability: 5
+  readability: 4
+  boilerplate: 3
+  flexibility: 3
+related:
+  - { id: discriminated-unions, rel: combined-with, note: "l'union donne la liste des formes, la vérification garantit qu'on les traite toutes" }
+  - { id: sealed-interfaces, rel: combined-with, note: "en Java, ce qui permet au compilateur de connaître la liste complète" }
+  - { id: result-type, rel: combined-with, note: "une nouvelle raison d'échec se voit chez tous les appelants" }
+  - { id: visitor, rel: alternative, note: "la même garantie par une méthode par forme, là où le langage n'a pas ce `switch`" }
+  - { id: solid-ocp, rel: alternative, note: "ajouter un cas sans toucher à l'existant, quand d'autres que vous en ajoutent" }
+sources: [typescript-narrowing, typescript-eslint-switch-exhaustiveness, jep-441-pattern-switch, rust-book-match, python-typing-exhaustiveness, rust-reference-non-exhaustive]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : le colis qui revient
+
+Un site de suivi de colis connaît quatre statuts : en préparation, en transit, au point relais, livré. Une fonction dit si l'on peut encore changer l'adresse :
+
+```ts title="before.ts"
+function canChangeAddress(status: ParcelStatus): boolean {
+  switch (status) {
+    case "in-transit":
+    case "at-pickup-point":
+    case "delivered":
+      return false;
+    default:
+      return true; // « en préparation », évidemment
+  }
+}
+```
+
+Six mois plus tard, on ajoute un cinquième statut : retourné à l'expéditeur. Tout compile, les tests passent. Et le site propose de changer l'adresse d'un colis déjà reparti. Le `default` voulait dire « en préparation » ; il dit maintenant « en préparation, ou n'importe quoi de nouveau ».
+
+## La solution : nommer chaque cas, et le prouver
+
+<div class="pseudo">
+
+Le dernier cas n'accepte rien
+
+```pseudo
+selon le statut
+    en préparation               → oui
+    en transit, relais, livré    → non
+    reste-t-il un cas possible ? → erreur de compilation
+```
+
+</div>
+
+En TypeScript, à chaque `case`, le compilateur retire une possibilité du type. Quand tout est traité, il reste `never`, le type qui n'a aucune valeur. Une fonction qui n'accepte que `never` ne compile donc que si aucun cas n'a été oublié.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="parcel.ts"
+export type ParcelStatus =
+  | "preparing"
+  | "in-transit"
+  | "at-pickup-point"
+  | "delivered"
+  | "returned";
+
+export function canChangeAddress(status: ParcelStatus): boolean {
+  switch (status) {
+    case "preparing":
+      return true;
+    case "in-transit":
+    case "at-pickup-point":
+    case "delivered":
+    case "returned":
+      return false;
+    default:
+      return assertNever(status);
+  }
+}
+
+/** N'accepte aucune valeur : l'appel ne compile que si tous les cas sont traités. */
+export function assertNever(value: never): never {
+  throw new Error(`cas non traité : ${JSON.stringify(value)}`);
+}
+```
+
+Sans la ligne `case "returned"`, le compilateur nomme l'oubli : `Argument of type '"returned"' is not assignable to parameter of type 'never'`.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="ParcelStatus.java"
+public enum ParcelStatus {
+    PREPARING,
+    IN_TRANSIT,
+    AT_PICKUP_POINT,
+    DELIVERED,
+    RETURNED;
+
+    public boolean canChangeAddress() {
+        return switch (this) { // pas de default : un statut oublié ne compile pas
+            case PREPARING -> true;
+            case IN_TRANSIT, AT_PICKUP_POINT, DELIVERED, RETURNED -> false;
+        };
+    }
+}
+```
+
+La vérification vaut parce que ce `switch` **produit une valeur**. L'ancienne forme, une suite d'instructions sur un `enum`, compile même incomplète.
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="parcel.py"
+from enum import Enum
+from typing import assert_never
+
+
+class ParcelStatus(Enum):
+    PREPARING = "preparing"
+    IN_TRANSIT = "in-transit"
+    AT_PICKUP_POINT = "at-pickup-point"
+    DELIVERED = "delivered"
+    RETURNED = "returned"
+
+
+def can_change_address(status: ParcelStatus) -> bool:
+    match status:
+        case ParcelStatus.PREPARING:
+            return True
+        case (
+            ParcelStatus.IN_TRANSIT
+            | ParcelStatus.AT_PICKUP_POINT
+            | ParcelStatus.DELIVERED
+            | ParcelStatus.RETURNED
+        ):
+            return False
+        case _:
+            assert_never(status)
+```
+
+Python lui-même ne vérifie rien avant l'exécution : c'est mypy ou pyright qui signale l'oubli. Sans eux dans la chaîne d'intégration, `assert_never` n'est qu'une erreur tardive.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="parcel.rs"
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ParcelStatus {
+    Preparing,
+    InTransit,
+    AtPickupPoint,
+    Delivered,
+    Returned,
+}
+
+impl ParcelStatus {
+    pub fn can_change_address(self) -> bool {
+        match self {
+            Self::Preparing => true,
+            Self::InTransit | Self::AtPickupPoint | Self::Delivered | Self::Returned => false,
+        }
+    }
+}
+```
+
+Rien à ajouter : tout `match` doit être complet.
+
+</TabItem>
+</Tabs>
+
+## Encore plus court : une table
+
+Quand chaque cas donne une simple valeur, une table suffit. `Record` exige une entrée par statut : en oublier une ne compile pas.
+
+```ts title="labels.ts"
+export const LABELS: Record<ParcelStatus, string> = {
+  preparing: "En préparation",
+  "in-transit": "En transit",
+  "at-pickup-point": "Au point relais",
+  delivered: "Livré",
+  returned: "Retourné à l'expéditeur",
+};
+```
+
+## Selon le langage
+
+| Langage | Qui vérifie | Ce qu'il faut écrire |
+|---|---|---|
+| Rust | le compilateur, toujours | rien ; éviter `_ =>` |
+| Java | le compilateur, pour un `switch` qui produit une valeur, ou qui porte sur une interface `sealed` | pas de `default` |
+| TypeScript | le compilateur, si on le lui demande | `assertNever` dans le `default`, ou la règle ESLint |
+| Python | mypy ou pyright | `assert_never`, ou leur option de contrôle des `match` |
+
+Les auteurs du `switch` de Java donnent la même consigne : un `switch` complet **sans** `default` vaut mieux qu'un `switch` complet avec. Le `default` risque, disent-ils, de cacher les oublis sous le tapis.
+
+## Et à l'exécution ?
+
+Le compilateur raisonne sur les types déclarés. Une valeur venue d'ailleurs peut les contredire : une API qui a déjà le statut `"lost"`, une base remplie par une version plus récente. C'est pourquoi `assertNever` **lève une erreur**, au lieu de ne rien faire. Java ajoute de lui-même une telle branche au `switch`.
+
+Mieux encore : vérifier la valeur à l'entrée du système, là où elle arrive. Le reste du code peut alors croire ses types.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : ajouter un cas devient une tâche guidée, erreur après erreur ; pas de comportement par défaut choisi par personne.
+- **Payé** : chaque nouveau cas oblige à modifier tous les `switch`. C'est le but, mais avec cinquante `switch`, c'est le signe que le comportement devrait vivre à un seul endroit.
+- **Limite** : pour une bibliothèque, ajouter un cas casse la compilation des utilisateurs. Rust a prévu `#[non_exhaustive]` : l'attribut annonce que d'autres cas viendront, et oblige les autres projets à garder une branche par défaut.
+
+## Pièges courants
+
+- **Le `default` de confort.** `default: return ""` fait taire le compilateur aujourd'hui et cache l'oubli de demain.
+- **Le test qui ne nomme qu'un cas.** `if (status === "preparing")` ou `matches!(status, Preparing)` en Rust sont courts, mais un nouveau statut tombe toujours du côté « non », sans avertissement. À garder pour les questions qui ne concernent vraiment qu'un cas.
+- **Une liste ouverte traitée comme fermée.** Le transporteur ajoute un statut sans prévenir, et la page entière plante. Traduire ses valeurs vers les vôtres à l'entrée, avec un cas « inconnu » prévu.
+- **Un type trop large.** Si `status` est un simple `string`, il reste toujours une possibilité, et la vérification est impossible. Déclarer l'union.
+- **Python sans vérificateur.** `assert_never` rassure, mais personne ne l'exécute avant la production.
