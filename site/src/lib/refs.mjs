@@ -58,11 +58,12 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * En anglais, « State », « Command » ou « Proxy » en début de phrase sont des mots ordinaires :
  * un titre d'un seul mot ne compte qu'au milieu d'une phrase, où la majuscule désigne le pattern.
  */
-export function plainMentions(body, concepts, selfId, { english = false } = {}) {
+export function plainMentions(body, concepts, selfId, { english = false, aka = [] } = {}) {
 	let prose = proseOf(body);
 	// Le nom de la fiche elle-même d'abord : sur « API Gateway », « Amazon API Gateway » ne cite pas « Gateway ».
 	const self = concepts.find((c) => c.id === selfId);
-	for (const name of [self?.title, self?.fr]) if (name) prose = prose.replaceAll(name, ' ');
+	// Ses autres noms aussi : sur « LLM Gateway », « GenAI Gateway » ne cite pas « Gateway ».
+	for (const name of [self?.title, self?.fr, ...aka]) if (name) prose = prose.replaceAll(name, ' ');
 	// Titres les plus longs d'abord, puis on efface ce qui a été trouvé :
 	// « Anemic Domain Model » ne doit pas signaler aussi « Domain Model ».
 	const names = concepts

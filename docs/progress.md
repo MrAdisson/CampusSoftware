@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 132 / 275 | `██████████░░░░░░░░░░` 48 % |
-| **Terminées (FR + EN, relues)** | 37 / 275 | `███░░░░░░░░░░░░░░░░░` 13 % |
+| **Écrites en français** | 133 / 275 | `██████████░░░░░░░░░░` 48 % |
+| **Terminées (FR + EN, relues)** | 38 / 275 | `███░░░░░░░░░░░░░░░░░` 14 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -18,7 +18,7 @@
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 44 | 47 | 10 |
 | 4 · Interface et UX | 41 | 40 | 0 | 1 |
-| 5 · Applications IA | 21 | 14 | 0 | 7 |
+| 5 · Applications IA | 21 | 13 | 0 | 8 |
 | 6 · Décider et documenter | 6 | 2 | 1 | 3 |
 
 ## À traduire et à relire (95)
@@ -40,9 +40,9 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Data Transfer Object](../site/src/content/docs/patterns/enterprise/dto.mdx) · cité par 15
 - [ ] [Dependency Injection](../site/src/content/docs/patterns/modern/dependency-injection.mdx) · cité par 15
 - [ ] [Value Object](../site/src/content/docs/patterns/ddd/value-object.mdx) · cité par 14
+- [ ] [Adapter](../site/src/content/docs/patterns/gof-structural/adapter.mdx) · cité par 14
 - [ ] [Coupling & Cohesion](../site/src/content/docs/fundamentals/principles/coupling-cohesion.mdx) · cité par 13
 - [ ] [Entity](../site/src/content/docs/patterns/ddd/entity.mdx) · cité par 13
-- [ ] [Adapter](../site/src/content/docs/patterns/gof-structural/adapter.mdx) · cité par 13
 - [ ] [Facade](../site/src/content/docs/patterns/gof-structural/facade.mdx) · cité par 13
 - [ ] [Bounded Context](../site/src/content/docs/app/organization/bounded-context.mdx) · cité par 12
 - [ ] [Transactional Outbox](../site/src/content/docs/system/data/transactional-outbox.mdx) · cité par 12
@@ -53,13 +53,13 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Dependency Inversion Principle](../site/src/content/docs/fundamentals/principles/solid-dip.mdx) · cité par 11
 - [ ] [Domain Event](../site/src/content/docs/patterns/ddd/domain-event.mdx) · cité par 11
 - [ ] [Repository](../site/src/content/docs/patterns/enterprise/repository.mdx) · cité par 11
+- [ ] [Circuit Breaker](../site/src/content/docs/system/resilience/circuit-breaker.mdx) · cité par 11
 - [ ] [Module Boundaries (public API vs internal)](../site/src/content/docs/app/organization/module-boundaries.mdx) · cité par 10
 - [ ] [Fallacies of Distributed Computing](../site/src/content/docs/fundamentals/distributed/fallacies-of-distributed-computing.mdx) · cité par 10
 - [ ] [Open/Closed Principle](../site/src/content/docs/fundamentals/principles/solid-ocp.mdx) · cité par 10
 - [ ] [Single Responsibility Principle](../site/src/content/docs/fundamentals/principles/solid-srp.mdx) · cité par 10
 - [ ] [Aggregate](../site/src/content/docs/patterns/ddd/aggregate.mdx) · cité par 10
 - [ ] [Decorator](../site/src/content/docs/patterns/gof-structural/decorator.mdx) · cité par 10
-- [ ] [Circuit Breaker](../site/src/content/docs/system/resilience/circuit-breaker.mdx) · cité par 10
 - [ ] [Consistency Models](../site/src/content/docs/fundamentals/distributed/consistency-models.mdx) · cité par 9
 - [ ] [Separation of Concerns](../site/src/content/docs/fundamentals/principles/separation-of-concerns.mdx) · cité par 9
 - [ ] [Conway's Law](../site/src/content/docs/fundamentals/qualities/conways-law.mdx) · cité par 9
@@ -135,16 +135,15 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (143)
+## À écrire (142)
 
-### Essentiel (25)
+### Essentiel (24)
 
-- [ ] LLM Observability · Applications IA › Architecture d'une app LLM · cité par 3
+- [ ] LLM Observability · Applications IA › Architecture d'une app LLM · cité par 4
+- [ ] Cost & Latency Management · Applications IA › Architecture d'une app LLM · cité par 1
 - [ ] Dataclasses · Code › Idiomes Python · cité par 1
 - [ ] Rate Limiting & Throttling · Système › Résilience · cité par 1
 - [ ] Nielsen's 10 Usability Heuristics · Interface et UX › Heuristiques et principes · cité par 1
-- [ ] Cost & Latency Management · Applications IA › Architecture d'une app LLM · cité par 0
-- [ ] LLM Gateway · Applications IA › Architecture d'une app LLM · cité par 0
 - [ ] Futures, Promises & async/await · Code › Concurrence · cité par 0
 - [ ] Producer-Consumer · Code › Concurrence · cité par 0
 - [ ] Thread Pool · Code › Concurrence · cité par 0
@@ -191,6 +190,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Based Architecture · Système › Styles d'architecture système · cité par 2
 - [ ] Orchestrator-Workers · Applications IA › Workflows et agents · cité par 1
 - [ ] Parallelization (sectioning, voting) · Applications IA › Workflows et agents · cité par 1
+- [ ] Model Routing · Applications IA › Architecture d'une app LLM · cité par 1
 - [ ] Prompt & Semantic Caching · Applications IA › Architecture d'une app LLM · cité par 1
 - [ ] Clone to Satisfy the Borrow Checker · Code › Anti-patterns · cité par 1
 - [ ] Enum Singleton · Code › Idiomes Java · cité par 1
@@ -211,7 +211,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Notifications (toast, banner, inline) · Interface et UX › Patterns d'interaction · cité par 1
 - [ ] Optimistic UI · Interface et UX › Patterns d'interaction · cité par 1
 - [ ] Long-Running LLM Jobs · Applications IA › Architecture d'une app LLM · cité par 0
-- [ ] Model Routing · Applications IA › Architecture d'une app LLM · cité par 0
 - [ ] Streaming Responses · Applications IA › Architecture d'une app LLM · cité par 0
 - [ ] Architecture Review Checklist · Décider et documenter › Méthode · cité par 0
 - [ ] Golden Hammer · Code › Anti-patterns · cité par 0
@@ -292,11 +291,12 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (37)
+## Terminées (38)
 
 - [x] [Autonomous Agents](../site/src/content/docs/ai/agents/agents.mdx)
 - [x] [Prompt Chaining](../site/src/content/docs/ai/agents/prompt-chaining.mdx)
 - [x] [Tool Use & MCP](../site/src/content/docs/ai/agents/tool-use-mcp.mdx)
+- [x] [LLM Gateway](../site/src/content/docs/ai/architecture/llm-gateway.mdx)
 - [x] [Evals (offline & online)](../site/src/content/docs/ai/quality/evals.mdx)
 - [x] [Guardrails](../site/src/content/docs/ai/quality/guardrails.mdx)
 - [x] [Chunking & Indexing](../site/src/content/docs/ai/rag/chunking-indexing.mdx)

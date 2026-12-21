@@ -1,0 +1,193 @@
+---
+title: LLM Gateway
+description: "A single service that every model call goes through: it holds the keys, chooses the model, counts the spend and takes over when a provider is down."
+aka: [AI Gateway, GenAI Gateway, LLM Proxy]
+tldr: "An LLM, a large language model, is called over the network, at a provider or on your own servers. When several applications do so, each has its own key, its own retries and its own bill. An **LLM gateway** is a service placed between them and the providers. Applications ask for a **task** (“writing”), the gateway chooses the **model**. It holds the real keys, gives everyone a budget, logs each call and moves to another model if the first one does not answer. In return, if it goes down, everyone stops."
+signals:
+  - "The bill has doubled, and nobody knows which application did it"
+  - "The same provider key is copied into six repositories"
+  - "The provider retires a model: every application has to be changed and released again"
+  - "An outage at the provider stops all your assistants at once"
+useWhen:
+  - "Several applications or several teams call models"
+  - "You need a shared budget, log or set of privacy rules"
+  - "You want to be able to change model without releasing the applications again"
+avoidWhen:
+  - "A single application calls a single provider: a class in its code is enough ([[adapter]])"
+  - "Nobody can run this service as seriously as a database"
+  - "It would stop you from meeting your availability commitments"
+seenIn:
+  - where: GenAI Gateway, at Uber
+    how: "A service in Go that gives access to models from several vendors and to Uber's own. It masks personal data before sending. In 2024, close to 30 teams used it."
+  - where: LiteLLM
+    how: "An open source server you host yourself: one virtual key per team, with its models, its budget and its limits."
+  - where: Cloudflare AI Gateway
+    how: "A managed service: logs, cost, cache, rate limiting, retries and fallback models."
+notes:
+  api-gateway: "it guards the way in to your services; this one guards the way out to the models"
+  adapter: "the same idea inside the code of a single application"
+  llm-observability: "every call goes through here: it is the right place to record them"
+  cost-latency: "budgets, caps and cache are set here"
+  model-routing: "choose the model according to how hard the request is"
+  circuit-breaker: "stop calling a provider that is down for a while"
+  secrets-management: "the provider keys live in one place"
+  guardrails: "shared checks, applied to every call"
+translationOf: "03f2e38a71f6"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## Typical case: the Monday bill
+
+A garden centre chain uses models in three applications: an assistant for customers, a tool that writes product sheets, an email sorter. Each of them copied the same provider key.
+
+On Monday, the provider announces that the budget for the month is spent. Which one used it all? The bill shows only one key. To stop the culprit, you have to cut that key, and so all three.
+
+## The idea: a single way out
+
+```mermaid
+flowchart LR
+  A[Customer assistant] --> G
+  B[Product sheets] --> G
+  C[Email sorter] --> G
+  G["LLM gateway<br/>keys, budgets, log"] --> M1[Provider A]
+  G -.->|if A does not answer| M2[Provider B]
+```
+
+<div class="pseudo">
+
+A telephone switchboard: you ask for a department, not a number
+
+```pseudo
+who is calling?             unknown → refuse
+is this task allowed?            no → refuse
+is there any budget left?        no → refuse
+
+for each model planned for this task:
+    if it answers → log who, what, how much; return the answer
+    if it is down → try the next one
+```
+
+</div>
+
+## The core of a gateway
+
+```java title="LlmGateway.java"
+public final class LlmGateway {
+    public record App(String name, Set<String> tasks, long monthlyTokens) {}
+
+    public record Reply(String text, long tokens) {}
+
+    public interface Model {
+        String name();
+
+        Reply ask(String prompt) throws Unavailable;
+    }
+
+    public interface UsageLog {
+        long tokensThisMonth(String app);
+
+        void answered(String app, String task, String model, long tokens);
+
+        void failed(String app, String task, String model, String reason);
+    }
+
+    /** Outage, timeout, rate limit: another model can answer. */
+    public static final class Unavailable extends Exception {
+        public Unavailable(String reason) {
+            super(reason);
+        }
+    }
+
+    /** Refused by the gateway: trying again will change nothing. */
+    public static final class Refused extends RuntimeException {
+        public Refused(String reason) {
+            super(reason);
+        }
+    }
+
+    private final Map<String, App> appsByKey; // one key per application, never the provider's
+    private final Map<String, List<Model>> modelsByTask; // “writing” → [model A, model B]
+    private final UsageLog usage;
+
+    public LlmGateway(
+            Map<String, App> appsByKey, Map<String, List<Model>> modelsByTask, UsageLog usage) {
+        this.appsByKey = Map.copyOf(appsByKey);
+        this.modelsByTask = Map.copyOf(modelsByTask);
+        this.usage = usage;
+    }
+
+    public Reply ask(String appKey, String task, String prompt) throws Unavailable {
+        App app = appsByKey.get(appKey);
+        if (app == null) throw new Refused("Unknown key");
+        if (!app.tasks().contains(task)) throw new Refused(app.name() + ": task not allowed");
+        if (usage.tokensThisMonth(app.name()) >= app.monthlyTokens())
+            throw new Refused(app.name() + ": monthly budget used up");
+
+        for (Model model : modelsByTask.getOrDefault(task, List.of())) {
+            try {
+                Reply reply = model.ask(prompt);
+                usage.answered(app.name(), task, model.name(), reply.tokens());
+                return reply;
+            } catch (Unavailable e) {
+                usage.failed(app.name(), task, model.name(), e.getMessage());
+            }
+        }
+        throw new Unavailable("No model answers for: " + task);
+    }
+}
+```
+
+Three details matter:
+
+- **The application names a task, not a model.** Replacing the “writing” model happens in the gateway, without anyone releasing again.
+- **Only an outage triggers a change of model.** A malformed request will fail everywhere. Sending it to three providers costs three times as much for nothing.
+- **The budget is checked before, the spend recorded after.** Simultaneous calls can therefore go slightly over it. For a strict stop, reserve an estimate before the call.
+
+## Three possible forms
+
+| Form | When | What it takes |
+|---|---|---|
+| A class or a library inside the application | a single application | nothing to host, but nothing shared |
+| A server you host yourself, such as LiteLLM or MLflow | several teams, data that stays with you | running it, updating it, protecting it |
+| A managed service, such as Cloudflare AI Gateway | several teams, little to operate | sending your requests through one more company |
+
+The LiteLLM documentation gives a simple rule. The gateway fits as soon as several applications or people call models, or if you need virtual keys, spend tracking or logs in one place. Otherwise, the library is enough.
+
+## Changing model is not neutral
+
+The backup model answers differently. A prompt tuned for model A can give a worse result on model B, or a format your code cannot read.
+
+- **Test the backup like the main one**, with the same <Ref id="evals" />.
+- **Make the change visible.** Record which model answered, otherwise a drop in quality stays a mystery.
+- **The price changes too.** At OpenRouter, a request is billed at the price of the model that answered.
+- **Part of the conversation can be lost.** LiteLLM warns that the encrypted reasoning produced by one provider cannot be read by another: it is removed along the way.
+
+## LLM gateway or API Gateway?
+
+| | <Ref id="api-gateway" /> | LLM gateway |
+|---|---|---|
+| Direction | from outside to your services | from your services to the models |
+| Protects | your services | your budget, your keys, your data |
+| Counts | requests | requests, and above all tokens |
+
+A *token* is the piece of a word used as the billing unit. One request can cost a hundred, another a hundred thousand: limiting only the number of requests therefore does not protect the bill. The same product can play both roles, as Azure API Management does.
+
+## What it sees, what it holds
+
+The gateway sees every request and every answer. It holds all the keys. That makes it a prime target.
+
+In March 2026, two booby-trapped versions of LiteLLM were published on PyPI, the Python package repository. They stayed there for about 40 minutes. Their code looked for the machine's secrets, including environment variables, which is where a gateway may keep its keys. According to the team, the official Docker image was not affected, because its dependencies were pinned. The lesson: pin versions, limit what the gateway can reach, and know how to change every key within the hour.
+
+## Trade-offs
+
+- **Gained**: visible spend per application, keys in one place, a model you can replace, shared rules.
+- **Paid**: one more critical service, to monitor and to run in duplicate; a little waiting added to every call.
+- **The single point of failure**: Microsoft advises against adding one if it stops you from meeting your availability or performance commitments.
+
+## Common pitfalls
+
+- **Limiting yourself to what every model can do.** A shared interface hides the features specific to each one. Keep a direct path for the ones you need; MLflow, for example, offers one.
+- **Breaking streaming.** If the gateway waits for the whole answer before returning it, the gradual display disappears.
+- **Putting business logic in it.** The prompts and rules of each product stay in the application. Otherwise, every change goes through the gateway team.
+- **A cache that ignores identity.** Two people ask the same question, and the second receives the first one's personal answer.
+- **Leaving a way around it.** One old provider key still valid, and part of the spend escapes the count.

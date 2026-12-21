@@ -1,0 +1,194 @@
+---
+title: LLM Gateway
+description: "Un service unique par lequel passent tous les appels aux modèles : il garde les clés, choisit le modèle, compte la dépense et prend le relais en cas de panne."
+aka: [AI Gateway, GenAI Gateway, LLM Proxy, Passerelle LLM]
+tldr: "Un LLM, un grand modèle de langage, s'appelle par le réseau, chez un fournisseur ou sur vos serveurs. Quand plusieurs applications le font, chacune a sa clé, ses reprises en cas d'erreur et sa facture. Une **LLM gateway** est un service placé entre elles et les fournisseurs. Les applications demandent une **tâche** (« rédiger »), la passerelle choisit le **modèle**. Elle garde les vraies clés, fixe un budget à chacun, note chaque appel et passe à un autre modèle si le premier ne répond pas. En échange, si elle tombe, tout le monde s'arrête."
+signals:
+  - "La facture a doublé, et personne ne sait quelle application l'a fait"
+  - "La même clé du fournisseur est copiée dans six dépôts"
+  - "Le fournisseur retire un modèle : il faut modifier et relivrer chaque application"
+  - "Une panne du fournisseur arrête tous vos assistants à la fois"
+useWhen:
+  - "Plusieurs applications ou plusieurs équipes appellent des modèles"
+  - "Il faut un budget, un journal ou des règles de confidentialité communs"
+  - "Vous voulez pouvoir changer de modèle sans relivrer les applications"
+avoidWhen:
+  - "Une seule application appelle un seul fournisseur : une classe dans son code suffit ([[adapter]])"
+  - "Personne ne peut faire tourner ce service avec le sérieux d'une base de données"
+  - "Elle vous empêcherait de tenir vos engagements de disponibilité"
+contexts: [ai, backend, infra]
+seenIn:
+  - where: GenAI Gateway, chez Uber
+    how: "Un service en Go qui donne accès aux modèles de plusieurs fournisseurs et à ceux d'Uber. Il masque les données personnelles avant l'envoi. En 2024, près de 30 équipes l'utilisaient."
+  - where: LiteLLM
+    how: "Un serveur open source à héberger soi-même : une clé virtuelle par équipe, avec ses modèles, son budget et ses limites."
+  - where: Cloudflare AI Gateway
+    how: "Un service géré : journal, coût, cache, limite de débit, reprises et modèles de secours."
+related:
+  - { id: api-gateway, rel: confused-with, note: "elle garde l'entrée de vos services ; celle-ci garde la sortie vers les modèles" }
+  - { id: adapter, rel: alternative, note: "la même idée dans le code d'une seule application" }
+  - { id: llm-observability, rel: combined-with, note: "tous les appels passent ici : c'est le bon endroit pour les noter" }
+  - { id: cost-latency, rel: combined-with, note: "budgets, plafonds et cache se posent ici" }
+  - { id: model-routing, rel: combined-with, note: "choisir le modèle selon la difficulté de la demande" }
+  - { id: circuit-breaker, rel: combined-with, note: "ne plus appeler pendant un moment un fournisseur en panne" }
+  - { id: secrets-management, rel: combined-with, note: "les clés des fournisseurs vivent à un seul endroit" }
+  - { id: guardrails, rel: combined-with, note: "des contrôles communs, appliqués à chaque appel" }
+sources: [azure-llm-gateway, azure-gateway-offloading, uber-genai-gateway, litellm-gateway, litellm-fallbacks, litellm-incident-2026, cloudflare-ai-gateway, mlflow-ai-gateway, openrouter-fallbacks]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : la facture du lundi
+
+Une enseigne de jardineries utilise des modèles dans trois applications : un assistant pour les clients, un outil qui rédige les fiches produits, un tri des courriels. Chacune a copié la même clé du fournisseur.
+
+Le lundi, le fournisseur annonce que le budget du mois est dépensé. Laquelle a tout consommé ? La facture ne montre qu'une clé. Pour arrêter la fautive, il faut couper cette clé, donc les trois.
+
+## L'idée : une seule porte de sortie
+
+```mermaid
+flowchart LR
+  A[Assistant client] --> G
+  B[Fiches produits] --> G
+  C[Tri des courriels] --> G
+  G["LLM gateway<br/>clés, budgets, journal"] --> M1[Fournisseur A]
+  G -.->|si A ne répond pas| M2[Fournisseur B]
+```
+
+<div class="pseudo">
+
+Un standard téléphonique : vous demandez un service, pas un numéro
+
+```pseudo
+qui appelle ?               inconnu → refuser
+a-t-il droit à cette tâche ?    non → refuser
+lui reste-t-il du budget ?      non → refuser
+
+pour chaque modèle prévu pour cette tâche :
+    s'il répond → noter qui, quoi, combien ; rendre la réponse
+    s'il est en panne → essayer le suivant
+```
+
+</div>
+
+## Le cœur d'une passerelle
+
+```java title="LlmGateway.java"
+public final class LlmGateway {
+    public record App(String name, Set<String> tasks, long monthlyTokens) {}
+
+    public record Reply(String text, long tokens) {}
+
+    public interface Model {
+        String name();
+
+        Reply ask(String prompt) throws Unavailable;
+    }
+
+    public interface UsageLog {
+        long tokensThisMonth(String app);
+
+        void answered(String app, String task, String model, long tokens);
+
+        void failed(String app, String task, String model, String reason);
+    }
+
+    /** Panne, délai dépassé, limite de débit : un autre modèle peut répondre. */
+    public static final class Unavailable extends Exception {
+        public Unavailable(String reason) {
+            super(reason);
+        }
+    }
+
+    /** Refus de la passerelle : réessayer ne changera rien. */
+    public static final class Refused extends RuntimeException {
+        public Refused(String reason) {
+            super(reason);
+        }
+    }
+
+    private final Map<String, App> appsByKey; // une clé par application, jamais celle du fournisseur
+    private final Map<String, List<Model>> modelsByTask; // « rédaction » → [modèle A, modèle B]
+    private final UsageLog usage;
+
+    public LlmGateway(
+            Map<String, App> appsByKey, Map<String, List<Model>> modelsByTask, UsageLog usage) {
+        this.appsByKey = Map.copyOf(appsByKey);
+        this.modelsByTask = Map.copyOf(modelsByTask);
+        this.usage = usage;
+    }
+
+    public Reply ask(String appKey, String task, String prompt) throws Unavailable {
+        App app = appsByKey.get(appKey);
+        if (app == null) throw new Refused("Clé inconnue");
+        if (!app.tasks().contains(task)) throw new Refused(app.name() + " : tâche non autorisée");
+        if (usage.tokensThisMonth(app.name()) >= app.monthlyTokens())
+            throw new Refused(app.name() + " : budget du mois épuisé");
+
+        for (Model model : modelsByTask.getOrDefault(task, List.of())) {
+            try {
+                Reply reply = model.ask(prompt);
+                usage.answered(app.name(), task, model.name(), reply.tokens());
+                return reply;
+            } catch (Unavailable e) {
+                usage.failed(app.name(), task, model.name(), e.getMessage());
+            }
+        }
+        throw new Unavailable("Aucun modèle ne répond pour : " + task);
+    }
+}
+```
+
+Trois détails comptent :
+
+- **L'application nomme une tâche, pas un modèle.** Remplacer le modèle de « rédaction » se fait dans la passerelle, sans relivrer personne.
+- **Seule une panne fait changer de modèle.** Une demande mal formée échouera partout. L'envoyer à trois fournisseurs coûte trois fois pour rien.
+- **Le budget est vérifié avant, la dépense notée après.** Des appels simultanés peuvent donc le dépasser un peu. Pour un arrêt strict, réservez une estimation avant l'appel.
+
+## Trois formes possibles
+
+| Forme | Quand | Ce que cela demande |
+|---|---|---|
+| Une classe ou une bibliothèque dans l'application | une seule application | rien à héberger, mais rien de partagé |
+| Un serveur à héberger soi-même, comme LiteLLM ou MLflow | plusieurs équipes, données qui restent chez vous | l'exploiter, le mettre à jour, le protéger |
+| Un service géré, comme Cloudflare AI Gateway | plusieurs équipes, peu d'exploitation | faire passer vos demandes par une entreprise de plus |
+
+La documentation de LiteLLM donne une règle simple. La passerelle convient dès que plusieurs applications ou personnes appellent des modèles, ou s'il faut des clés virtuelles, un suivi des dépenses ou des journaux au même endroit. Sinon, la bibliothèque suffit.
+
+## Changer de modèle n'est pas neutre
+
+Le modèle de secours répond autrement. Une consigne réglée pour le modèle A peut donner un moins bon résultat sur le modèle B, ou un format que votre code ne sait pas lire.
+
+- **Testez le secours comme le principal**, avec les mêmes <Ref id="evals" />.
+- **Rendez le changement visible.** Notez quel modèle a répondu, sinon une baisse de qualité reste un mystère.
+- **Le prix change aussi.** Chez OpenRouter, une demande est facturée au prix du modèle qui a répondu.
+- **Une partie de la conversation peut se perdre.** LiteLLM prévient que le raisonnement chiffré produit par un fournisseur ne peut pas être lu par un autre : il est retiré au passage.
+
+## Passerelle LLM ou API Gateway ?
+
+| | <Ref id="api-gateway" /> | LLM gateway |
+|---|---|---|
+| Sens | du dehors vers vos services | de vos services vers les modèles |
+| Protège | vos services | votre budget, vos clés, vos données |
+| Compte | des requêtes | des requêtes, et surtout des tokens |
+
+Un *token* est le morceau de mot qui sert d'unité de facturation. Une requête peut en coûter cent, une autre cent mille : limiter seulement le nombre de requêtes ne protège donc pas la facture. Un même produit peut tenir les deux rôles, comme Azure API Management.
+
+## Ce qu'elle voit, ce qu'elle garde
+
+La passerelle voit passer toutes les demandes et toutes les réponses. Elle détient toutes les clés. C'est une cible de choix.
+
+En mars 2026, deux versions piégées de LiteLLM ont été publiées sur PyPI, le dépôt de paquets Python. Elles y sont restées environ 40 minutes. Leur code cherchait les secrets de la machine, dont les variables d'environnement, où une passerelle peut ranger ses clés. D'après l'équipe, l'image Docker officielle n'était pas touchée, car ses dépendances étaient figées. À retenir : figez les versions, limitez ce que la passerelle peut joindre, et sachez changer toutes les clés dans l'heure.
+
+## Compromis
+
+- **Gagné** : une dépense visible par application, des clés à un seul endroit, un modèle remplaçable, des règles communes.
+- **Payé** : un service critique de plus, à surveiller et à doubler ; un peu d'attente ajoutée à chaque appel.
+- **Le point unique de panne** : Microsoft conseille de ne pas en mettre une si elle empêche de tenir vos engagements de disponibilité ou de performance.
+
+## Pièges courants
+
+- **Se limiter à ce que tous les modèles savent faire.** Une interface commune cache les fonctions propres à chacun. Gardez un passage direct pour celles dont vous avez besoin ; MLflow, par exemple, en propose un.
+- **Casser le streaming.** Si la passerelle attend la réponse entière avant de la rendre, l'affichage au fil de l'eau disparaît.
+- **Y mettre la logique métier.** Les consignes et les règles de chaque produit restent dans l'application. Sinon, chaque changement passe par l'équipe de la passerelle.
+- **Un cache sans l'identité.** Deux personnes posent la même question, la deuxième reçoit la réponse personnelle de la première.
+- **Laisser un passage à côté.** Une ancienne clé du fournisseur encore valable, et une partie de la dépense échappe au compte.

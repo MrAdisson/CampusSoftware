@@ -861,6 +861,13 @@
       "title": "sync_index.py",
       "to": "python/snippets/chunking/sync_index.py",
       "prepend": "from collections.abc import Callable\nfrom hashlib import sha256\nfrom typing import Protocol\n\nfrom chunking.split_manual import Chunk"
+    },
+    {
+      "fiche": "ai/architecture/llm-gateway",
+      "lang": "java",
+      "title": "LlmGateway.java",
+      "to": "java/core/src/main/java/snippets/llm_gateway/LlmGateway.java",
+      "prepend": "package snippets.llm_gateway;\n\nimport java.util.List;\nimport java.util.Map;\nimport java.util.Set;"
     }
   ]
 }
