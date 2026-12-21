@@ -1,0 +1,206 @@
+---
+title: LLM Observability
+description: "Enregistrer chaque étape d'une réponse produite par un modèle : ce qu'il a reçu, ce qu'il a rendu, en combien de temps et à quel prix."
+aka: [Observabilité des LLM, LLM Tracing, AI Observability]
+tldr: "Une application qui utilise un LLM, un grand modèle de langage, peut répondre vite, sans erreur, et dire faux. Vos tableaux de bord habituels restent au vert. L'**observabilité** garde pour chaque réponse une **trace**, la liste de ses étapes : les passages trouvés, la version de la consigne, le modèle, les outils appelés, les tokens, la durée. On peut alors rejouer l'histoire d'une mauvaise réponse, au lieu de deviner. Le texte des conversations, lui, est sensible : il se range à part, ou ne se garde pas."
+signals:
+  - "Une personne signale une réponse fausse, et vous ne pouvez pas la retrouver"
+  - "Tout est au vert, mais les gens se plaignent"
+  - "Le coût a augmenté depuis mardi, et personne ne sait pourquoi"
+  - "Un agent a mis 45 secondes : le modèle, un outil, ou dix reprises ?"
+useWhen:
+  - "Une application avec un modèle est utilisée par de vraies personnes"
+  - "Une réponse passe par plusieurs étapes : recherche, outils, plusieurs appels"
+  - "Vous voulez construire vos tests à partir de vrais cas"
+avoidWhen:
+  - "C'est un essai sur votre poste : afficher les échanges à l'écran suffit"
+  - "Vous n'avez pas décidé qui peut lire les conversations, ni combien de temps on les garde : décidez d'abord"
+contexts: [ai, backend, infra]
+seenIn:
+  - where: Copilot dans VS Code
+    how: "Il peut émettre des traces, des mesures et des événements au format OpenTelemetry. Le contenu des échanges n'est pas envoyé par défaut."
+  - where: Langfuse
+    how: "Un outil open source fait pour cela : une trace par demande, des étapes imbriquées, le coût de chaque appel, des notes de qualité."
+  - where: Uber
+    how: "La passerelle vers les modèles émet les mesures et un journal qui sert à répartir les coûts, à l'audit et à l'évaluation de la qualité."
+related:
+  - { id: observability, rel: specializes, note: "les mêmes traces, mesures et journaux, avec en plus le contenu et la qualité" }
+  - { id: evals, rel: combined-with, note: "une mauvaise réponse retrouvée devient un cas de test" }
+  - { id: llm-gateway, rel: combined-with, note: "si tous les appels y passent, une partie des traces est gratuite" }
+  - { id: cost-latency, rel: combined-with, note: "on ne réduit que ce qu'on a mesuré" }
+  - { id: agents, rel: combined-with, note: "un agent sans trace est impossible à corriger" }
+  - { id: guardrails, rel: combined-with, note: "compter les refus, et relire ceux qui sont injustes" }
+sources: [otel-genai-blog, otel-genai-conventions, otel-genai-inference-span, langfuse-overview, langfuse-concepts, langfuse-masking, uber-genai-gateway]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : la piscine chauffée
+
+Une agence de locations de vacances a un assistant sur son site. Une famille écrit : « Votre assistant nous a dit que la piscine était chauffée. Elle ne l'est pas. »
+
+L'équipe ouvre ses tableaux de bord. Aucune erreur, 1,2 seconde de réponse, tout est au vert. L'assistant a-t-il inventé ? A-t-il lu la fiche d'une autre maison ? La fiche est-elle fausse ? Rien n'a été gardé. On ne le saura jamais.
+
+## L'idée : garder l'histoire de chaque réponse
+
+```mermaid
+flowchart TB
+  T["Trace : « la piscine est-elle chauffée ? »<br/>1,2 s"]
+  T --> S["Recherche, 0,2 s<br/>passages : maison-12, maison-21"]
+  T --> M["Modèle, 0,9 s<br/>consigne v14<br/>1840 tokens lus<br/>60 écrits"]
+  T --> C["Contrôle, 0,1 s<br/>source citée : maison-21"]
+```
+
+La famille louait la maison 12. L'assistant a cité la maison 21. Le modèle n'a rien inventé : c'est la recherche qui a mélangé deux maisons.
+
+<div class="pseudo">
+
+La boîte noire d'un avion : on ne la lit pas tous les jours, mais elle doit tourner
+
+```pseudo
+à chaque question → ouvrir une trace, avec un identifiant
+
+pour chaque étape (recherche, modèle, outil) :
+    noter sa durée, son résultat en bref, son erreur éventuelle
+
+donner l'identifiant avec la réponse, pour le bouton « signaler »
+```
+
+</div>
+
+## Ce qu'il faut noter
+
+| À noter | La question à laquelle cela répond |
+|---|---|
+| L'identifiant de la conversation et de la trace | De quelle réponse parle cette personne ? |
+| Le nom et la **version** de la consigne | Est-ce arrivé après notre changement de mardi ? |
+| Le modèle demandé, et celui qui a **répondu** | Le modèle de secours a-t-il pris le relais ? |
+| Les tokens lus, écrits, et lus depuis le cache | Pourquoi est-ce si cher ? |
+| La raison de l'arrêt | La réponse est-elle finie, ou coupée à la limite ? |
+| Les passages trouvés, les outils appelés | A-t-il reçu la bonne information ? |
+| Le temps jusqu'au premier morceau de texte | Combien de temps la personne a-t-elle attendu devant un écran vide ? |
+| L'avis de la personne, la note d'un juge | Était-ce une bonne réponse ? |
+
+Un *token* est un morceau de mot, l'unité de lecture et de facturation. Les dernières lignes n'existent pas dans une supervision classique : une réponse fausse n'est pas une erreur technique.
+
+## Une étape, une ligne
+
+```ts title="trace-step.ts"
+export type Attributes = Record<string, string | number | string[]>;
+export type Span = {
+  traceId: string;
+  name: string;
+  durationMs: number;
+  attributes: Attributes;
+  error?: string;
+};
+export type Tracer = { traceId: string; send: (span: Span) => void; now: () => number };
+
+/** Exécute une étape et la note, qu'elle réussisse ou non. */
+export async function traceStep<T>(
+  { traceId, send, now }: Tracer,
+  name: string,
+  run: () => Promise<T>,
+  describe: (result: T) => Attributes,
+): Promise<T> {
+  const start = now();
+  const record = (details: () => Pick<Span, "attributes" | "error">) => {
+    try {
+      send({ traceId, name, durationMs: now() - start, ...details() });
+    } catch {
+      // Une panne de l'observabilité ne doit jamais priver quelqu'un de sa réponse
+    }
+  };
+
+  let result: T;
+  try {
+    result = await run();
+  } catch (error) {
+    record(() => ({ attributes: {}, error: error instanceof Error ? error.name : "unknown" }));
+    throw error;
+  }
+  record(() => ({ attributes: describe(result) }));
+  return result;
+}
+```
+
+L'application entoure chaque étape, et choisit ce qu'elle en dit :
+
+```ts title="answer-with-trace.ts"
+export type Reply = {
+  text: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  stopReason: string;
+};
+
+const PROMPT = { name: "rental-assistant", version: "14" };
+
+export async function answerWithTrace(
+  question: string,
+  tracer: Tracer,
+  search: (question: string) => Promise<{ id: string; text: string }[]>,
+  ask: (question: string, passages: string[]) => Promise<Reply>,
+): Promise<{ text: string; traceId: string }> {
+  const passages = await traceStep(tracer, "search", () => search(question), (found) => ({
+    "app.passages": found.map((p) => p.id), // les identifiants, pas les textes
+  }));
+
+  const reply = await traceStep(
+    tracer,
+    "chat",
+    () => ask(question, passages.map((p) => p.text)),
+    (r) => ({
+      "gen_ai.prompt.name": PROMPT.name,
+      "gen_ai.prompt.version": PROMPT.version,
+      "gen_ai.response.model": r.model,
+      "gen_ai.usage.input_tokens": r.inputTokens,
+      "gen_ai.usage.output_tokens": r.outputTokens,
+      "gen_ai.response.finish_reasons": [r.stopReason],
+    }),
+  );
+  return { text: reply.text, traceId: tracer.traceId }; // pour le bouton « signaler »
+}
+```
+
+Ce code montre le mécanisme. Dans un vrai projet, une bibliothèque d'OpenTelemetry, le standard ouvert pour ces données, crée les étapes et les envoie. Les noms en `gen_ai.` viennent de ses conventions : les suivre permet de changer d'outil sans tout renommer. Elles sont encore marquées « en développement » en décembre 2026, et des noms ont changé dans l'année. Gardez-les à un seul endroit du code.
+
+## Le texte des conversations est sensible
+
+Les gens écrivent leur adresse, leur santé, le nom de leurs enfants. Or une trace est lisible par beaucoup de monde dans l'équipe. OpenTelemetry propose trois niveaux :
+
+| Choix | Ce qu'on garde | Quand |
+|---|---|---|
+| Rien, le choix par défaut | durées, tokens, modèle, versions | pour commencer |
+| Le texte dans la trace | tout, au même endroit | avant la mise en production, ou si les règles sur les données le permettent |
+| Le texte ailleurs, une référence dans la trace | tout, avec des droits d'accès séparés | en production, si les données sont sensibles ou volumineuses |
+
+Dans les trois cas : masquez ce qui n'a pas à être là **avant** l'envoi, fixez une durée de conservation, et prévoyez de pouvoir effacer les données d'une personne.
+
+## Sur quoi donner l'alerte ?
+
+Une note isolée ne dit pas grand-chose. Suivez des **taux**, par version de consigne et par modèle :
+
+- réponses coupées à la limite de longueur ;
+- réponses « je n'ai pas trouvé » ;
+- avis négatifs, et demandes de parler à quelqu'un ;
+- coût et durée par conversation, en regardant aussi les plus lentes et pas seulement la moyenne ;
+- note donnée par un juge automatique sur un échantillon de vraies conversations.
+
+## De la trace au test
+
+La trace de la piscine ne sert pas qu'à répondre à la famille. Elle contient la question, les passages reçus et la mauvaise réponse : c'est un cas de test tout prêt. Ajoutez-le à vos <Ref id="evals" />, corrigez la recherche, et vérifiez que les autres cas passent toujours. Avec le temps, vos tests ressemblent à vos vraies questions.
+
+## Compromis
+
+- **Gagné** : une plainte se vérifie en deux minutes ; un changement de consigne se juge sur des chiffres ; les tests viennent de la réalité.
+- **Payé** : du stockage, un outil de plus, et des données personnelles à protéger.
+- **Limite** : la trace dit ce que le modèle a reçu et rendu. Elle ne dit pas pourquoi il a choisi ces mots.
+
+## Pièges courants
+
+- **Compter les tokens deux fois.** L'étape « agent » et les appels au modèle qu'elle contient peuvent porter les mêmes tokens. Additionnez une seule sorte d'étape.
+- **Noter le modèle demandé, pas celui qui a répondu.** Un modèle de secours ou une mise à jour passe inaperçu.
+- **Ne pas donner de version à la consigne.** C'est du code : sans version, impossible de relier une baisse à un changement.
+- **Attendre l'envoi de la trace avant de répondre.** L'envoi se fait en arrière-plan. Attention aux scripts courts : ils doivent vider la file avant de s'arrêter, sinon les dernières traces sont perdues.
+- **Tout enregistrer, ne rien lire.** Relisez vingt conversations par semaine. On y voit des problèmes qu'aucun taux ne montre.

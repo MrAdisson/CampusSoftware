@@ -3983,3 +3983,34 @@ azure-gateway-offloading:
   author: Microsoft
   url: https://learn.microsoft.com/en-us/azure/architecture/patterns/gateway-offloading
   type: doc
+otel-genai-blog:
+  title: "Inside the LLM Call: GenAI Observability with OpenTelemetry"
+  author: James Newton-King (Microsoft)
+  year: 2026
+  url: https://opentelemetry.io/blog/2026/genai-observability/
+  type: article
+otel-genai-conventions:
+  title: OpenTelemetry GenAI Semantic Conventions
+  author: OpenTelemetry
+  url: https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/README.md
+  type: doc
+otel-genai-inference-span:
+  title: "Span gen_ai.client.inference"
+  author: OpenTelemetry
+  url: https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/registry/spans/gen_ai.client.inference.md
+  type: doc
+langfuse-overview:
+  title: AI Observability & Application Tracing
+  author: Langfuse
+  url: https://langfuse.com/docs/observability/overview
+  type: doc
+langfuse-concepts:
+  title: Core Concepts (Langfuse)
+  author: Langfuse
+  url: https://langfuse.com/docs/observability/data-model
+  type: doc
+langfuse-masking:
+  title: Masking (Langfuse)
+  author: Langfuse
+  url: https://langfuse.com/docs/observability/features/masking
+  type: doc

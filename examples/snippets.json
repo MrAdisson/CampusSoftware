@@ -868,6 +868,19 @@
       "title": "LlmGateway.java",
       "to": "java/core/src/main/java/snippets/llm_gateway/LlmGateway.java",
       "prepend": "package snippets.llm_gateway;\n\nimport java.util.List;\nimport java.util.Map;\nimport java.util.Set;"
+    },
+    {
+      "fiche": "ai/architecture/llm-observability",
+      "lang": "ts",
+      "title": "trace-step.ts",
+      "to": "ts/src/snippets/llm-observability/trace-step.ts"
+    },
+    {
+      "fiche": "ai/architecture/llm-observability",
+      "lang": "ts",
+      "title": "answer-with-trace.ts",
+      "to": "ts/src/snippets/llm-observability/answer-with-trace.ts",
+      "prepend": "import { traceStep, type Tracer } from \"./trace-step\";"
     }
   ]
 }

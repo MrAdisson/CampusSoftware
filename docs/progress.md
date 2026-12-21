@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 133 / 275 | `██████████░░░░░░░░░░` 48 % |
-| **Terminées (FR + EN, relues)** | 38 / 275 | `███░░░░░░░░░░░░░░░░░` 14 % |
+| **Écrites en français** | 134 / 275 | `██████████░░░░░░░░░░` 49 % |
+| **Terminées (FR + EN, relues)** | 39 / 275 | `███░░░░░░░░░░░░░░░░░` 14 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -18,7 +18,7 @@
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 44 | 47 | 10 |
 | 4 · Interface et UX | 41 | 40 | 0 | 1 |
-| 5 · Applications IA | 21 | 13 | 0 | 8 |
+| 5 · Applications IA | 21 | 12 | 0 | 9 |
 | 6 · Décider et documenter | 6 | 2 | 1 | 3 |
 
 ## À traduire et à relire (95)
@@ -135,12 +135,11 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (142)
+## À écrire (141)
 
-### Essentiel (24)
+### Essentiel (23)
 
-- [ ] LLM Observability · Applications IA › Architecture d'une app LLM · cité par 4
-- [ ] Cost & Latency Management · Applications IA › Architecture d'une app LLM · cité par 1
+- [ ] Cost & Latency Management · Applications IA › Architecture d'une app LLM · cité par 2
 - [ ] Dataclasses · Code › Idiomes Python · cité par 1
 - [ ] Rate Limiting & Throttling · Système › Résilience · cité par 1
 - [ ] Nielsen's 10 Usability Heuristics · Interface et UX › Heuristiques et principes · cité par 1
@@ -291,12 +290,13 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (38)
+## Terminées (39)
 
 - [x] [Autonomous Agents](../site/src/content/docs/ai/agents/agents.mdx)
 - [x] [Prompt Chaining](../site/src/content/docs/ai/agents/prompt-chaining.mdx)
 - [x] [Tool Use & MCP](../site/src/content/docs/ai/agents/tool-use-mcp.mdx)
 - [x] [LLM Gateway](../site/src/content/docs/ai/architecture/llm-gateway.mdx)
+- [x] [LLM Observability](../site/src/content/docs/ai/architecture/llm-observability.mdx)
 - [x] [Evals (offline & online)](../site/src/content/docs/ai/quality/evals.mdx)
 - [x] [Guardrails](../site/src/content/docs/ai/quality/guardrails.mdx)
 - [x] [Chunking & Indexing](../site/src/content/docs/ai/rag/chunking-indexing.mdx)

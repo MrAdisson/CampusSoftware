@@ -1,0 +1,205 @@
+---
+title: LLM Observability
+description: "Record each step of an answer produced by a model: what it received, what it returned, how long it took and what it cost."
+aka: [LLM Tracing, AI Observability]
+tldr: "An application that uses an LLM, a large language model, can answer quickly, without any error, and be wrong. Your usual dashboards stay green. **Observability** keeps a **trace** for each answer, the list of its steps: the passages found, the prompt version, the model, the tools called, the tokens, the duration. You can then go back over the story of a bad answer, instead of guessing. The text of the conversations is sensitive, though: store it separately, or do not keep it."
+signals:
+  - "Someone reports a wrong answer, and you cannot find it"
+  - "Everything is green, but people complain"
+  - "The cost has gone up since Tuesday, and nobody knows why"
+  - "An agent took 45 seconds: the model, a tool, or ten retries?"
+useWhen:
+  - "An application with a model is used by real people"
+  - "An answer goes through several steps: search, tools, several calls"
+  - "You want to build your tests from real cases"
+avoidWhen:
+  - "It is an experiment on your own machine: printing the exchanges is enough"
+  - "You have not decided who may read the conversations, or how long you keep them: decide first"
+seenIn:
+  - where: Copilot in VS Code
+    how: "It can emit traces, metrics and events in the OpenTelemetry format. The content of the exchanges is not sent by default."
+  - where: Langfuse
+    how: "An open source tool made for this: one trace per request, nested steps, the cost of each call, quality scores."
+  - where: Uber
+    how: "The gateway to the models emits metrics and an audit log used for cost attribution, security audits and quality evaluation."
+notes:
+  observability: "the same traces, metrics and logs, plus content and quality"
+  evals: "a bad answer you can find again becomes a test case"
+  llm-gateway: "if every call goes through it, part of the traces comes for free"
+  cost-latency: "you can only reduce what you have measured"
+  agents: "an agent without a trace is impossible to fix"
+  guardrails: "count the refusals, and reread the unfair ones"
+translationOf: "37c5ced01b91"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## Typical case: the heated pool
+
+A holiday rental agency has an assistant on its site. A family writes: “Your assistant told us the pool was heated. It is not.”
+
+The team opens its dashboards. No errors, 1.2 seconds per answer, everything is green. Did the assistant make it up? Did it read the page of another house? Is the page itself wrong? Nothing was kept. Nobody will ever know.
+
+## The idea: keep the story of each answer
+
+```mermaid
+flowchart TB
+  T["Trace: “is the pool heated?”<br/>1.2 s"]
+  T --> S["Search, 0.2 s<br/>passages: house-12, house-21"]
+  T --> M["Model, 0.9 s<br/>prompt v14<br/>1840 tokens in<br/>60 out"]
+  T --> C["Check, 0.1 s<br/>source cited: house-21"]
+```
+
+The family was renting house 12. The assistant cited house 21. The model made nothing up: the search mixed two houses.
+
+<div class="pseudo">
+
+The flight recorder of a plane: nobody reads it every day, but it has to be running
+
+```pseudo
+for each question → open a trace, with an identifier
+
+for each step (search, model, tool):
+    record its duration, a short result, its error if any
+
+return the identifier with the answer, for the “report” button
+```
+
+</div>
+
+## What to record
+
+| Record | The question it answers |
+|---|---|
+| The conversation and trace identifiers | Which answer is this person talking about? |
+| The name and **version** of the prompt | Did it start after our change on Tuesday? |
+| The model requested, and the one that **answered** | Did the backup model take over? |
+| Tokens read, written, and read from the cache | Why is it so expensive? |
+| The reason it stopped | Is the answer finished, or cut at the limit? |
+| The passages found, the tools called | Did it receive the right information? |
+| The time to the first piece of text | How long did the person wait in front of an empty screen? |
+| The person's opinion, a judge's score | Was it a good answer? |
+
+A *token* is a piece of a word, the unit of reading and billing. The last lines do not exist in classic monitoring: a wrong answer is not a technical error.
+
+## One step, one record
+
+```ts title="trace-step.ts"
+export type Attributes = Record<string, string | number | string[]>;
+export type Span = {
+  traceId: string;
+  name: string;
+  durationMs: number;
+  attributes: Attributes;
+  error?: string;
+};
+export type Tracer = { traceId: string; send: (span: Span) => void; now: () => number };
+
+/** Runs a step and records it, whether it succeeds or not. */
+export async function traceStep<T>(
+  { traceId, send, now }: Tracer,
+  name: string,
+  run: () => Promise<T>,
+  describe: (result: T) => Attributes,
+): Promise<T> {
+  const start = now();
+  const record = (details: () => Pick<Span, "attributes" | "error">) => {
+    try {
+      send({ traceId, name, durationMs: now() - start, ...details() });
+    } catch {
+      // An observability outage must never deprive anyone of their answer
+    }
+  };
+
+  let result: T;
+  try {
+    result = await run();
+  } catch (error) {
+    record(() => ({ attributes: {}, error: error instanceof Error ? error.name : "unknown" }));
+    throw error;
+  }
+  record(() => ({ attributes: describe(result) }));
+  return result;
+}
+```
+
+The application wraps each step, and chooses what it says about it:
+
+```ts title="answer-with-trace.ts"
+export type Reply = {
+  text: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  stopReason: string;
+};
+
+const PROMPT = { name: "rental-assistant", version: "14" };
+
+export async function answerWithTrace(
+  question: string,
+  tracer: Tracer,
+  search: (question: string) => Promise<{ id: string; text: string }[]>,
+  ask: (question: string, passages: string[]) => Promise<Reply>,
+): Promise<{ text: string; traceId: string }> {
+  const passages = await traceStep(tracer, "search", () => search(question), (found) => ({
+    "app.passages": found.map((p) => p.id), // the identifiers, not the texts
+  }));
+
+  const reply = await traceStep(
+    tracer,
+    "chat",
+    () => ask(question, passages.map((p) => p.text)),
+    (r) => ({
+      "gen_ai.prompt.name": PROMPT.name,
+      "gen_ai.prompt.version": PROMPT.version,
+      "gen_ai.response.model": r.model,
+      "gen_ai.usage.input_tokens": r.inputTokens,
+      "gen_ai.usage.output_tokens": r.outputTokens,
+      "gen_ai.response.finish_reasons": [r.stopReason],
+    }),
+  );
+  return { text: reply.text, traceId: tracer.traceId }; // for the “report” button
+}
+```
+
+This code shows the mechanism. In a real project, a library from OpenTelemetry, the open standard for this data, creates the steps and sends them. The names in `gen_ai.` come from its conventions: following them lets you change tools without renaming everything. They are still marked “development” in December 2026, and some names changed during the year. Keep them in a single place in the code.
+
+## The text of the conversations is sensitive
+
+People type their address, their health, their children's names. Yet a trace can be read by many people in the team. OpenTelemetry offers three levels:
+
+| Choice | What you keep | When |
+|---|---|---|
+| Nothing, the default | durations, tokens, model, versions | to begin with |
+| The text in the trace | everything, in the same place | before production, or if the data rules allow it |
+| The text elsewhere, a reference in the trace | everything, with separate access rights | in production, if the data is sensitive or large |
+
+In all three cases: mask what does not belong there **before** sending, set a retention period, and plan for being able to erase one person's data.
+
+## What should raise an alert?
+
+A single score does not say much. Follow **rates**, per prompt version and per model:
+
+- answers cut at the length limit;
+- “I found nothing” answers;
+- negative opinions, and requests to talk to someone;
+- cost and duration per conversation, looking at the slowest ones too and not only the average;
+- the score given by an automatic judge on a sample of real conversations.
+
+## From trace to test
+
+The pool trace is not only useful to answer the family. It holds the question, the passages received and the wrong answer: that is a ready-made test case. Add it to your <Ref id="evals" />, fix the search, and check that the other cases still pass. Over time, your tests come to look like your real questions.
+
+## Trade-offs
+
+- **Gained**: a complaint can be checked in two minutes; a prompt change is judged on figures; tests come from reality.
+- **Paid**: storage, one more tool, and personal data to protect.
+- **Limit**: the trace says what the model received and returned. It does not say why it chose those words.
+
+## Common pitfalls
+
+- **Counting tokens twice.** The “agent” step and the model calls it contains can carry the same tokens. Add up only one kind of step.
+- **Recording the model requested, not the one that answered.** A backup model or an update goes unnoticed.
+- **Not versioning the prompt.** It is code: without a version, there is no way to link a drop to a change.
+- **Waiting for the trace to be sent before answering.** Sending happens in the background. Watch out for short scripts: they must empty the queue before stopping, otherwise the last traces are lost.
+- **Recording everything, reading nothing.** Reread twenty conversations a week. You see problems there that no rate shows.
