@@ -1,0 +1,178 @@
+---
+title: Routing Workflow
+description: "Classer d'abord la demande, puis l'envoyer vers un traitement spécialisé : à chaque type de demande sa consigne, ses données et ses outils."
+aka: [Aiguillage, Triage]
+tldr: "Une seule consigne ne peut pas bien traiter une plainte, une question et une demande de document. Le **routing** ajoute une étape au début : un *aiguillage*, comme celui qui envoie un train sur la bonne voie. Une première étape, courte, dit **de quel type** est la demande. Votre code l'envoie ensuite vers le traitement prévu pour ce type, qui a sa propre consigne et ses propres outils. Il n'y a qu'un seul choix, fait une fois, parmi une liste **que vous avez écrite**. Et cette liste a toujours une sortie « je ne sais pas »."
+signals:
+  - "La consigne contient des paragraphes « si le client demande…, alors… »"
+  - "Améliorer les réponses à un type de demande abîme celles d'un autre"
+  - "Le modèle a quinze outils, et n'en utilise jamais plus de deux par demande"
+useWhen:
+  - "Les demandes forment des groupes clairs, qui se traitent différemment"
+  - "On peut reconnaître le groupe dès le premier message, avec peu d'erreurs"
+  - "Certaines demandes doivent aller tout de suite à une personne"
+avoidWhen:
+  - "Une seule consigne traite déjà tout correctement : l'aiguillage ajoute une attente et une source d'erreur"
+  - "Les groupes se mélangent : la plupart des messages en touchent deux ou trois"
+  - "Le bon chemin ne se découvre qu'en cours de route ([[agents]])"
+contexts: [ai, backend]
+seenIn:
+  - where: Guide des agents d'Anthropic
+    how: "Il cite un service client : questions générales, remboursements et support technique partent vers des consignes et des outils différents."
+  - where: Guide d'architecture d'Azure
+    how: "Si la première demande suffit à savoir qui doit la traiter, il conseille un simple aiguillage plutôt que des agents qui se passent la main."
+  - where: LangGraph
+    how: "Sa documentation montre un modèle qui répond par un choix dans une liste fermée, puis une fonction qui suit la branche choisie."
+related:
+  - { id: model-routing, rel: confused-with, note: "là, on choisit quel modèle répond ; ici, quel traitement suivre" }
+  - { id: prompt-chaining, rel: combined-with, note: "chaque voie peut être une chaîne d'étapes" }
+  - { id: agents, rel: alternative, note: "le modèle choisit à chaque étape, pas une seule fois au départ" }
+  - { id: human-in-the-loop, rel: combined-with, note: "une des voies mène à une personne" }
+  - { id: strategy, rel: specializes, note: "le même principe : plusieurs traitements interchangeables ; ici, un modèle aide à choisir" }
+  - { id: evals, rel: combined-with, note: "compter les erreurs d'aiguillage, voie par voie" }
+sources: [anthropic-effective-agents, azure-agent-patterns, aws-agentic-routing, langgraph-workflows, semantic-router, claude-structured-outputs, openai-structured-outputs]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : la boîte de messages de la mairie
+
+Une mairie reçoit des messages par son site. Un modèle y répond, avec une seule longue consigne.
+
+- « Ma poubelle n'a pas été ramassée. » Il faut créer un signalement.
+- « Il me faut un acte de naissance. » Il faut donner la liste des pièces à fournir.
+- « Je n'arrive plus à payer la cantine. » Il faut une personne, vite.
+
+L'équipe ajoute une règle pour les poubelles. Le lendemain, le modèle propose un signalement à la famille qui ne peut plus payer la cantine.
+
+## L'idée : reconnaître, puis envoyer
+
+```mermaid
+flowchart LR
+  M[Message] --> R{Quel type ?}
+  R -->|poubelles| A[Créer un<br/>signalement]
+  R -->|document| B[Donner la liste<br/>des pièces]
+  R -->|autre, ou<br/>pas sûr| C[Une personne]
+```
+
+<div class="pseudo">
+
+Comme l'accueil d'un hôpital : on ne soigne pas à l'entrée, on oriente
+
+```pseudo
+si une règle simple suffit (un numéro de dossier) → suivre la règle
+sinon → demander au modèle UN nom, dans une liste fermée
+
+si le nom n'est pas dans la liste → une personne
+lancer le traitement de cette voie, et noter la voie choisie
+```
+
+</div>
+
+Le modèle ne fait que **nommer** la voie. C'est votre code qui l'ouvre.
+
+## Le code
+
+```python title="routing.py"
+import re
+from collections.abc import Callable, Mapping
+from enum import StrEnum
+
+Model = Callable[[str], str]
+Handler = Callable[[str], str]
+
+
+class Route(StrEnum):
+    WASTE = "waste"
+    DOCUMENT = "document"
+    FOLLOW_UP = "follow_up"
+    PERSON = "person"
+
+
+MENU = {  # ce que le modèle lit pour choisir
+    Route.WASTE: "poubelle non ramassée, dépôt sauvage, conteneur cassé",
+    Route.DOCUMENT: "demande d'un papier officiel : acte de naissance, carte d'identité",
+    Route.PERSON: "tout le reste, plusieurs demandes à la fois, ou une situation difficile",
+}
+CASE_NUMBER = re.compile(r"\bDOS-\d{5}\b")
+
+
+def choose_route(message: str, ask: Model) -> Route:
+    if CASE_NUMBER.search(message):
+        return Route.FOLLOW_UP  # une règle sûre : pas besoin de modèle
+    menu = "\n".join(f"- {route}: {meaning}" for route, meaning in MENU.items())
+    answer = ask(
+        "Range ce message dans UNE catégorie. Réponds par son nom, rien d'autre.\n"
+        f"{menu}\n<message>{message}</message>"
+    )
+    try:
+        return Route(answer.strip().lower())
+    except ValueError:
+        return Route.PERSON  # réponse imprévue : jamais une voie au hasard
+
+
+def build_router(
+    handlers: Mapping[Route, Handler], ask: Model, record: Callable[[Route, str], None]
+) -> Handler:
+    if missing := set(Route) - handlers.keys():
+        raise ValueError(f"Voies sans traitement : {sorted(missing)}")
+
+    def handle(message: str) -> str:
+        route = choose_route(message, ask)
+        record(route, message)  # sans cette trace, une erreur d'aiguillage est invisible
+        return handlers[route](message)
+
+    return handle
+```
+
+Trois détails comptent :
+
+- **Une liste fermée.** Le modèle répond par un nom de la liste, ou sa réponse est ignorée. Plusieurs fournisseurs, dont Anthropic et OpenAI, savent aussi imposer cette liste (*structured outputs*).
+- **Une voie oubliée se voit au démarrage**, pas le jour où un habitant l'utilise.
+- **La règle passe avant le modèle.** Un numéro de dossier se reconnaît à coup sûr, tout de suite et sans frais.
+
+## Avec quoi choisir la voie ?
+
+| Moyen | Quand | Limite |
+|---|---|---|
+| Une règle : un numéro, un formulaire, une page d'origine | dès que c'est possible | ne comprend pas le texte libre |
+| La proximité de sens avec quelques exemples par voie | beaucoup de messages, réponse en quelques millisecondes | hésite quand un message mêle deux sujets |
+| Un petit modèle avec une liste, comme ici | texte libre, peu de voies | un appel de plus avant de répondre |
+| Un classifieur entraîné | des milliers de messages déjà classés | à entraîner, puis à tenir à jour |
+
+La plus simple des solutions reste de **demander** : un formulaire « Votre message concerne… » règle parfois tout le problème.
+
+## Mesurer voie par voie
+
+Prenez 100 vrais messages, notez la bonne voie à la main, et comparez. Un exemple de résultat :
+
+| Vraie voie | → Poubelles | → Document | → Personne |
+|---|---|---|---|
+| Poubelles (50) | **46** | 0 | 4 |
+| Document (40) | 1 | **36** | 3 |
+| Personne (10) | 3 | 2 | **5** |
+
+Au total, 87 messages sur 100 sont bien orientés. Le chiffre semble bon. Mais regardez la dernière ligne : **une situation difficile sur deux** part vers une réponse automatique. Les erreurs n'ont pas toutes le même prix. Envoyer trop de messages à une personne coûte du temps. L'inverse peut coûter bien plus.
+
+Ce tableau s'appelle une *matrice de confusion*. Refaites-le à chaque changement de consigne ou de modèle : voir <Ref id="evals" />.
+
+## Une seule fois, ou à chaque étape ?
+
+- **Routing** : un choix, au début. Le chemin est ensuite fixé par votre code. Facile à tester.
+- **Handoff**, le passage de main : un agent commence, puis passe la conversation à un autre quand il voit que ce n'est pas pour lui. Plus souple, mais les agents peuvent se renvoyer la demande sans fin.
+- **Agent** : le modèle choisit son prochain outil à chaque étape. Voir <Ref id="agents" />.
+
+Prenez le premier qui suffit.
+
+## Compromis
+
+- **Gagné** : des consignes courtes, qu'on améliore une par une ; à chaque voie seulement les outils et les droits nécessaires ; des chiffres par type de demande.
+- **Payé** : une étape de plus avant chaque réponse, et plusieurs traitements à entretenir.
+- **Le risque nouveau** : si l'aiguillage se trompe, la suite répond très bien à la mauvaise question.
+
+## Pièges courants
+
+- **Pas de voie « je ne sais pas ».** Le modèle choisit alors la moins mauvaise, et personne ne le voit.
+- **Deux demandes dans un message.** « Ma poubelle est cassée, et il me faut un acte de naissance » : une seule voie en perd une. Envoyez à une personne, ou découpez d'abord le message.
+- **Trop de voies proches.** « Facture », « paiement » et « remboursement » se confondent. Réunissez-les, puis séparez à l'intérieur.
+- **Enfermer la conversation dans sa première voie.** Au troisième message, le sujet a changé. Prévoyez de revenir à l'aiguillage.
+- **Donner des droits selon la voie choisie.** Un message peut être écrit pour tromper le modèle. Le traitement vérifie lui-même qui demande, et ce que cette personne peut faire : voir <Ref id="guardrails" />.

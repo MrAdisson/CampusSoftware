@@ -4194,3 +4194,18 @@ sun-2023-rankgpt:
   year: 2023
   url: https://arxiv.org/abs/2304.09542
   type: article
+aws-agentic-routing:
+  title: "Workflow for routing (Agentic AI patterns and workflows on AWS)"
+  author: Amazon Web Services
+  url: https://docs.aws.amazon.com/prescriptive-guidance/latest/agentic-ai-patterns/workflow-for-routing.html
+  type: doc
+langgraph-workflows:
+  title: "Workflows and agents"
+  author: LangChain
+  url: https://docs.langchain.com/oss/python/langgraph/workflows-agents
+  type: doc
+semantic-router:
+  title: "Semantic Router"
+  author: Aurelio AI
+  url: https://github.com/aurelio-labs/semantic-router
+  type: doc

@@ -1,0 +1,177 @@
+---
+title: Routing Workflow
+description: "Classify the request first, then send it to a specialised process: each type of request gets its own instructions, data and tools."
+aka: [Triage, Dispatch]
+tldr: "A single set of instructions cannot handle a complaint, a question and a request for a document equally well. **Routing** adds a step at the start, like the points that send a train onto the right track. A first, short step says **what type** of request it is. Your code then sends it to the process planned for that type, which has its own instructions and its own tools. There is only one choice, made once, from a list **you wrote**. And that list always has an “I don't know” exit."
+signals:
+  - "The instructions contain paragraphs like “if the customer asks for…, then…”"
+  - "Improving the answers to one type of request damages those of another"
+  - "The model has fifteen tools, and never uses more than two per request"
+useWhen:
+  - "Requests form clear groups, which are handled differently"
+  - "The group can be recognised from the first message, with few errors"
+  - "Some requests must go straight to a person"
+avoidWhen:
+  - "A single set of instructions already handles everything properly: routing adds a wait and a source of error"
+  - "The groups overlap: most messages touch two or three of them"
+  - "The right path only becomes clear along the way ([[agents]])"
+seenIn:
+  - where: Anthropic's guide to agents
+    how: "It mentions customer service: general questions, refunds and technical support go to different instructions and tools."
+  - where: Azure architecture guide
+    how: "If the first request is enough to know who must handle it, it recommends a simple dispatcher rather than agents handing over to each other."
+  - where: LangGraph
+    how: "Its documentation shows a model that answers with a choice from a closed list, then a function that follows the chosen branch."
+notes:
+  model-routing: "there, you choose which model answers; here, which process to follow"
+  prompt-chaining: "each route can be a chain of steps"
+  agents: "the model chooses at every step, not just once at the start"
+  human-in-the-loop: "one of the routes leads to a person"
+  strategy: "the same principle: several interchangeable processes; here, a model helps to choose"
+  evals: "count the routing errors, route by route"
+translationOf: "3438771cbb2c"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: the town hall inbox
+
+A town hall receives messages through its website. A model answers them, with one long set of instructions.
+
+- “My bin was not collected.” A report must be created.
+- “I need a birth certificate.” The list of required papers must be given.
+- “I can no longer pay for the school canteen.” A person is needed, quickly.
+
+The team adds a rule for bins. The next day, the model offers to file a report to the family that can no longer pay for the canteen.
+
+## The idea: recognise, then send
+
+```mermaid
+flowchart LR
+  M[Message] --> R{Which type?}
+  R -->|bins| A[Create<br/>a report]
+  R -->|document| B[Give the list<br/>of papers]
+  R -->|other, or<br/>not sure| C[A person]
+```
+
+<div class="pseudo">
+
+Like a hospital reception: nobody is treated at the entrance, people are directed
+
+```pseudo
+if a simple rule is enough (a case number) → follow the rule
+otherwise → ask the model for ONE name, from a closed list
+
+if the name is not in the list → a person
+run the process of that route, and record the chosen route
+```
+
+</div>
+
+The model only **names** the route. Your code is what opens it.
+
+## The code
+
+```python title="routing.py"
+import re
+from collections.abc import Callable, Mapping
+from enum import StrEnum
+
+Model = Callable[[str], str]
+Handler = Callable[[str], str]
+
+
+class Route(StrEnum):
+    WASTE = "waste"
+    DOCUMENT = "document"
+    FOLLOW_UP = "follow_up"
+    PERSON = "person"
+
+
+MENU = {  # what the model reads to choose
+    Route.WASTE: "bin not collected, illegal dumping, broken container",
+    Route.DOCUMENT: "request for an official paper: birth certificate, identity card",
+    Route.PERSON: "everything else, several requests at once, or a difficult situation",
+}
+CASE_NUMBER = re.compile(r"\bDOS-\d{5}\b")
+
+
+def choose_route(message: str, ask: Model) -> Route:
+    if CASE_NUMBER.search(message):
+        return Route.FOLLOW_UP  # a safe rule: no model needed
+    menu = "\n".join(f"- {route}: {meaning}" for route, meaning in MENU.items())
+    answer = ask(
+        "Put this message in ONE category. Answer with its name, nothing else.\n"
+        f"{menu}\n<message>{message}</message>"
+    )
+    try:
+        return Route(answer.strip().lower())
+    except ValueError:
+        return Route.PERSON  # unexpected answer: never a random route
+
+
+def build_router(
+    handlers: Mapping[Route, Handler], ask: Model, record: Callable[[Route, str], None]
+) -> Handler:
+    if missing := set(Route) - handlers.keys():
+        raise ValueError(f"Routes without a handler: {sorted(missing)}")
+
+    def handle(message: str) -> str:
+        route = choose_route(message, ask)
+        record(route, message)  # without this record, a routing error is invisible
+        return handlers[route](message)
+
+    return handle
+```
+
+Three details matter:
+
+- **A closed list.** The model answers with a name from the list, or its answer is ignored. Several providers, including Anthropic and OpenAI, can also enforce that list (*structured outputs*).
+- **A forgotten route shows up at startup**, not on the day a resident uses it.
+- **The rule comes before the model.** A case number is recognised for certain, immediately and at no cost.
+
+## What to choose the route with?
+
+| Means | When | Limit |
+|---|---|---|
+| A rule: a number, a form, a page of origin | whenever possible | does not understand free text |
+| Closeness in meaning to a few examples per route | many messages, an answer within milliseconds | hesitates when a message mixes two subjects |
+| A small model with a list, as here | free text, few routes | one more call before answering |
+| A trained classifier | thousands of messages already classified | to be trained, then kept up to date |
+
+The simplest solution is still to **ask**: a form saying “Your message is about…” sometimes solves the whole problem.
+
+## Measuring route by route
+
+Take 100 real messages, write down the right route by hand, and compare. An example of a result:
+
+| True route | → Bins | → Document | → Person |
+|---|---|---|---|
+| Bins (50) | **46** | 0 | 4 |
+| Document (40) | 1 | **36** | 3 |
+| Person (10) | 3 | 2 | **5** |
+
+In total, 87 messages out of 100 are sent the right way. The figure looks good. But look at the last row: **one difficult situation in two** goes to an automatic answer. Errors do not all have the same price. Sending too many messages to a person costs time. The opposite can cost much more.
+
+This table is called a *confusion matrix*. Redo it at every change of instructions or model: see <Ref id="evals" />.
+
+## Just once, or at every step?
+
+- **Routing**: one choice, at the start. The path is then fixed by your code. Easy to test.
+- **Handoff**: an agent starts, then passes the conversation to another one when it sees that this is not for it. More flexible, but the agents can keep passing the request around endlessly.
+- **Agent**: the model chooses its next tool at every step. See <Ref id="agents" />.
+
+Take the first one that is enough.
+
+## Trade-offs
+
+- **Gained**: short instructions, improved one at a time; for each route, only the tools and rights it needs; figures per type of request.
+- **Paid**: one more step before each answer, and several processes to maintain.
+- **The new risk**: if the routing is wrong, what follows answers the wrong question very well.
+
+## Common pitfalls
+
+- **No “I don't know” route.** The model then chooses the least bad one, and nobody sees it.
+- **Two requests in one message.** “My bin is broken, and I need a birth certificate”: a single route loses one of them. Send it to a person, or split the message first.
+- **Too many similar routes.** “Invoice”, “payment” and “refund” get mixed up. Bring them together, then separate inside.
+- **Locking the conversation into its first route.** By the third message, the subject has changed. Plan a way back to the routing step.
+- **Granting rights according to the chosen route.** A message can be written to fool the model. The process itself checks who is asking, and what that person may do: see <Ref id="guardrails" />.

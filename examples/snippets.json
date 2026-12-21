@@ -906,6 +906,12 @@
       "lang": "rust",
       "title": "reranking.rs",
       "to": "rust/src/snippets/reranking.rs"
+    },
+    {
+      "fiche": "ai/agents/routing-workflow",
+      "lang": "python",
+      "title": "routing.py",
+      "to": "python/snippets/routing_workflow/routing.py"
     }
   ]
 }
