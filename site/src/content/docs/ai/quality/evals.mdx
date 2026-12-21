@@ -1,0 +1,194 @@
+---
+title: Evals (offline & online)
+description: "Des tests pour une application qui utilise un LLM : de vrais exemples, une règle pour noter chaque réponse, et un score que l'on compare avant et après chaque changement."
+aka: [Évaluations, LLM evaluation, Jeu d'évaluation]
+tldr: "Un LLM, un grand modèle de langage, ne répond pas toujours la même chose, et sa réponse peut être bonne de plusieurs façons. Un test classique ne suffit donc pas. Une **eval** réunit des cas réels, une façon de noter chaque réponse, et un score. On la lance à chaque changement de consigne ou de modèle. Sans elle, on corrige un cas et on en casse trois sans le voir. Commencez petit : quelques dizaines de cas, tirés de vrais échecs."
+signals:
+  - "On juge une nouvelle consigne en essayant deux ou trois exemples à la main"
+  - "Corriger un cas en casse un autre, découvert plus tard par une personne"
+  - "Personne n'ose changer de modèle, faute de savoir ce que ça casserait"
+  - "« Les réponses sont moins bonnes depuis lundi », et aucun chiffre pour le vérifier"
+useWhen:
+  - "Dès qu'une consigne ou un modèle va changer plus d'une fois"
+  - "Choisir entre deux modèles, deux consignes, deux façons de chercher des documents"
+  - "Suivre la qualité après la mise en production"
+avoidWhen:
+  - "Le code autour du modèle : lui se teste comme d'habitude, avec un faux modèle"
+  - "Une démonstration d'un jour, que personne n'utilisera"
+contexts: [ai, backend]
+seenIn:
+  - where: Claude Code
+    how: "D'abord amélioré d'après les retours des utilisateurs. Des evals sont venues ensuite, sur des points précis comme la concision, puis sur des comportements plus complexes."
+  - where: Descript, montage vidéo
+    how: "Trois questions pour noter leur agent : ne rien casser, faire ce qui est demandé, le faire bien."
+  - where: Rechat, logiciel pour l'immobilier
+    how: "Des centaines de vérifications simples, par exemple : aucun identifiant technique dans la réponse. La liste s'allonge à chaque nouvel échec."
+related:
+  - { id: llm-observability, rel: combined-with, note: "les échanges enregistrés en production deviennent les prochains cas" }
+  - { id: guardrails, rel: confused-with, note: "un garde-fou bloque une réponse en direct ; une eval mesure, sur beaucoup de réponses" }
+  - { id: evaluator-optimizer, rel: confused-with, note: "là, la note sert à refaire cette réponse ; ici, à décider d'un changement" }
+  - { id: human-in-the-loop, rel: combined-with, note: "le jugement d'une personne sert de référence au juge automatique" }
+  - { id: prompt-chaining, rel: combined-with, note: "chaque étape de la chaîne se note séparément" }
+  - { id: feature-flags, rel: combined-with, note: "ouvrir la nouvelle version à une partie des utilisateurs, et comparer" }
+  - { id: fitness-functions, rel: confused-with, note: "la même idée d'objectif mesuré en continu, appliquée à l'architecture" }
+sources: [anthropic-evals, claude-evals-doc, openai-evals-guide, husain-evals, husain-llm-judge, llm-judge-paper]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : l'urgence classée « question »
+
+Une clinique vétérinaire reçoit deux cents messages par jour. Un modèle les range : `urgent`, `appointment` ou `question`. Un matin, « mon chien a mangé du chocolat » part dans les questions. On ajoute une phrase à la consigne, on réessaie : c'est corrigé.
+
+Trois jours plus tard, « mon chat boude ses croquettes » arrive en urgence, avec trente autres. La nouvelle phrase a rendu le modèle trop prudent. Personne ne l'a vu, parce que personne n'a revérifié les cas qui marchaient.
+
+## Pourquoi un test classique ne suffit pas
+
+| Test classique | Eval |
+|---|---|
+| Même entrée, même sortie | la sortie peut varier d'un essai à l'autre |
+| Une seule bonne réponse | plusieurs bonnes formulations |
+| Tout doit passer | un score, à comparer au précédent |
+
+Le code autour du modèle, lui, garde ses tests habituels.
+
+<div class="pseudo">
+
+Trois ingrédients : des cas, une note, une comparaison
+
+```pseudo
+cas    ← de vrais messages, avec la réponse attendue
+pour chaque cas, plusieurs fois :
+    réponse ← l'application
+    note    ← réussi ou raté, selon une règle écrite
+
+comparer avec la version précédente :
+    le score global, ET la liste des cas qui ont régressé
+```
+
+</div>
+
+## En code
+
+```ts title="run-evals.ts"
+export type Case = { id: string; input: string; expected: string };
+export type Result = { id: string; passed: number; trials: number };
+
+export async function runEvals(
+  cases: Case[],
+  app: (input: string) => Promise<string>,
+  grade: (output: string, testCase: Case) => boolean | Promise<boolean>,
+  trials = 3, // le modèle varie : un seul essai peut réussir par chance
+): Promise<Result[]> {
+  const runCase = async (testCase: Case): Promise<Result> => {
+    const attempts = Array.from({ length: trials }, async () =>
+      grade(await app(testCase.input), testCase),
+    );
+    const passed = (await Promise.all(attempts)).filter(Boolean).length;
+    return { id: testCase.id, passed, trials };
+  };
+  return Promise.all(cases.map(runCase));
+}
+
+/** Le score cache les échanges : 3 cas réparés, 3 cas cassés, et il n'a pas bougé. */
+export function compare(before: Result[], after: Result[]) {
+  const rate = (r: Result) => r.passed / r.trials;
+  const score = (all: Result[]) => all.reduce((sum, r) => sum + rate(r), 0) / all.length;
+  const previous = new Map(before.map((r) => [r.id, rate(r)]));
+
+  return {
+    before: score(before),
+    after: score(after),
+    regressed: after.filter((r) => rate(r) < (previous.get(r.id) ?? 0)).map((r) => r.id),
+  };
+}
+```
+
+Pour la clinique, noter est facile : `output === testCase.expected`. La liste `regressed` est ce qu'on lit en premier. C'est elle qui aurait montré le chat et ses croquettes.
+
+Des bibliothèques et des services font tout cela, avec un affichage et un historique. Ce code montre qu'on peut commencer sans eux.
+
+## Trois façons de noter
+
+| Qui note | Bien pour | Attention |
+|---|---|---|
+| **Du code** | une catégorie, un nombre, un format, un état en base | refuse une bonne réponse écrite autrement |
+| **Un LLM**, le « juge » | un ton, une réponse complète, un texte fidèle à sa source | se trompe aussi ; à comparer à des personnes |
+| **Une personne** | la référence, les cas délicats | lent et cher |
+
+Commencez par le code dès que c'est possible : rapide, presque gratuit, et toujours le même verdict. Pour un agent, notez **l'état final** plutôt que ses paroles : la réservation est-elle dans la base ? Voir <Ref id="agents" />.
+
+### Un juge qui se laisse vérifier
+
+Noter la réponse « Bonjour, voici nos horaires… » demande du jugement. On confie alors **un seul critère** à un autre appel, avec une réponse par oui ou non :
+
+```ts title="judge.ts"
+export type Verdict = "pass" | "fail" | "unknown";
+
+export async function judge(
+  ask: (prompt: string) => Promise<string>,
+  criterion: string,
+  answer: string,
+): Promise<Verdict> {
+  const text = await ask(
+    `Vérifie un seul critère : ${criterion}\n<answer>${answer}</answer>\n` +
+      "Explique en une phrase. Puis, seule sur la dernière ligne : PASS, FAIL ou UNKNOWN.",
+  );
+  const lastLine = text.trim().split("\n").at(-1)?.trim();
+  if (lastLine === "PASS") return "pass";
+  return lastLine === "FAIL" ? "fail" : "unknown"; // jamais « réussi » par défaut
+}
+
+/** Compare le juge à une personne, sur les mêmes réponses. */
+export function checkJudge(pairs: { human: boolean; judge: boolean }[]) {
+  const share = (human: boolean) => {
+    const group = pairs.filter((p) => p.human === human);
+    return group.filter((p) => !p.judge).length / group.length;
+  };
+  return { badAnswersCaught: share(false), goodAnswersRefused: share(true) };
+}
+```
+
+Pourquoi « oui ou non », et pas une note de 1 à 5 ? Hamel Husain, qui accompagne des équipes sur ce sujet, pose la question : quelle est la différence entre un 3 et un 4 ? Personne ne le sait, et chacun note à sa façon.
+
+Pourquoi deux chiffres dans `checkJudge` ? Si 95 réponses sur 100 sont bonnes, un juge qui dit toujours « oui » est d'accord avec la personne 95 fois sur 100. Et il ne repère aucune erreur.
+
+L'article qui a étudié ces juges en 2023 leur trouve aussi des penchants : préférer la première réponse présentée, la plus longue, ou celle qu'ils ont écrite eux-mêmes.
+
+## Avant et après la mise en ligne
+
+| | *Offline*, avant | *Online*, après |
+|---|---|---|
+| Sur quoi | un jeu de cas choisis | le trafic réel, ou un échantillon |
+| Quand | à chaque changement, comme les tests | en continu |
+| Répond à | « est-ce que je casse quelque chose ? » | « est-ce que ça marche pour de vrai ? » |
+| Ne voit pas | ce que vous n'avez pas imaginé | la bonne réponse : il n'y en a pas d'écrite |
+
+En ligne, on note par des signes indirects : la personne reformule sa question, corrige la réponse, appelle la clinique. On peut aussi donner deux versions à deux groupes et comparer (*A/B test*). Chaque échec trouvé en ligne devient un cas de plus hors ligne : c'est ainsi que le jeu de cas s'améliore.
+
+## Par où commencer
+
+1. **Lire de vrais échanges.** Avant tout outil. C'est là qu'on découvre les erreurs, et leurs familles.
+2. **Garder 20 à 50 cas**, tirés de vrais échecs. C'est un bon départ, d'après Anthropic : au début, chaque changement a un effet bien visible.
+3. **Mettre aussi les cas inverses.** Des urgences, mais aussi des messages alarmés qui n'en sont pas.
+4. **Écrire la règle avec la personne qui connaît le métier**, ici une vétérinaire.
+5. **Lancer à chaque changement**, et lire les échecs, pas seulement le score.
+
+## Lire un score sans se tromper
+
+- **Réussir une fois ou à chaque fois ?** Avec 75 % de réussite par essai, réussir trois fois de suite n'arrive que 42 fois sur 100. Face à des clients, c'est ce chiffre-là qui compte.
+- **Un petit écart ne prouve rien.** Sur 40 cas, un score de 90 % a une marge d'environ 9 points de chaque côté. Passer de 90 à 93 % peut être du hasard.
+- **Un seul score cache le pire.** 95 % au total, mais une urgence sur trois manquée : à compter à part.
+
+## Compromis
+
+- **Gagné** : on change de consigne ou de modèle en sachant ce qu'on casse ; les désaccords sur « une bonne réponse » se règlent par écrit.
+- **Payé** : du temps pour lire et noter des cas ; des appels au modèle à chaque lancement ; un jeu de cas à entretenir.
+- **Limite** : un bon score dit que ces cas-là passent, rien de plus.
+
+## Pièges courants
+
+- **« Ça a l'air de marcher. »** OpenAI classe cette méthode, les *vibes*, parmi les erreurs à éviter.
+- **Se fier à un classement public de modèles.** Il ne parle pas de vos messages, ni de vos règles.
+- **Un juge jamais comparé à une personne.** On mesure alors l'avis d'un modèle sur un autre modèle.
+- **Ajuster la consigne jusqu'à 100 % sur les mêmes cas.** Elle les connaît par cœur. Gardez des cas de côté, jamais regardés pendant les réglages.
+- **Un score de 100 % depuis des mois.** Il protège contre un retour en arrière, mais ne montre plus aucun progrès : ajoutez des cas difficiles.

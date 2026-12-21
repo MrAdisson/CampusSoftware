@@ -3739,3 +3739,37 @@ anthropic-multi-agent:
   year: 2025
   url: https://www.anthropic.com/engineering/multi-agent-research-system
   type: case-study
+anthropic-evals:
+  title: Demystifying evals for AI agents
+  author: Anthropic
+  year: 2026
+  url: https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents
+  type: article
+claude-evals-doc:
+  title: Define success criteria and build evaluations (Claude)
+  author: Anthropic
+  url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+  type: doc
+openai-evals-guide:
+  title: Evaluation best practices (OpenAI)
+  author: OpenAI
+  url: https://developers.openai.com/api/docs/guides/evaluation-best-practices
+  type: doc
+husain-evals:
+  title: Your AI Product Needs Evals
+  author: Hamel Husain
+  year: 2024
+  url: https://hamel.dev/blog/posts/evals/
+  type: article
+husain-llm-judge:
+  title: "Using LLM-as-a-Judge For Evaluation: A Complete Guide"
+  author: Hamel Husain
+  year: 2024
+  url: https://hamel.dev/blog/posts/llm-judge/
+  type: article
+llm-judge-paper:
+  title: "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena"
+  author: Lianmin Zheng et al.
+  year: 2023
+  url: https://arxiv.org/abs/2306.05685
+  type: article

@@ -811,6 +811,18 @@
       "lang": "python",
       "title": "agent.py",
       "to": "python/snippets/agents/agent.py"
+    },
+    {
+      "fiche": "ai/quality/evals",
+      "lang": "ts",
+      "title": "run-evals.ts",
+      "to": "ts/src/snippets/evals/run-evals.ts"
+    },
+    {
+      "fiche": "ai/quality/evals",
+      "lang": "ts",
+      "title": "judge.ts",
+      "to": "ts/src/snippets/evals/judge.ts"
     }
   ]
 }

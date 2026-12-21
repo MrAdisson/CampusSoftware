@@ -1,0 +1,193 @@
+---
+title: Evals (offline & online)
+description: "Tests for an application that uses an LLM: real examples, a rule to grade each answer, and a score you compare before and after every change."
+aka: [Evaluations, LLM evaluation, Evaluation set]
+tldr: "An LLM, a large language model, does not always answer the same thing, and its answer can be right in several ways. So a classic test is not enough. An **eval** brings together real cases, a way to grade each answer, and a score. You run it at every change of prompt or model. Without it, you fix one case and break three without noticing. Start small: a few dozen cases, taken from real failures."
+signals:
+  - "A new prompt is judged by trying two or three examples by hand"
+  - "Fixing one case breaks another, which someone discovers later"
+  - "Nobody dares to change models, not knowing what it would break"
+  - "\"The answers have been worse since Monday\", and no figure to check it"
+useWhen:
+  - "As soon as a prompt or a model is going to change more than once"
+  - "Choosing between two models, two prompts, two ways of searching documents"
+  - "Tracking quality after release"
+avoidWhen:
+  - "The code around the model: that is tested as usual, with a fake model"
+  - "A one-day demonstration that nobody will use"
+seenIn:
+  - where: Claude Code
+    how: "First improved from user feedback. Evals came next, on precise points such as concision, then on more complex behaviours."
+  - where: Descript, video editing
+    how: "Three questions to grade their agent: break nothing, do what was asked, do it well."
+  - where: Rechat, real estate software
+    how: "Hundreds of simple checks, for example: no technical identifier in the answer. The list grows with every new failure."
+notes:
+  llm-observability: "the exchanges recorded in production become the next cases"
+  guardrails: "a guardrail blocks one answer live; an eval measures, over many answers"
+  evaluator-optimizer: "there, the grade is used to redo this answer; here, to decide on a change"
+  human-in-the-loop: "a person's judgment is the reference for the automatic judge"
+  prompt-chaining: "each step of the chain is graded separately"
+  feature-flags: "open the new version to some of the users, and compare"
+  fitness-functions: "the same idea of a goal measured continuously, applied to architecture"
+translationOf: "54e6bf26a355"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: the emergency filed under "question"
+
+A veterinary clinic receives two hundred messages a day. A model sorts them: `urgent`, `appointment` or `question`. One morning, "my dog ate some chocolate" goes into the questions. Someone adds a sentence to the prompt and tries again: fixed.
+
+Three days later, "my cat is turning up its nose at its kibble" arrives as an emergency, along with thirty others. The new sentence made the model too cautious. Nobody saw it, because nobody had checked the cases that used to work.
+
+## Why a classic test is not enough
+
+| Classic test | Eval |
+|---|---|
+| Same input, same output | the output can vary from one attempt to the next |
+| A single right answer | several good wordings |
+| Everything must pass | a score, to compare with the previous one |
+
+The code around the model keeps its usual tests.
+
+<div class="pseudo">
+
+Three ingredients: cases, a grade, a comparison
+
+```pseudo
+cases  ← real messages, with the expected answer
+for each case, several times:
+    answer ← the application
+    grade  ← passed or failed, according to a written rule
+
+compare with the previous version:
+    the overall score, AND the list of cases that got worse
+```
+
+</div>
+
+## In code
+
+```ts title="run-evals.ts"
+export type Case = { id: string; input: string; expected: string };
+export type Result = { id: string; passed: number; trials: number };
+
+export async function runEvals(
+  cases: Case[],
+  app: (input: string) => Promise<string>,
+  grade: (output: string, testCase: Case) => boolean | Promise<boolean>,
+  trials = 3, // the model varies: a single attempt may succeed by luck
+): Promise<Result[]> {
+  const runCase = async (testCase: Case): Promise<Result> => {
+    const attempts = Array.from({ length: trials }, async () =>
+      grade(await app(testCase.input), testCase),
+    );
+    const passed = (await Promise.all(attempts)).filter(Boolean).length;
+    return { id: testCase.id, passed, trials };
+  };
+  return Promise.all(cases.map(runCase));
+}
+
+/** The score hides swaps: 3 cases fixed, 3 cases broken, and it has not moved. */
+export function compare(before: Result[], after: Result[]) {
+  const rate = (r: Result) => r.passed / r.trials;
+  const score = (all: Result[]) => all.reduce((sum, r) => sum + rate(r), 0) / all.length;
+  const previous = new Map(before.map((r) => [r.id, rate(r)]));
+
+  return {
+    before: score(before),
+    after: score(after),
+    regressed: after.filter((r) => rate(r) < (previous.get(r.id) ?? 0)).map((r) => r.id),
+  };
+}
+```
+
+For the clinic, grading is easy: `output === testCase.expected`. The `regressed` list is what you read first. It is the one that would have shown the cat and its kibble.
+
+Libraries and services do all of this, with a display and a history. This code shows that you can start without them.
+
+## Three ways to grade
+
+| Who grades | Good for | Watch out |
+|---|---|---|
+| **Code** | a category, a number, a format, a state in the database | refuses a right answer worded differently |
+| **An LLM**, the "judge" | a tone, a full answer, a text faithful to its source | also makes mistakes; to be compared with people |
+| **A person** | the reference, the delicate cases | slow and expensive |
+
+Start with code whenever possible: fast, almost free, and always the same verdict. For an agent, grade **the final state** rather than its words: is the booking in the database? See <Ref id="agents" />.
+
+### A judge that can be checked
+
+Grading the answer "Hello, here are our opening hours…" takes judgment. So you hand **a single criterion** to another call, with a yes-or-no answer:
+
+```ts title="judge.ts"
+export type Verdict = "pass" | "fail" | "unknown";
+
+export async function judge(
+  ask: (prompt: string) => Promise<string>,
+  criterion: string,
+  answer: string,
+): Promise<Verdict> {
+  const text = await ask(
+    `Check a single criterion: ${criterion}\n<answer>${answer}</answer>\n` +
+      "Explain in one sentence. Then, alone on the last line: PASS, FAIL or UNKNOWN.",
+  );
+  const lastLine = text.trim().split("\n").at(-1)?.trim();
+  if (lastLine === "PASS") return "pass";
+  return lastLine === "FAIL" ? "fail" : "unknown"; // never "pass" by default
+}
+
+/** Compares the judge with a person, on the same answers. */
+export function checkJudge(pairs: { human: boolean; judge: boolean }[]) {
+  const share = (human: boolean) => {
+    const group = pairs.filter((p) => p.human === human);
+    return group.filter((p) => !p.judge).length / group.length;
+  };
+  return { badAnswersCaught: share(false), goodAnswersRefused: share(true) };
+}
+```
+
+Why "yes or no", and not a grade from 1 to 5? Hamel Husain, who helps teams with this subject, asks the question: what is the difference between a 3 and a 4? Nobody knows, and everyone grades in their own way.
+
+Why two figures in `checkJudge`? If 95 answers out of 100 are good, a judge that always says "yes" agrees with the person 95 times out of 100. And it catches no mistake at all.
+
+The paper that studied these judges in 2023 also finds that they have leanings: preferring the first answer presented, the longest one, or the one they wrote themselves.
+
+## Before and after release
+
+| | *Offline*, before | *Online*, after |
+|---|---|---|
+| On what | a set of chosen cases | real traffic, or a sample of it |
+| When | at every change, like the tests | continuously |
+| Answers | "am I breaking something?" | "does it really work?" |
+| Does not see | what you did not imagine | the right answer: none has been written down |
+
+Online, you grade through indirect signs: the person rewords their question, corrects the answer, phones the clinic. You can also give two versions to two groups and compare (*A/B test*). Every failure found online becomes one more offline case: that is how the set of cases gets better.
+
+## Where to start
+
+1. **Read real exchanges.** Before any tool. This is where you discover the mistakes, and their families.
+2. **Keep 20 to 50 cases**, taken from real failures. It is a good start, according to Anthropic: early on, every change has a clearly visible effect.
+3. **Include the opposite cases too.** Emergencies, but also alarmed messages that are not.
+4. **Write the rule with the person who knows the trade**, here a vet.
+5. **Run it at every change**, and read the failures, not only the score.
+
+## Reading a score without being fooled
+
+- **Succeeding once, or every time?** With a 75% success rate per attempt, succeeding three times in a row only happens 42 times out of 100. In front of customers, that is the figure that matters.
+- **A small gap proves nothing.** Over 40 cases, a score of 90% has a margin of about 9 points either side. Going from 90 to 93% may be chance.
+- **A single score hides the worst.** 95% overall, but one emergency in three missed: count it separately.
+
+## Trade-offs
+
+- **Gained**: you change the prompt or the model knowing what you break; disagreements about "a good answer" are settled in writing.
+- **Paid**: time to read and grade cases; calls to the model at every run; a set of cases to maintain.
+- **Limit**: a good score says that these cases pass, nothing more.
+
+## Common pitfalls
+
+- **"It looks like it's working."** OpenAI lists this method, *vibes*, among the mistakes to avoid.
+- **Relying on a public ranking of models.** It says nothing about your messages, or your rules.
+- **A judge never compared with a person.** You are then measuring one model's opinion of another model.
+- **Tuning the prompt to 100% on the same cases.** It knows them by heart. Keep some cases aside, never looked at while tuning.
+- **A score of 100% for months.** It protects against going backwards, but no longer shows any progress: add difficult cases.
