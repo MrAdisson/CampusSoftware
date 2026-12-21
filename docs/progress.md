@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 137 / 275 | `██████████░░░░░░░░░░` 50 % |
-| **Terminées (FR + EN, relues)** | 42 / 275 | `███░░░░░░░░░░░░░░░░░` 15 % |
+| **Écrites en français** | 138 / 275 | `██████████░░░░░░░░░░` 50 % |
+| **Terminées (FR + EN, relues)** | 43 / 275 | `███░░░░░░░░░░░░░░░░░` 16 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -18,7 +18,7 @@
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 44 | 47 | 10 |
 | 4 · Interface et UX | 41 | 40 | 0 | 1 |
-| 5 · Applications IA | 21 | 9 | 0 | 12 |
+| 5 · Applications IA | 21 | 8 | 0 | 13 |
 | 6 · Décider et documenter | 6 | 2 | 1 | 3 |
 
 ## À traduire et à relire (95)
@@ -70,9 +70,9 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Architecture Characteristics](../site/src/content/docs/fundamentals/qualities/architecture-characteristics.mdx) · cité par 8
 - [ ] [Saga](../site/src/content/docs/system/data/saga.mdx) · cité par 8
 - [ ] [Retry (backoff & jitter)](../site/src/content/docs/system/resilience/retry.mdx) · cité par 8
+- [ ] [Timeout](../site/src/content/docs/system/resilience/timeout.mdx) · cité par 8
 - [ ] [Composition over Inheritance](../site/src/content/docs/fundamentals/principles/composition-over-inheritance.mdx) · cité par 7
 - [ ] [Observer](../site/src/content/docs/patterns/gof-behavioral/observer.mdx) · cité par 7
-- [ ] [Timeout](../site/src/content/docs/system/resilience/timeout.mdx) · cité par 7
 - [ ] [Package by Feature vs by Layer](../site/src/content/docs/app/organization/package-by-feature.mdx) · cité par 6
 - [ ] [Big Ball of Mud](../site/src/content/docs/patterns/anti-patterns/big-ball-of-mud.mdx) · cité par 6
 - [ ] [Distributed Monolith](../site/src/content/docs/patterns/anti-patterns/distributed-monolith.mdx) · cité par 6
@@ -135,7 +135,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (138)
+## À écrire (137)
 
 ### Essentiel (22)
 
@@ -162,10 +162,9 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Gestalt Principles · Interface et UX › Lois et perception · cité par 0
 - [ ] Jakob's Law · Interface et UX › Lois et perception · cité par 0
 
-### Courant (82)
+### Courant (81)
 
 - [ ] Sealed Interfaces · Code › Idiomes Java · cité par 4
-- [ ] Reranking · Applications IA › RAG et connaissance · cité par 3
 - [ ] Lazy Load · Code › Enterprise (PoEAA) · cité par 3
 - [ ] In-Process Event Bus · Code › Modernes et transverses · cité par 3
 - [ ] Event-Carried State Transfer · Système › Données · cité par 3
@@ -184,6 +183,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Compensating Transaction · Système › Données · cité par 2
 - [ ] Canary Release · Système › Déploiement et exploitation · cité par 2
 - [ ] Bulkhead · Système › Résilience · cité par 2
+- [ ] Fallback · Système › Résilience · cité par 2
 - [ ] Pipes & Filters · Système › Styles d'architecture système · cité par 2
 - [ ] Service-Based Architecture · Système › Styles d'architecture système · cité par 2
 - [ ] Orchestrator-Workers · Applications IA › Workflows et agents · cité par 1
@@ -204,7 +204,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Sidecar · Système › Communication et intégration · cité par 1
 - [ ] Shared Database · Système › Données · cité par 1
 - [ ] Branch by Abstraction · Système › Migration et modernisation · cité par 1
-- [ ] Fallback · Système › Résilience · cité par 1
 - [ ] Shneiderman's Eight Golden Rules · Interface et UX › Heuristiques et principes · cité par 1
 - [ ] Modal vs Non-modal Dialog · Interface et UX › Patterns d'interaction · cité par 1
 - [ ] Notifications (toast, banner, inline) · Interface et UX › Patterns d'interaction · cité par 1
@@ -287,7 +286,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (42)
+## Terminées (43)
 
 - [x] [Autonomous Agents](../site/src/content/docs/ai/agents/agents.mdx)
 - [x] [Prompt Chaining](../site/src/content/docs/ai/agents/prompt-chaining.mdx)
@@ -301,6 +300,7 @@ Relire **avant** de traduire, avec ces questions :
 - [x] [Chunking & Indexing](../site/src/content/docs/ai/rag/chunking-indexing.mdx)
 - [x] [Hybrid Search](../site/src/content/docs/ai/rag/hybrid-search.mdx)
 - [x] [Retrieval-Augmented Generation](../site/src/content/docs/ai/rag/rag.mdx)
+- [x] [Reranking](../site/src/content/docs/ai/rag/reranking.mdx)
 - [x] [Architecture Decision Record (ADR)](../site/src/content/docs/decide/method/adr.mdx)
 - [x] [C4 Model](../site/src/content/docs/decide/method/c4-model.mdx)
 - [x] [Trade-off Analysis](../site/src/content/docs/decide/method/tradeoff-analysis.mdx)

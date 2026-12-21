@@ -313,3 +313,59 @@ mod chat_cost {
         assert_eq!(chat(0).usage(true), Usage::default());
     }
 }
+
+mod reranking {
+    use crate::snippets::reranking::*;
+
+    /// Scores each passage by its place in the list, so a test can pick any score.
+    struct Fixed(Vec<f64>);
+    impl Reranker for Fixed {
+        fn score(&self, _: &str, _: &[Passage]) -> Result<Vec<f64>, RerankError> {
+            Ok(self.0.clone())
+        }
+    }
+    struct Down;
+    impl Reranker for Down {
+        fn score(&self, _: &str, _: &[Passage]) -> Result<Vec<f64>, RerankError> {
+            Err(RerankError("timeout".into()))
+        }
+    }
+
+    fn passages(count: usize) -> Vec<Passage> {
+        (1..=count)
+            .map(|n| Passage {
+                id: format!("p{n}"),
+                text: format!("passage {n}"),
+            })
+            .collect()
+    }
+
+    fn ids(selection: &Selection) -> Vec<&str> {
+        selection.passages.iter().map(|p| p.id.as_str()).collect()
+    }
+
+    #[test]
+    fn the_ninth_passage_comes_first() {
+        let mut scores = vec![0.4; 10];
+        scores[8] = 0.95;
+        let best = best_passages(&Fixed(scores), "after departure?", passages(10), 0.3, 5);
+        assert_eq!(ids(&best), ["p9", "p1", "p2", "p3", "p4"]); // equal scores keep the search order
+        assert!(best.reranked);
+    }
+
+    #[test]
+    fn nothing_good_enough_means_an_empty_answer() {
+        let scores = vec![0.1, 0.2, f64::NAN];
+        let best = best_passages(&Fixed(scores), "?", passages(3), 0.3, 5);
+        assert!(best.passages.is_empty() && best.reranked);
+    }
+
+    #[test]
+    fn the_search_order_is_kept_when_the_reranker_fails() {
+        let best = best_passages(&Down, "?", passages(10), 0.3, 2);
+        assert_eq!(ids(&best), ["p1", "p2"]);
+        assert!(!best.reranked);
+        // an incomplete answer is a failure too: scores could belong to other passages
+        assert!(!best_passages(&Fixed(vec![0.9]), "?", passages(3), 0.3, 2).reranked);
+    }
+}

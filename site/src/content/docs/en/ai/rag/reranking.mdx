@@ -1,0 +1,198 @@
+---
+title: Reranking
+description: "A first, fast search finds a hundred passages. A second model, slower and more precise, rereads them with the question and keeps the best."
+aka: [Retrieve and rerank]
+tldr: "A search has to be fast: it compares the question with thousands of texts, without really reading them. So it finds the right passage, but not always at the top. **Reranking** adds a second step. Another model, the *reranker*, **reads the question and one passage together**, and gives a score: does this passage answer? This is done for the first hundred results, then the best five are kept. One limit to remember: it puts what was found back in order, it does not find anything more."
+signals:
+  - "The right passage is in the results, but in ninth place"
+  - "The first results are about the right subject, without answering the question"
+  - "You give the model twenty passages to be sure the right one is there"
+useWhen:
+  - "Your measurements show that the right passage is found, but badly ranked"
+  - "The texts look very much alike: regulations, contracts, manuals"
+  - "You want to be able to say “I found nothing”"
+avoidWhen:
+  - "The right passage is not found at all: fix the splitting or the search first ([[chunking-indexing]], [[hybrid-search]])"
+  - "Every tenth of a second counts, as in a search that answers at each letter typed"
+  - "The first results are already good: the step would cost without bringing anything"
+seenIn:
+  - where: Azure AI Search (Foundry IQ)
+    how: "The “semantic ranker” rereads the first 50 results, no more, and scores each from 0 to 4."
+  - where: Elasticsearch
+    how: "A reranking step is added after a search by words, by meaning or hybrid, without reindexing."
+  - where: Amazon Bedrock Knowledge Bases
+    how: "You choose a reranking model at query time. Its order replaces that of the search."
+notes:
+  rag: "between finding the passages and answering"
+  hybrid-search: "first gather good candidates, then reread them"
+  chunking-indexing: "a badly split passage stays incomprehensible, even reread"
+  evals: "know whether the problem comes from the search or from the ranking"
+  fallback: "if the reranker goes down, the search order still serves"
+  cost-latency: "one more step for each question, but less text to read afterwards"
+translationOf: "1509e26a3867"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: before or after departure?
+
+A train company has an assistant. Someone asks: “Can I cancel my ticket **after** departure?”
+
+The search returns ten passages, all about cancelling and departure:
+
+1. Cancelling your ticket **before** departure: full refund.
+2. Exchanging your ticket before departure.
+3. What to do if the departure is delayed?
+
+The passage that answers is ninth: “Once the train has left, the ticket can no longer be refunded.” The assistant reads only five. It answers: “Yes, you will be refunded.”
+
+## The idea: find fast, then reread
+
+```mermaid
+flowchart LR
+  Q[Question] --> S[Fast<br/>search]
+  D[(All the<br/>passages)] --> S
+  S -->|100 candidates| R[Reranker:<br/>question + passage]
+  R -->|the best 5| M[Model<br/>that answers]
+```
+
+<div class="pseudo">
+
+Like hiring: you sort the CVs, then you meet a few people
+
+```pseudo
+candidates = fast search, the first 100
+for each candidate:
+    score = reranker(question, candidate)
+remove the scores that are too low
+sort by score, keep the first 5
+if nothing is left → say "I did not find it"
+```
+
+</div>
+
+Why is the second model better? Because it reads the two texts **together**:
+
+| | Search by meaning | Reranker |
+|---|---|---|
+| Technical name | *bi-encoder* | *cross-encoder* |
+| What it reads | the question alone, then each passage alone | the question and one passage, in one go |
+| What is prepared in advance | the vectors of all the passages | nothing: everything depends on the question |
+| How many texts | millions | about a hundred |
+| It can see | that both texts are about cancelling | that one says “before” and the other “after” |
+
+## The code
+
+```rust title="reranking.rs"
+#[derive(Debug, Clone, PartialEq)]
+pub struct Passage {
+    pub id: String,
+    pub text: String,
+}
+
+#[derive(Debug)]
+pub struct RerankError(pub String);
+
+pub trait Reranker {
+    /// A score between 0 and 1 for each passage, in the same order.
+    fn score(&self, question: &str, passages: &[Passage]) -> Result<Vec<f64>, RerankError>;
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Selection {
+    pub passages: Vec<Passage>,
+    /// False if the reranker did not answer: count it, and watch it.
+    pub reranked: bool,
+}
+
+pub fn best_passages(
+    reranker: &impl Reranker,
+    question: &str,
+    mut candidates: Vec<Passage>, // in search order
+    min_score: f64,
+    keep: usize,
+) -> Selection {
+    let scores = match reranker.score(question, &candidates) {
+        Ok(scores) if scores.len() == candidates.len() => scores,
+        _ => {
+            candidates.truncate(keep); // the search order still serves
+            return Selection {
+                passages: candidates,
+                reranked: false,
+            };
+        }
+    };
+
+    let mut scored: Vec<(f64, Passage)> = scores
+        .into_iter()
+        .zip(candidates)
+        .filter(|(score, _)| *score >= min_score)
+        .collect();
+    scored.sort_by(|(a, _), (b, _)| b.total_cmp(a));
+
+    let passages = scored.into_iter().take(keep).map(|(_, p)| p).collect();
+    Selection {
+        passages,
+        reranked: true,
+    }
+}
+```
+
+The result can be **empty**, and that is useful: the assistant then says it did not find anything, instead of answering with the least bad passage. Also set a <Ref id="timeout">time limit</Ref> on the call to the reranker: if it is too slow, the search order is kept.
+
+## Is it the right remedy?
+
+Take thirty real questions, each with the expected passage. Look at where it is:
+
+| Where is the right passage? | The problem | What to do |
+|---|---|---|
+| In the first 5 | not the search | look at the instructions and the model's answer |
+| Between 6th and 100th place | the ranking | **reranking** |
+| Missing from the first 100 | the search | <Ref id="chunking-indexing" />, <Ref id="hybrid-search" /> |
+
+## How many to reread, how many to keep?
+
+| Source | Reread | Kept |
+|---|---|---|
+| Sentence Transformers, in its example | about 100 | 5 |
+| Anthropic, in its 2024 tests | 150 | 20 |
+| Azure AI Search | 50 at most | your choice |
+
+Rereading more passages gives the right one more chances, but costs more. Here is a calculation, using the way Voyage, a provider of rerankers, counts: the question is counted once **per passage**. For 100 passages of 300 tokens and a question of 20 tokens, the reranker reads 100 × (300 + 20) = 32,000 tokens, for every question.
+
+## Choosing the threshold
+
+From what score is a passage good? The documentations do not say the same thing. For Elastic, the scores of a cross-encoder are comparable from one question to another, which allows a single threshold. Cohere warns that the score **depends on the question**, and that a score of 0.9 does not mean “twice as good” as 0.45.
+
+So do not copy a threshold found elsewhere. Cohere suggests a method:
+
+1. Take 30 to 50 questions from your field.
+2. For each one, choose a passage that is **only just** acceptable.
+3. Score these pairs with the reranker. The average gives a first threshold.
+
+And start again if you change models.
+
+## Which model?
+
+- **A specialised service**: Cohere, Voyage, or the one in your search engine. It is the quickest to try.
+- **An open model, on your side**: the Sentence Transformers library offers some. The texts do not leave your servers, but you have to run the model.
+- **A general-purpose LLM, asked to rank**: a 2023 study showed that, properly instructed, it can equal or exceed specialised models. Compare the wait and the price before choosing.
+
+## Does it work?
+
+- In 2019, rereading with the BERT model beat the best result of the time by 27% on MS MARCO, a test made of real questions asked to the Bing search engine.
+- In Anthropic's tests, the right passages missing from the top twenty went from 2.9% to 1.9% when a reranker was added to an already hybrid search.
+- In the 2021 BEIR comparison, over 18 datasets, methods that reread were among the best on average, with a high computing cost.
+
+## Trade-offs
+
+- **Gained**: better first results, less useless text for the model that answers, and the ability to say “nothing found”.
+- **Paid**: one more call, so waiting time and a price for every question.
+- **Partly paid back**: giving 5 passages instead of 20 reduces what the answering model reads. See <Ref id="cost-latency" />.
+
+## Common pitfalls
+
+- **Rereading only the first five.** Their order changes, but the ninth stays ninth. Reread many more than you keep.
+- **Relying on it for access rights or dates.** Two versions of a regulation answer equally well. The reranker does not know which one is in force, nor who may read it. Filter **before**.
+- **Giving it texts that are too long.** Depending on the tool, the end is cut without an error. At Cohere, the default limit of the Rerank 5 models is 4,096 tokens per document.
+- **Forgetting where the texts go.** With an external service, a hundred passages of your documents leave at every question.
+- **Not seeing the failure.** The code carries on without the reranker, and that is intended. But count these cases: otherwise, quality drops without anyone knowing.

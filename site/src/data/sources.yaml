@@ -4152,3 +4152,45 @@ postgresql-textsearch-ranking:
   author: PostgreSQL Global Development Group
   url: https://www.postgresql.org/docs/current/textsearch-controls.html
   type: doc
+sbert-retrieve-rerank:
+  title: "Retrieve & Re-Rank"
+  author: Sentence Transformers
+  url: https://sbert.net/examples/sentence_transformer/applications/retrieve_rerank/README.html
+  type: doc
+cohere-rerank-best-practices:
+  title: "Best Practices for using Rerank"
+  author: Cohere
+  url: https://docs.cohere.com/docs/reranking-best-practices
+  type: doc
+voyage-reranker:
+  title: "Rerankers"
+  author: Voyage AI
+  url: https://docs.voyageai.com/docs/reranker
+  type: doc
+azure-semantic-ranker:
+  title: "Semantic Ranking"
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/search/semantic-search-overview
+  type: doc
+elastic-semantic-reranking:
+  title: "Semantic re-ranking"
+  author: Elastic
+  url: https://www.elastic.co/docs/solutions/search/ranking/semantic-reranking
+  type: doc
+bedrock-rerank:
+  title: "Improve the relevance of query responses with a reranker model in Amazon Bedrock"
+  author: Amazon Web Services
+  url: https://docs.aws.amazon.com/bedrock/latest/userguide/rerank.html
+  type: doc
+nogueira-cho-2019:
+  title: "Passage Re-ranking with BERT"
+  author: Rodrigo Nogueira, Kyunghyun Cho
+  year: 2019
+  url: https://arxiv.org/abs/1901.04085
+  type: article
+sun-2023-rankgpt:
+  title: "Is ChatGPT Good at Search? Investigating Large Language Models as Re-Ranking Agents"
+  author: Weiwei Sun et al.
+  year: 2023
+  url: https://arxiv.org/abs/2304.09542
+  type: article

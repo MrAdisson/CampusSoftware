@@ -1,0 +1,199 @@
+---
+title: Reranking
+description: "Une première recherche rapide trouve cent passages. Un second modèle, plus lent et plus précis, les relit avec la question et garde les meilleurs."
+aka: [Reclassement, Retrieve and rerank]
+tldr: "Une recherche doit être rapide : elle compare la question à des milliers de textes, sans vraiment les lire. Elle trouve donc le bon passage, mais pas toujours en tête. Le **reranking** ajoute une seconde étape. Un autre modèle, le *reranker*, **lit la question et un passage ensemble**, et donne une note : ce passage répond-il ? On le fait pour les cent premiers résultats, puis on garde les cinq meilleurs. Il y a une limite à retenir : il remet dans l'ordre ce qui a été trouvé, il ne trouve rien de plus."
+signals:
+  - "Le bon passage est dans les résultats, mais à la neuvième place"
+  - "Les premiers résultats parlent du bon sujet, sans répondre à la question"
+  - "Vous donnez vingt passages au modèle pour être sûr que le bon y soit"
+useWhen:
+  - "Vos mesures montrent que le bon passage est trouvé, mais mal classé"
+  - "Les textes se ressemblent beaucoup : règlements, contrats, notices"
+  - "Vous voulez pouvoir dire « je n'ai rien trouvé »"
+avoidWhen:
+  - "Le bon passage n'est pas trouvé du tout : corrigez d'abord le découpage ou la recherche ([[chunking-indexing]], [[hybrid-search]])"
+  - "Chaque dixième de seconde compte, comme dans une recherche qui répond à chaque lettre tapée"
+  - "Les premiers résultats sont déjà bons : l'étape coûterait sans rien apporter"
+contexts: [ai, backend, data]
+seenIn:
+  - where: Azure AI Search (Foundry IQ)
+    how: "Le « semantic ranker » relit les 50 premiers résultats, pas plus, et note chacun de 0 à 4."
+  - where: Elasticsearch
+    how: "Une étape de reclassement s'ajoute après une recherche par mots, par le sens ou hybride, sans réindexer."
+  - where: Bases de connaissances d'Amazon Bedrock
+    how: "On choisit un modèle de reclassement au moment de la requête. Son ordre remplace celui de la recherche."
+related:
+  - { id: rag, rel: part-of, note: "entre la recherche des passages et la réponse" }
+  - { id: hybrid-search, rel: combined-with, note: "d'abord réunir de bons candidats, ensuite les relire" }
+  - { id: chunking-indexing, rel: combined-with, note: "un passage mal découpé reste incompréhensible, même relu" }
+  - { id: evals, rel: combined-with, note: "savoir si le problème vient de la recherche ou du classement" }
+  - { id: fallback, rel: combined-with, note: "si le reranker tombe, l'ordre de la recherche sert encore" }
+  - { id: cost-latency, rel: combined-with, note: "une étape de plus à chaque question, mais moins de texte à lire ensuite" }
+sources: [sbert-retrieve-rerank, cohere-rerank-best-practices, voyage-reranker, azure-semantic-ranker, elastic-semantic-reranking, bedrock-rerank, anthropic-contextual-retrieval, beir-2021, nogueira-cho-2019, sun-2023-rankgpt]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : avant ou après le départ ?
+
+Une compagnie de trains a un assistant. Quelqu'un demande : « Puis-je annuler mon billet **après** le départ ? »
+
+La recherche rend dix passages, tous sur l'annulation et le départ :
+
+1. Annuler son billet **avant** le départ : remboursement complet.
+2. Échanger son billet avant le départ.
+3. Que faire si le départ est retardé ?
+
+Le passage qui répond est neuvième : « Une fois le train parti, le billet n'est plus remboursable. » L'assistant n'en lit que cinq. Il répond : « Oui, vous serez remboursé. »
+
+## L'idée : trouver vite, puis relire
+
+```mermaid
+flowchart LR
+  Q[Question] --> S[Recherche<br/>rapide]
+  D[(Tous les<br/>passages)] --> S
+  S -->|100 candidats| R[Reranker :<br/>question + passage]
+  R -->|les 5 meilleurs| M[Modèle<br/>qui répond]
+```
+
+<div class="pseudo">
+
+Comme un recrutement : on trie les CV, puis on reçoit quelques personnes
+
+```pseudo
+candidats = recherche rapide, les 100 premiers
+pour chaque candidat :
+    note = reranker(question, candidat)
+enlever les notes trop basses
+trier par note, garder les 5 premiers
+s'il ne reste rien → dire « je n'ai pas trouvé »
+```
+
+</div>
+
+Pourquoi le second modèle est-il meilleur ? Parce qu'il lit les deux textes **ensemble** :
+
+| | Recherche par le sens | Reranker |
+|---|---|---|
+| Nom technique | *bi-encoder* | *cross-encoder* |
+| Ce qu'il lit | la question seule, puis chaque passage seul | la question et un passage, d'un seul coup |
+| Ce qu'on prépare d'avance | les vecteurs de tous les passages | rien : tout dépend de la question |
+| Combien de textes | des millions | environ cent |
+| Il peut voir | que les deux textes parlent d'annulation | que l'un dit « avant » et l'autre « après » |
+
+## Le code
+
+```rust title="reranking.rs"
+#[derive(Debug, Clone, PartialEq)]
+pub struct Passage {
+    pub id: String,
+    pub text: String,
+}
+
+#[derive(Debug)]
+pub struct RerankError(pub String);
+
+pub trait Reranker {
+    /// Une note entre 0 et 1 pour chaque passage, dans le même ordre.
+    fn score(&self, question: &str, passages: &[Passage]) -> Result<Vec<f64>, RerankError>;
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Selection {
+    pub passages: Vec<Passage>,
+    /// Faux si le reranker n'a pas répondu : à compter, et à surveiller.
+    pub reranked: bool,
+}
+
+pub fn best_passages(
+    reranker: &impl Reranker,
+    question: &str,
+    mut candidates: Vec<Passage>, // dans l'ordre de la recherche
+    min_score: f64,
+    keep: usize,
+) -> Selection {
+    let scores = match reranker.score(question, &candidates) {
+        Ok(scores) if scores.len() == candidates.len() => scores,
+        _ => {
+            candidates.truncate(keep); // l'ordre de la recherche sert encore
+            return Selection {
+                passages: candidates,
+                reranked: false,
+            };
+        }
+    };
+
+    let mut scored: Vec<(f64, Passage)> = scores
+        .into_iter()
+        .zip(candidates)
+        .filter(|(score, _)| *score >= min_score)
+        .collect();
+    scored.sort_by(|(a, _), (b, _)| b.total_cmp(a));
+
+    let passages = scored.into_iter().take(keep).map(|(_, p)| p).collect();
+    Selection {
+        passages,
+        reranked: true,
+    }
+}
+```
+
+Le résultat peut être **vide**, et c'est utile : l'assistant dit alors qu'il n'a pas trouvé, au lieu de répondre avec le moins mauvais passage. Fixez aussi un <Ref id="timeout">délai maximal</Ref> dans l'appel au reranker : s'il est trop lent, on garde l'ordre de la recherche.
+
+## Est-ce le bon remède ?
+
+Prenez trente vraies questions, avec pour chacune le passage attendu. Regardez où il se trouve :
+
+| Où est le bon passage ? | Le problème | Quoi faire |
+|---|---|---|
+| Dans les 5 premiers | pas la recherche | regarder la consigne et la réponse du modèle |
+| Entre la 6e et la 100e place | le classement | **reranking** |
+| Absent des 100 premiers | la recherche | <Ref id="chunking-indexing" />, <Ref id="hybrid-search" /> |
+
+## Combien relire, combien garder ?
+
+| Source | Relus | Gardés |
+|---|---|---|
+| Sentence Transformers, dans son exemple | environ 100 | 5 |
+| Anthropic, dans ses tests de 2024 | 150 | 20 |
+| Azure AI Search | 50 au maximum | au choix |
+
+Relire plus de passages donne plus de chances au bon, mais coûte plus. Un calcul, avec la façon de compter de Voyage, un fournisseur de rerankers : la question est comptée une fois **par passage**. Pour 100 passages de 300 tokens et une question de 20 tokens, le reranker lit 100 × (300 + 20) = 32 000 tokens, à chaque question.
+
+## Choisir le seuil
+
+À partir de quelle note un passage est-il bon ? Les documentations ne disent pas la même chose. Pour Elastic, les notes d'un cross-encoder sont comparables d'une question à l'autre, ce qui permet un seuil unique. Cohere prévient que la note **dépend de la question**, et qu'une note de 0,9 ne veut pas dire « deux fois mieux » que 0,45.
+
+Ne copiez donc pas un seuil trouvé ailleurs. Cohere propose une méthode :
+
+1. Prenez 30 à 50 questions de votre domaine.
+2. Pour chacune, choisissez un passage **tout juste** acceptable.
+3. Notez ces paires avec le reranker. La moyenne donne un premier seuil.
+
+Et recommencez si vous changez de modèle.
+
+## Quel modèle ?
+
+- **Un service spécialisé** : Cohere, Voyage, ou celui de votre moteur de recherche. C'est le plus rapide à essayer.
+- **Un modèle ouvert, chez vous** : la bibliothèque Sentence Transformers en propose. Les textes ne sortent pas de vos serveurs, mais il faut les faire tourner.
+- **Un LLM généraliste, à qui on demande de classer** : une étude de 2023 a montré que, bien guidé, il peut égaler ou dépasser des modèles spécialisés. Comparez l'attente et le prix avant de choisir.
+
+## Est-ce que ça marche ?
+
+- En 2019, relire avec le modèle BERT a battu de 27 % le meilleur résultat d'alors sur MS MARCO, un test fait de vraies questions posées au moteur Bing.
+- Dans les tests d'Anthropic, les bons passages absents des vingt premiers sont passés de 2,9 % à 1,9 % en ajoutant un reranker à une recherche déjà hybride.
+- Dans la comparaison BEIR de 2021, sur 18 jeux de données, les méthodes qui relisent faisaient partie des meilleures en moyenne, avec un coût de calcul élevé.
+
+## Compromis
+
+- **Gagné** : de meilleurs premiers résultats, moins de texte inutile pour le modèle qui répond, et la possibilité de dire « rien trouvé ».
+- **Payé** : un appel de plus, donc de l'attente et un prix à chaque question.
+- **En partie remboursé** : donner 5 passages au lieu de 20 réduit ce que lit le modèle qui répond. Voir <Ref id="cost-latency" />.
+
+## Pièges courants
+
+- **Relire seulement les cinq premiers.** On change leur ordre, mais le neuvième reste neuvième. Relisez beaucoup plus que vous ne gardez.
+- **Compter sur lui pour les droits d'accès ou les dates.** Deux versions d'un règlement répondent aussi bien l'une que l'autre. Le reranker ne sait pas laquelle est en vigueur, ni qui a le droit de la lire. Filtrez **avant**.
+- **Lui donner des textes trop longs.** Selon l'outil, la fin est coupée sans erreur. Chez Cohere, la limite par défaut des modèles Rerank 5 est de 4 096 tokens par document.
+- **Oublier où partent les textes.** Avec un service externe, cent passages de vos documents sortent à chaque question.
+- **Ne pas voir la panne.** Le code continue sans le reranker, et c'est voulu. Mais comptez ces cas : sinon, la qualité baisse sans que personne ne le sache.

@@ -900,6 +900,12 @@
       "lang": "ts",
       "title": "hybrid-search.ts",
       "to": "ts/src/snippets/hybrid-search/hybrid-search.ts"
+    },
+    {
+      "fiche": "ai/rag/reranking",
+      "lang": "rust",
+      "title": "reranking.rs",
+      "to": "rust/src/snippets/reranking.rs"
     }
   ]
 }
