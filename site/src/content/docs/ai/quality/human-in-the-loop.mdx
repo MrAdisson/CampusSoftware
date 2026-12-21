@@ -1,0 +1,211 @@
+---
+title: Human-in-the-Loop
+description: "Faire décider une personne au moment qui compte : le modèle prépare, le système s'arrête et attend, la personne accepte, corrige ou refuse."
+aka: [HITL, Validation humaine, Human oversight]
+tldr: "Un modèle peut préparer un remboursement, une réponse ou un contrat. Avec **human-in-the-loop**, « une personne dans la boucle », il ne va pas seul jusqu'au bout : avant l'action qui compte, le système **s'arrête**, montre ce qu'il s'apprête à faire, et **attend** une décision. L'attente peut durer deux jours, donc la demande est enregistrée. Le plus dur n'est pas le bouton « Accepter ». C'est de ne demander que ce qui le mérite : une personne qui valide cent demandes par jour ne les lit plus."
+signals:
+  - "Une erreur du modèle coûterait de l'argent, un client ou un droit à quelqu'un"
+  - "Une action ne peut pas être annulée : un virement, un courriel envoyé, une suppression"
+  - "Les demandes de validation sont acceptées en deux secondes, toutes"
+  - "Le modèle se trompe rarement, mais personne ne sait quand"
+useWhen:
+  - "L'action est grave ou définitive, et assez rare pour être vraiment regardée"
+  - "Une personne a l'information ou l'autorité que le modèle n'a pas"
+  - "Vous débutez : les décisions des personnes vous apprennent ce qu'on peut automatiser"
+avoidWhen:
+  - "L'action s'annule sans dommage : laissez faire, et proposez d'annuler ([[undo-over-confirmation]])"
+  - "Une règle simple suffit à décider : écrivez-la dans le code ([[guardrails]])"
+  - "Il y a trop de demandes pour les lire : la validation serait une fausse sécurité"
+contexts: [ai, backend, frontend]
+seenIn:
+  - where: Claude Code
+    how: "Par défaut, il demande l'accord avant de lancer une commande ou de modifier un fichier."
+  - where: LangGraph et LangChain
+    how: "Le programme s'arrête avant l'appel d'un outil, enregistre son état, et reprend avec la décision : accepter, modifier, refuser ou répondre."
+  - where: Agents SDK d'OpenAI
+    how: "Un outil peut exiger un accord. L'exécution s'arrête, son état s'enregistre, et elle reprend une fois la réponse donnée."
+related:
+  - { id: guardrails, rel: combined-with, note: "les règles du code d'abord, la personne pour ce qu'elles ne savent pas juger" }
+  - { id: undo-over-confirmation, rel: alternative, note: "agir tout de suite et permettre d'annuler, si c'est possible" }
+  - { id: agents, rel: combined-with, note: "l'agent travaille seul, sauf pour les actions graves" }
+  - { id: tool-use-mcp, rel: combined-with, note: "la validation se place entre la demande du modèle et l'exécution de l'outil" }
+  - { id: idempotency, rel: combined-with, note: "une décision reçue deux fois ne paie qu'une fois" }
+  - { id: evals, rel: combined-with, note: "chaque correction d'une personne est un cas de test" }
+sources: [owasp-excessive-agency, langgraph-interrupts, langchain-hitl, openai-agents-hitl, anthropic-auto-mode, parasuraman-manzey-2010, goddard-2012-automation-bias, gdpr-article-22, ai-act-article-14]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : le canapé rayé
+
+Un magasin de meubles reçoit des réclamations. Un modèle lit le message, regarde la commande, et propose un remboursement. Pour une vis manquante à 4 €, tout va bien. Puis il propose 640 € pour un canapé « rayé à la livraison ». La photo montre un autre canapé.
+
+Laisser le modèle payer seul est dangereux. Faire tout valider aussi : avec deux cents demandes par jour, l'équipe clique sur « Accepter » sans regarder, et les 640 € passent quand même.
+
+## L'idée : s'arrêter au bon endroit
+
+```mermaid
+flowchart LR
+  M[Le modèle<br/>propose] --> R{La règle :<br/>petit montant ?}
+  R -->|oui| P[Payer]
+  R -->|non| W[(Demande<br/>enregistrée)]
+  W --> H{Une personne<br/>décide}
+  H -->|accepter<br/>ou réduire| P
+  H -->|refuser| N[Ne pas payer]
+```
+
+<div class="pseudo">
+
+Comme la double signature sur un gros chèque
+
+```pseudo
+le modèle propose un remboursement
+si la règle le permet → payer
+sinon → enregistrer la demande exacte, prévenir quelqu'un, s'arrêter
+
+plus tard, une personne décide :
+    trop tard, ou déjà décidé → ne rien faire
+    accepter ou réduire → payer CE montant, une seule fois
+    refuser → ne pas payer, garder la raison
+```
+
+</div>
+
+C'est le **code** qui choisit ce qui demande un accord, jamais le modèle. Sinon, il suffit de le convaincre que « ce n'est pas grave ».
+
+## Attendre, puis agir une seule fois
+
+```java title="RefundDesk.java"
+public final class RefundDesk {
+    public record Refund(String orderId, int cents, String reason) {}
+
+    public record Request(String id, Refund refund, Instant expiresAt) {}
+
+    public sealed interface Decision {
+        record Approve() implements Decision {}
+
+        record Lower(int cents) implements Decision {}
+
+        record Reject(String why) implements Decision {}
+    }
+
+    public enum Outcome { PAID, WAITING, REJECTED, EXPIRED, ALREADY_DECIDED }
+
+    public interface Requests {
+        void save(Request request); // en base : l'attente survit à un redémarrage
+
+        Request get(String id);
+
+        /** Garde la première décision, et qui l'a prise. Faux s'il y en avait déjà une. */
+        boolean decide(String id, String reviewer, Decision decision);
+    }
+
+    public interface Payments {
+        void refund(String key, Refund refund); // même clé deux fois : un seul paiement
+    }
+
+    private static final Duration TIME_TO_DECIDE = Duration.ofDays(2);
+
+    private final Predicate<Refund> needsReview;
+    private final Requests requests;
+    private final Payments payments;
+    private final Clock clock;
+
+    public RefundDesk(
+            Predicate<Refund> needsReview, Requests requests, Payments payments, Clock clock) {
+        this.needsReview = needsReview;
+        this.requests = requests;
+        this.payments = payments;
+        this.clock = clock;
+    }
+
+    /** Appelé quand le modèle propose un remboursement. */
+    public Outcome propose(String id, Refund refund) {
+        if (!needsReview.test(refund)) return pay(id, refund);
+        requests.save(new Request(id, refund, clock.instant().plus(TIME_TO_DECIDE)));
+        return Outcome.WAITING;
+    }
+
+    /** Appelé quand une personne a décidé, parfois le lendemain. */
+    public Outcome decide(String id, String reviewer, Decision decision) {
+        Request request = requests.get(id);
+        Refund refund = request.refund(); // ce qui a été montré, pas une nouvelle proposition
+        if (clock.instant().isAfter(request.expiresAt())) return Outcome.EXPIRED;
+        if (decision instanceof Decision.Lower lower
+                && (lower.cents() <= 0 || lower.cents() >= refund.cents()))
+            throw new IllegalArgumentException("Le nouveau montant doit être plus petit");
+        if (!requests.decide(id, reviewer, decision)) return Outcome.ALREADY_DECIDED;
+
+        return switch (decision) {
+            case Decision.Approve approve -> pay(id, refund);
+            case Decision.Lower lower ->
+                    pay(id, new Refund(refund.orderId(), lower.cents(), refund.reason()));
+            case Decision.Reject reject -> Outcome.REJECTED;
+        };
+    }
+
+    private Outcome pay(String id, Refund refund) {
+        payments.refund(id, refund);
+        return Outcome.PAID;
+    }
+}
+```
+
+Quatre détails évitent les accidents :
+
+- **On paie ce qui a été montré.** Le code relit la demande enregistrée. Il ne redemande pas au modèle, qui pourrait proposer autre chose cette fois.
+- **La première décision gagne.** Deux collègues qui cliquent en même temps ne paient pas deux fois.
+- **Une demande expire.** Un accord donné trois semaines plus tard porte sur une situation qui a changé.
+- **Le paiement a une clé.** Si le programme s'arrête entre la décision et le paiement, une tâche de reprise peut relancer celui-ci sans risque. C'est l'<Ref id="idempotency">idempotence</Ref>.
+
+Les outils qui font la pause pour vous ont leurs propres règles. Avec LangGraph, par exemple, l'étape en pause **recommence depuis son début** à la reprise. Ce qui a été fait avant la pause est donc refait.
+
+## Quand demander, et à quel moment ?
+
+| | Facile à annuler | Impossible à annuler |
+|---|---|---|
+| **Peu grave** | laisser faire | laisser faire, relire un échantillon |
+| **Grave** | laisser faire, permettre d'annuler, prévenir | **demander avant** |
+
+La personne peut intervenir à trois moments :
+
+- **Avant** : elle autorise l'action. C'est le plus sûr, et le plus lent.
+- **Pendant** : le modèle lui passe la main quand il est bloqué, ou quand le client le demande. Transmettez aussi la conversation, pour que le client n'ait pas à tout répéter.
+- **Après** : elle relit une partie des cas, et corrige.
+
+## Le vrai danger : ne plus regarder
+
+Anthropic le constate avec Claude Code : à force de demandes, les gens cessent de prêter attention à ce qu'ils acceptent. C'est la **fatigue de validation**.
+
+Il existe un second effet, le **biais d'automatisation** : se fier trop vite à ce que propose une machine. Une synthèse de recherches de 2010 le trouve chez les débutants comme chez les experts, et conclut que ni la formation ni les consignes ne suffisent à l'empêcher. Une autre, de 2012, dans la santé, relève tout de même des aides : rendre la personne responsable de sa décision, et lui montrer des informations plutôt qu'une recommandation.
+
+Pour l'écran de validation, cela donne :
+
+| À éviter | Mieux |
+|---|---|
+| « Le modèle recommande de rembourser. Accepter ? » | « Rembourser 640 € à la commande 4812 ? » |
+| Un résumé écrit par le modèle | la photo, le message et la commande, côte à côte |
+| Un seul bouton bien visible | accepter, réduire et refuser, avec la même importance |
+| Tout envoyer à la même personne | seulement ce que la règle désigne, réparti dans l'équipe |
+
+Et surveillez le taux d'accord. À 100 %, soit la règle demande trop, soit plus personne ne lit. Glisser de temps en temps une demande volontairement fausse, sans paiement réel derrière, permet de le savoir.
+
+## Ce que dit la loi, en Europe
+
+- **RGPD, article 22** : une personne a le droit de ne pas subir une décision **entièrement automatique** qui a des effets juridiques sur elle, ou qui la touche de façon aussi importante. Il y a des exceptions, et dans deux d'entre elles, le contrat et le consentement, elle doit pouvoir obtenir l'intervention d'une personne et contester.
+- **Règlement européen sur l'IA, article 14** : un système « à haut risque » doit pouvoir être surveillé par des personnes, qui restent conscientes du biais d'automatisation et peuvent écarter le résultat ou arrêter le système. En décembre 2026, son application est prévue à partir du 2 décembre 2027 pour une partie de ces systèmes, et du 2 août 2028 pour les autres.
+
+Refus de crédit, tri de candidatures, aide sociale : si vous approchez de ces sujets, faites vérifier votre cas par un juriste.
+
+## Compromis
+
+- **Gagné** : les erreurs graves s'arrêtent avant de faire des dégâts ; quelqu'un répond de la décision ; chaque correction améliore le système.
+- **Payé** : de l'attente, du temps humain, et un état à garder entre la demande et la réponse.
+- **Limite** : cela ne grandit pas avec le nombre de demandes. À trois minutes chacune, deux cents demandes par jour font dix heures de travail.
+
+## Pièges courants
+
+- **Oublier les petites sommes qui s'ajoutent.** Dix remboursements de 30 € passent sous la règle des 50 €. Faites porter la règle sur le total par commande et par client.
+- **Personne ne répond.** Prévoyez un délai, un rappel, un remplaçant. À l'expiration, le choix par défaut est de ne **pas** agir.
+- **Accepter « pour toujours » trop largement.** « Ne plus me demander pour cet outil » ouvre aussi la porte au cas grave de demain.
+- **Garder l'attente en mémoire.** Un redémarrage du serveur, et toutes les demandes en cours disparaissent.
+- **Jeter les refus.** « Refusé : la photo ne correspond pas » est l'information la plus utile pour améliorer le modèle. Demandez la raison, et gardez-la.

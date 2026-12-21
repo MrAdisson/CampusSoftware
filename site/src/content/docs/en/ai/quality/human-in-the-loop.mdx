@@ -1,0 +1,210 @@
+---
+title: Human-in-the-Loop
+description: "Have a person decide at the moment that matters: the model prepares, the system stops and waits, the person approves, corrects or refuses."
+aka: [HITL, Human oversight, Human approval]
+tldr: "A model can prepare a refund, a reply or a contract. With **human-in-the-loop**, it does not go all the way on its own: before the action that matters, the system **stops**, shows what it is about to do, and **waits** for a decision. The wait can last two days, so the request is stored. The hard part is not the “Approve” button. It is asking only for what deserves it: a person who approves a hundred requests a day no longer reads them."
+signals:
+  - "A mistake by the model would cost someone money, a customer or a right"
+  - "An action cannot be undone: a bank transfer, an email sent, a deletion"
+  - "Approval requests are accepted within two seconds, all of them"
+  - "The model is rarely wrong, but nobody knows when"
+useWhen:
+  - "The action is serious or final, and rare enough to be really looked at"
+  - "A person has information or authority that the model does not have"
+  - "You are starting out: people's decisions teach you what can be automated"
+avoidWhen:
+  - "The action can be undone without harm: let it happen, and offer to undo it ([[undo-over-confirmation]])"
+  - "A simple rule is enough to decide: write it in the code ([[guardrails]])"
+  - "There are too many requests to read them: approval would be false security"
+seenIn:
+  - where: Claude Code
+    how: "By default, it asks for approval before running a command or changing a file."
+  - where: LangGraph and LangChain
+    how: "The program stops before a tool call, stores its state, and resumes with the decision: approve, edit, reject or respond."
+  - where: OpenAI Agents SDK
+    how: "A tool can require approval. The run stops, its state is stored, and it resumes once the answer is given."
+notes:
+  guardrails: "the rules in the code first, the person for what they cannot judge"
+  undo-over-confirmation: "act at once and allow undoing, when that is possible"
+  agents: "the agent works alone, except for serious actions"
+  tool-use-mcp: "approval sits between the model's request and the tool being run"
+  idempotency: "a decision received twice pays only once"
+  evals: "each correction by a person is a test case"
+translationOf: "3bcc00990239"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## Typical case: the scratched sofa
+
+A furniture shop receives complaints. A model reads the message, looks at the order, and proposes a refund. For a missing screw worth €4, all is well. Then it proposes €640 for a sofa “scratched on delivery”. The photo shows another sofa.
+
+Letting the model pay on its own is dangerous. Having everything approved is too: with two hundred requests a day, the team clicks “Approve” without looking, and the €640 goes through anyway.
+
+## The idea: stopping in the right place
+
+```mermaid
+flowchart LR
+  M[The model<br/>proposes] --> R{The rule:<br/>small amount?}
+  R -->|yes| P[Pay]
+  R -->|no| W[(Request<br/>stored)]
+  W --> H{A person<br/>decides}
+  H -->|approve<br/>or lower| P
+  H -->|reject| N[Do not pay]
+```
+
+<div class="pseudo">
+
+Like the second signature on a large cheque
+
+```pseudo
+the model proposes a refund
+if the rule allows it → pay
+otherwise → store the exact request, notify a person, stop
+
+later, a person decides:
+    too late, or already decided → do nothing
+    approve or lower → pay THIS amount, only once
+    reject → do not pay, keep the reason
+```
+
+</div>
+
+It is the **code** that chooses what needs approval, never the model. Otherwise, all it takes is to convince the model that “it is nothing serious”.
+
+## Wait, then act only once
+
+```java title="RefundDesk.java"
+public final class RefundDesk {
+    public record Refund(String orderId, int cents, String reason) {}
+
+    public record Request(String id, Refund refund, Instant expiresAt) {}
+
+    public sealed interface Decision {
+        record Approve() implements Decision {}
+
+        record Lower(int cents) implements Decision {}
+
+        record Reject(String why) implements Decision {}
+    }
+
+    public enum Outcome { PAID, WAITING, REJECTED, EXPIRED, ALREADY_DECIDED }
+
+    public interface Requests {
+        void save(Request request); // in a database: the wait survives a restart
+
+        Request get(String id);
+
+        /** Keeps the first decision, and who made it. False if there was already one. */
+        boolean decide(String id, String reviewer, Decision decision);
+    }
+
+    public interface Payments {
+        void refund(String key, Refund refund); // same key twice: a single payment
+    }
+
+    private static final Duration TIME_TO_DECIDE = Duration.ofDays(2);
+
+    private final Predicate<Refund> needsReview;
+    private final Requests requests;
+    private final Payments payments;
+    private final Clock clock;
+
+    public RefundDesk(
+            Predicate<Refund> needsReview, Requests requests, Payments payments, Clock clock) {
+        this.needsReview = needsReview;
+        this.requests = requests;
+        this.payments = payments;
+        this.clock = clock;
+    }
+
+    /** Called when the model proposes a refund. */
+    public Outcome propose(String id, Refund refund) {
+        if (!needsReview.test(refund)) return pay(id, refund);
+        requests.save(new Request(id, refund, clock.instant().plus(TIME_TO_DECIDE)));
+        return Outcome.WAITING;
+    }
+
+    /** Called when a person has decided, sometimes the next day. */
+    public Outcome decide(String id, String reviewer, Decision decision) {
+        Request request = requests.get(id);
+        Refund refund = request.refund(); // what was shown, not a new proposal
+        if (clock.instant().isAfter(request.expiresAt())) return Outcome.EXPIRED;
+        if (decision instanceof Decision.Lower lower
+                && (lower.cents() <= 0 || lower.cents() >= refund.cents()))
+            throw new IllegalArgumentException("The new amount must be smaller");
+        if (!requests.decide(id, reviewer, decision)) return Outcome.ALREADY_DECIDED;
+
+        return switch (decision) {
+            case Decision.Approve approve -> pay(id, refund);
+            case Decision.Lower lower ->
+                    pay(id, new Refund(refund.orderId(), lower.cents(), refund.reason()));
+            case Decision.Reject reject -> Outcome.REJECTED;
+        };
+    }
+
+    private Outcome pay(String id, Refund refund) {
+        payments.refund(id, refund);
+        return Outcome.PAID;
+    }
+}
+```
+
+Four details prevent accidents:
+
+- **You pay what was shown.** The code reads the stored request again. It does not ask the model again, which might propose something else this time.
+- **The first decision wins.** Two colleagues who click at the same time do not pay twice.
+- **A request expires.** An approval given three weeks later is about a situation that has changed.
+- **The payment has a key.** If the program stops between the decision and the payment, a recovery job can run the payment again safely. That is <Ref id="idempotency">idempotency</Ref>.
+
+Tools that handle the pause for you have their own rules. With LangGraph, for example, the paused step **starts again from its beginning** when it resumes. So whatever was done before the pause is done again.
+
+## When to ask, and at what moment?
+
+| | Easy to undo | Impossible to undo |
+|---|---|---|
+| **Minor** | let it happen | let it happen, review a sample |
+| **Serious** | let it happen, allow undoing, notify | **ask first** |
+
+A person can step in at three moments:
+
+- **Before**: they authorize the action. It is the safest, and the slowest.
+- **During**: the model hands over when it is stuck, or when the customer asks. Pass the conversation along too, so that the customer does not have to repeat everything.
+- **After**: they review some of the cases, and correct them.
+
+## The real danger: no longer looking
+
+Anthropic observes it with Claude Code: after enough requests, people stop paying close attention to what they approve. This is **approval fatigue**.
+
+There is a second effect, **automation bias**: trusting too quickly what a machine proposes. A research review from 2010 finds it in beginners and experts alike, and concludes that neither training nor instructions are enough to prevent it. Another one, from 2012, in healthcare, still notes some things that help: making the person accountable for their decision, and showing them information rather than a recommendation.
+
+For the approval screen, that means:
+
+| Avoid | Better |
+|---|---|
+| “The model recommends a refund. Approve?” | “Refund €640 on order 4812?” |
+| A summary written by the model | the photo, the message and the order, side by side |
+| One single prominent button | approve, lower and reject, with the same weight |
+| Sending everything to the same person | only what the rule selects, shared across the team |
+
+And watch the approval rate. At 100%, either the rule asks for too much, or nobody reads any more. Slipping in a deliberately wrong request from time to time, with no real payment behind it, lets you find out.
+
+## What the law says, in Europe
+
+- **GDPR, Article 22**: a person has the right not to be subject to a **fully automated** decision that has legal effects on them, or affects them in a similarly significant way. There are exceptions, and in two of them, contract and consent, they must be able to obtain the intervention of a person and contest the decision.
+- **EU AI Act, Article 14**: a “high-risk” system must be able to be overseen by people, who remain aware of automation bias and can disregard the result or stop the system. As of December 2026, it is due to apply from 2 December 2027 for some of these systems, and from 2 August 2028 for the others.
+
+Loan refusals, sorting job applications, social benefits: if you come close to these subjects, have your case checked by a lawyer.
+
+## Trade-offs
+
+- **Gained**: serious mistakes stop before they do damage; someone answers for the decision; each correction improves the system.
+- **Paid**: waiting, people's time, and a state to keep between the request and the answer.
+- **Limit**: it does not grow with the number of requests. At three minutes each, two hundred requests a day make ten hours of work.
+
+## Common pitfalls
+
+- **Forgetting small amounts that add up.** Ten refunds of €30 slip under a €50 rule. Apply the rule to the total per order and per customer.
+- **Nobody answers.** Plan a deadline, a reminder, a stand-in. On expiry, the default is **not** to act.
+- **Approving “for ever” too broadly.** “Don't ask me again for this tool” also opens the door to tomorrow's serious case.
+- **Keeping the wait in memory.** One server restart, and every pending request disappears.
+- **Throwing refusals away.** “Rejected: the photo does not match” is the most useful information for improving the model. Ask for the reason, and keep it.

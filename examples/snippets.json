@@ -887,6 +887,13 @@
       "lang": "rust",
       "title": "chat_cost.rs",
       "to": "rust/src/snippets/chat_cost.rs"
+    },
+    {
+      "fiche": "ai/quality/human-in-the-loop",
+      "lang": "java",
+      "title": "RefundDesk.java",
+      "to": "java/core/src/main/java/snippets/human_in_the_loop/RefundDesk.java",
+      "prepend": "package snippets.human_in_the_loop;\n\nimport java.time.Clock;\nimport java.time.Duration;\nimport java.time.Instant;\nimport java.util.function.Predicate;"
     }
   ]
 }

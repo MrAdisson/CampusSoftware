@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 135 / 275 | `██████████░░░░░░░░░░` 49 % |
-| **Terminées (FR + EN, relues)** | 40 / 275 | `███░░░░░░░░░░░░░░░░░` 15 % |
+| **Écrites en français** | 136 / 275 | `██████████░░░░░░░░░░` 49 % |
+| **Terminées (FR + EN, relues)** | 41 / 275 | `███░░░░░░░░░░░░░░░░░` 15 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -18,7 +18,7 @@
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 44 | 47 | 10 |
 | 4 · Interface et UX | 41 | 40 | 0 | 1 |
-| 5 · Applications IA | 21 | 11 | 0 | 10 |
+| 5 · Applications IA | 21 | 10 | 0 | 11 |
 | 6 · Décider et documenter | 6 | 2 | 1 | 3 |
 
 ## À traduire et à relire (95)
@@ -35,8 +35,8 @@ Relire **avant** de traduire, avec ces questions :
 
 - [ ] [Hexagonal Architecture (Ports & Adapters)](../site/src/content/docs/app/styles/hexagonal.mdx) · cité par 19
 - [ ] [Strategy](../site/src/content/docs/patterns/gof-behavioral/strategy.mdx) · cité par 18
+- [ ] [Idempotency](../site/src/content/docs/fundamentals/distributed/idempotency.mdx) · cité par 17
 - [ ] [Microservices](../site/src/content/docs/system/styles/microservices.mdx) · cité par 17
-- [ ] [Idempotency](../site/src/content/docs/fundamentals/distributed/idempotency.mdx) · cité par 16
 - [ ] [Data Transfer Object](../site/src/content/docs/patterns/enterprise/dto.mdx) · cité par 15
 - [ ] [Dependency Injection](../site/src/content/docs/patterns/modern/dependency-injection.mdx) · cité par 15
 - [ ] [Value Object](../site/src/content/docs/patterns/ddd/value-object.mdx) · cité par 14
@@ -135,7 +135,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (140)
+## À écrire (139)
 
 ### Essentiel (22)
 
@@ -162,9 +162,8 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Gestalt Principles · Interface et UX › Lois et perception · cité par 0
 - [ ] Jakob's Law · Interface et UX › Lois et perception · cité par 0
 
-### Courant (84)
+### Courant (83)
 
-- [ ] Human-in-the-Loop · Applications IA › Qualité et sûreté · cité par 5
 - [ ] Sealed Interfaces · Code › Idiomes Java · cité par 4
 - [ ] Lazy Load · Code › Enterprise (PoEAA) · cité par 3
 - [ ] In-Process Event Bus · Code › Modernes et transverses · cité par 3
@@ -289,7 +288,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (40)
+## Terminées (41)
 
 - [x] [Autonomous Agents](../site/src/content/docs/ai/agents/agents.mdx)
 - [x] [Prompt Chaining](../site/src/content/docs/ai/agents/prompt-chaining.mdx)
@@ -299,6 +298,7 @@ Relire **avant** de traduire, avec ces questions :
 - [x] [LLM Observability](../site/src/content/docs/ai/architecture/llm-observability.mdx)
 - [x] [Evals (offline & online)](../site/src/content/docs/ai/quality/evals.mdx)
 - [x] [Guardrails](../site/src/content/docs/ai/quality/guardrails.mdx)
+- [x] [Human-in-the-Loop](../site/src/content/docs/ai/quality/human-in-the-loop.mdx)
 - [x] [Chunking & Indexing](../site/src/content/docs/ai/rag/chunking-indexing.mdx)
 - [x] [Retrieval-Augmented Generation](../site/src/content/docs/ai/rag/rag.mdx)
 - [x] [Architecture Decision Record (ADR)](../site/src/content/docs/decide/method/adr.mdx)

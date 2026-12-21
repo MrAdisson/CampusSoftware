@@ -4061,3 +4061,56 @@ owasp-unbounded-consumption:
   year: 2025
   url: https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/
   type: doc
+langgraph-interrupts:
+  title: Interrupts (LangGraph)
+  author: LangChain
+  url: https://docs.langchain.com/oss/python/langgraph/interrupts
+  type: doc
+langchain-hitl:
+  title: Human-in-the-loop (LangChain)
+  author: LangChain
+  url: https://docs.langchain.com/oss/python/langchain/human-in-the-loop
+  type: doc
+openai-agents-hitl:
+  title: Human-in-the-loop (OpenAI Agents SDK)
+  author: OpenAI
+  url: https://openai.github.io/openai-agents-js/guides/human-in-the-loop/
+  type: doc
+anthropic-auto-mode:
+  title: "How We Built Claude Code Auto Mode: A Safer Way to Skip Permissions"
+  author: Anthropic
+  year: 2026
+  url: https://www.anthropic.com/research/claude-code-auto-mode
+  type: article
+parasuraman-manzey-2010:
+  title: "Complacency and Bias in Human Use of Automation: An Attentional Integration"
+  author: Raja Parasuraman, Dietrich H. Manzey
+  year: 2010
+  url: https://doi.org/10.1177/0018720810376055
+  type: article
+  note: Lu dans son résumé
+  noteEn: Read in its abstract
+goddard-2012-automation-bias:
+  title: "Automation Bias: A Systematic Review of Frequency, Effect Mediators, and Mitigators"
+  author: Kate Goddard, Abdul Roudsari, Jeremy C. Wyatt
+  year: 2012
+  url: https://doi.org/10.1136/amiajnl-2011-000089
+  type: article
+  note: Lu dans son résumé
+  noteEn: Read in its abstract
+gdpr-article-22:
+  title: "RGPD, article 22 : décision individuelle automatisée"
+  titleEn: "GDPR, Article 22: Automated Individual Decision-Making"
+  author: Union européenne
+  authorEn: European Union
+  year: 2016
+  url: https://gdpr-info.eu/art-22-gdpr/
+  type: doc
+ai-act-article-14:
+  title: "Règlement européen sur l'IA, article 14 : contrôle humain"
+  titleEn: "EU AI Act, Article 14: Human Oversight"
+  author: Union européenne
+  authorEn: European Union
+  year: 2024
+  url: https://artificialintelligenceact.eu/article/14/
+  type: doc
