@@ -1,0 +1,164 @@
+---
+title: Hybrid Search
+description: "Run two searches at once, by exact words and by meaning, then merge the two rankings into one."
+aka: [Hybrid retrieval]
+tldr: "There are two ways to search through texts. **By words**: you find “DH-204” if “DH-204” is written there. **By meaning**: you find “adjusting the derailleur” when the person wrote “my gears are skipping”. Each misses what the other finds. **Hybrid search** runs both at once and brings their results together. That is where the difficulty lies: their scores cannot be compared. The simplest solution is to forget the scores and keep only the **ranks**: first, second, third."
+signals:
+  - "An exact reference typed by the customer returns a neighbouring reference"
+  - "The right page exists, but it does not use the person's words"
+  - "You add synonyms by hand, one by one, to the search engine"
+useWhen:
+  - "Questions mix everyday words and exact terms: references, proper names, error codes, jargon"
+  - "You are building a [[rag|RAG]] system, and the right passage is missing too often"
+  - "Your database can already run both searches"
+avoidWhen:
+  - "People only type references: word search is enough"
+  - "You have not measured word search alone yet. Start with it: it is your point of comparison"
+  - "Only a few documents: give them all to the model"
+seenIn:
+  - where: Azure AI Search (Foundry IQ)
+    how: "A single request runs both searches in parallel, then merges them by rank. Search by meaning can be given more weight."
+  - where: Elasticsearch
+    how: "An `rrf` “retriever” merges the ranks of two or more searches."
+  - where: Weaviate
+    how: "By default, it brings the scores of each search to a range from 0 to 1, then adds them up. One setting, `alpha`, balances the two."
+notes:
+  rag: "the step that finds the passages, before the answer"
+  reranking: "reread the best merged results, to order them better"
+  chunking-indexing: "both searches work on the same passages"
+  evals: "thirty questions with their right page, to know whether merging helps"
+  fallback: "when one search is down, the other still answers"
+translationOf: "2af09ed7b376"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: the bike part
+
+A bike parts shop has a search bar. Two customers use it.
+
+- The first types “DH-204”, the reference of a part. Search **by meaning** also suggests the DH-240 and the DH-402: similar parts, but ones that do not fit their bike.
+- The second types “my gears skip when I climb”. Search **by words** finds nothing: the guide is called “Adjusting the rear derailleur”.
+
+Each search is good where the other fails.
+
+## The idea: two rankings, one list
+
+```mermaid
+flowchart LR
+  Q[Question] --> K[By words]
+  Q --> V[By meaning]
+  K --> F[Merge<br/>the ranks]
+  V --> F
+  F --> R[One single list]
+```
+
+<div class="pseudo">
+
+Like two juries ranking the same candidates, each with its own marking scale
+
+```pseudo
+in parallel: search by words, search by meaning
+for each result, in each list:
+    points = 1 / (60 + its rank)
+add up the points of each document
+sort, and keep the first ones
+```
+
+</div>
+
+- **By words** (*full-text*, *keyword search*): the engine counts the words of the question present in the text. A rare word counts more than a common one. The formula used by Elasticsearch, Weaviate and Azure is called **BM25**.
+- **By meaning** (*vector search*): an embedding model turns each text into a list of numbers, a *vector*. Two texts with close meanings have close vectors.
+
+## Why not add up the scores?
+
+Because they do not measure the same thing. BM25 may give 14.2. The closeness of two vectors may give 0.83. Added together, the first crushes the second.
+
+The **rank** means the same thing everywhere. This is the principle of **Reciprocal Rank Fusion** (RRF), published in 2009. Question: “my gears have been skipping since I fitted the DH-204”.
+
+| Document | By words | By meaning | Points |
+|---|---|---|---|
+| Manual: fitting the DH-204 | 2nd | 2nd | 1/62 + 1/62 = **0.0323** |
+| Part DH-204 | 1st | absent | 1/61 = 0.0164 |
+| Guide: adjusting the derailleur | absent | 1st | 1/61 = 0.0164 |
+
+The manual comes first nowhere. But both searches find it good, and it moves to the front.
+
+The number 60 stops a single isolated first place from winning everything. In the original paper, 60 was close to the best choice, and the authors state that this choice was not critical. Do not spend a week tuning it.
+
+## The code
+
+```ts title="hybrid-search.ts"
+/** Returns the ids of the documents, best first. */
+export type Search = (question: string, limit: number) => Promise<string[]>;
+
+export function fuseRanks(rankings: string[][], k = 60): string[] {
+  const points = new Map<string, number>();
+  for (const ranking of rankings) {
+    // Set: a document found twice in the same list counts only once
+    [...new Set(ranking)].forEach((id, index) => {
+      points.set(id, (points.get(id) ?? 0) + 1 / (k + index + 1));
+    });
+  }
+  return [...points].sort(([, a], [, b]) => b - a).map(([id]) => id);
+}
+
+export async function hybridSearch(
+  question: string,
+  searches: Search[],
+  { limit = 5, window = 50, onFailure = (_: unknown) => {} } = {},
+): Promise<string[]> {
+  const results = await Promise.allSettled(searches.map((search) => search(question, window)));
+
+  const rankings: string[][] = [];
+  for (const result of results) {
+    if (result.status === 'fulfilled') rankings.push(result.value);
+    else onFailure(result.reason); // worth recording: the answer will be less good
+  }
+  if (rankings.length === 0) throw new Error('No search is answering');
+
+  return fuseRanks(rankings).slice(0, limit);
+}
+```
+
+Two choices worth noticing:
+
+- **We ask for 50 results to keep 5.** A document ranked twelfth by both searches can end up among the first. With five results per list, we would never see it.
+- **One search being down does not stop the other.** The embedding model may be a remote service. If it goes down, word search still answers. This is a <Ref id="fallback" />, and it must be reported, otherwise nobody will see that quality has dropped.
+
+## Merging by ranks or by scores?
+
+| | By ranks (RRF) | By scores brought between 0 and 1 |
+|---|---|---|
+| Settings | almost none | a weight to choose, with measurements |
+| Keeps the gaps | no: a narrow first equals a clear first | yes |
+| One abnormal score | no effect | can distort the whole list |
+| Example | Elasticsearch, Azure AI Search | Weaviate, by default |
+
+Start with ranks. Move to scores if your measurements show a gain on **your** questions.
+
+## Where to run the two searches?
+
+- **One engine that does both.** This is the simplest: a single index to keep up to date, and the same filters on both sides.
+- **PostgreSQL.** It has a word search, and the pgvector extension adds vectors. The pgvector documentation itself suggests RRF to bring them together. One limit to know: PostgreSQL's ranking functions use no information about the documents as a whole. So they do not know that a word is rare, whereas BM25 takes it into account.
+- **Two separate engines.** Avoid it if you can: they have to be kept in agreement, and a deleted document must disappear from both.
+
+## Does it work?
+
+- In Anthropic's tests in 2024, adding BM25 to vectors gave better results than vectors alone. With a sentence of context added to each passage, the right passages missing from the top twenty went from 3.7% to 2.9%.
+- BEIR, a comparison published in 2021 over 18 datasets, describes BM25 as a solid baseline. Outside the domain they were trained on, models that search by meaning often did worse than other approaches.
+
+These models have changed since 2021. The useful conclusion remains: measure word search first, then what each addition brings, with <Ref id="evals" />.
+
+## Trade-offs
+
+- **Gained**: exact references **and** questions in everyday language, with the same search bar.
+- **Paid**: two searches per question, two indexes to maintain, and one call to the embedding model.
+- **About the wait**: in parallel, you wait for the slower of the two, not for the sum.
+
+## Common pitfalls
+
+- **Filtering on one side only.** Language, stock, access rights: the same filter must apply to **both** searches. Otherwise, a forbidden document comes back through the other door.
+- **Reading the points as confidence.** With two searches, the maximum is about 0.033. And there is always a first one, even when nothing fits. To be able to say “I found nothing”, another check is needed, for example <Ref id="reranking" />.
+- **Letting the engine split references.** Check how it cuts “DH-204”. If it makes “DH” and “204” out of it, the exact search is no longer exact.
+- **Merging different identifiers.** One search returns passages, the other whole pages: nothing overlaps, and merging is useless.
+- **Testing with a single type of question.** Put references, vague sentences and mixes of both in your trials.

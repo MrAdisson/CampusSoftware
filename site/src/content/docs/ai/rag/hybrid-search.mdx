@@ -1,0 +1,165 @@
+---
+title: Hybrid Search
+description: "Lancer deux recherches à la fois, par les mots exacts et par le sens, puis fusionner les deux classements en un seul."
+aka: [Recherche hybride]
+tldr: "Il y a deux façons de chercher dans des textes. **Par les mots** : on trouve « DH-204 » si c'est écrit « DH-204 ». **Par le sens** : on trouve « régler le dérailleur » quand la personne a écrit « mes vitesses sautent ». Chacune rate ce que l'autre trouve. **Hybrid search** lance les deux en même temps et réunit leurs résultats. La difficulté est là : leurs notes ne se comparent pas. La solution la plus simple est d'oublier les notes et de ne garder que les **rangs** : premier, deuxième, troisième."
+signals:
+  - "Une référence exacte tapée par le client renvoie une référence voisine"
+  - "La bonne page existe, mais elle n'emploie pas les mots de la personne"
+  - "Vous ajoutez des synonymes à la main, un par un, dans le moteur de recherche"
+useWhen:
+  - "Les questions mélangent des mots courants et des termes exacts : références, noms propres, codes d'erreur, jargon"
+  - "Vous construisez un [[rag|RAG]], et le bon passage manque trop souvent"
+  - "Votre base sait déjà faire les deux recherches"
+avoidWhen:
+  - "Les gens ne tapent que des références : la recherche par mots suffit"
+  - "Vous n'avez pas encore mesuré la recherche par mots seule. Commencez par elle, c'est votre point de comparaison"
+  - "Quelques documents seulement : donnez-les tous au modèle"
+contexts: [ai, backend, data]
+seenIn:
+  - where: Azure AI Search (Foundry IQ)
+    how: "Une seule requête lance les deux recherches en parallèle, puis les fusionne par les rangs. On peut donner plus de poids à la recherche par le sens."
+  - where: Elasticsearch
+    how: "Un « retriever » `rrf` fusionne les rangs de deux recherches ou plus."
+  - where: Weaviate
+    how: "Par défaut, il ramène les notes de chaque recherche entre 0 et 1, puis les additionne. Un réglage, `alpha`, dose les deux."
+related:
+  - { id: rag, rel: part-of, note: "l'étape qui trouve les passages, avant la réponse" }
+  - { id: reranking, rel: combined-with, note: "relire les meilleurs résultats de la fusion, pour mieux les ordonner" }
+  - { id: chunking-indexing, rel: combined-with, note: "les deux recherches portent sur les mêmes passages" }
+  - { id: evals, rel: combined-with, note: "trente questions avec leur bonne page, pour savoir si la fusion aide" }
+  - { id: fallback, rel: combined-with, note: "une recherche en panne, l'autre répond encore" }
+sources: [cormack-2009-rrf, azure-hybrid-search, azure-hybrid-ranking, elastic-rrf, weaviate-hybrid, anthropic-contextual-retrieval, beir-2021, postgresql-textsearch-ranking, pgvector-readme]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : la pièce de vélo
+
+Une boutique de pièces de vélo a une barre de recherche. Deux clients l'utilisent.
+
+- Le premier tape « DH-204 », la référence d'une pièce. La recherche **par le sens** lui propose aussi la DH-240 et la DH-402 : des pièces proches, mais qui ne se montent pas sur son vélo.
+- Le second tape « mes vitesses sautent en montée ». La recherche **par les mots** ne trouve rien : le guide s'appelle « Régler le dérailleur arrière ».
+
+Chaque recherche est bonne là où l'autre échoue.
+
+## L'idée : deux classements, une seule liste
+
+```mermaid
+flowchart LR
+  Q[Question] --> K[Par les mots]
+  Q --> V[Par le sens]
+  K --> F[Fusionner<br/>les rangs]
+  V --> F
+  F --> R[Une seule liste]
+```
+
+<div class="pseudo">
+
+Comme deux jurys qui classent les mêmes candidats, chacun avec son barème
+
+```pseudo
+en parallèle : chercher par les mots, chercher par le sens
+pour chaque résultat, dans chaque liste :
+    points = 1 / (60 + son rang)
+additionner les points de chaque document
+trier, et garder les premiers
+```
+
+</div>
+
+- **Par les mots** (*full-text*, *keyword search*) : le moteur compte les mots de la question présents dans le texte. Un mot rare compte plus qu'un mot courant. La formule utilisée par Elasticsearch, Weaviate et Azure s'appelle **BM25**.
+- **Par le sens** (*vector search*) : un modèle d'embedding transforme chaque texte en une liste de nombres, un *vecteur*. Deux textes au sens proche ont des vecteurs proches.
+
+## Pourquoi pas additionner les notes ?
+
+Parce qu'elles ne mesurent pas la même chose. BM25 peut donner 14,2. La proximité de deux vecteurs peut donner 0,83. Additionnées, la première écrase la seconde.
+
+Le **rang**, lui, veut dire la même chose partout. C'est le principe de **Reciprocal Rank Fusion** (RRF), publié en 2009. Question : « mes vitesses sautent depuis que j'ai monté la DH-204 ».
+
+| Document | Par les mots | Par le sens | Points |
+|---|---|---|---|
+| Notice : monter la DH-204 | 2e | 2e | 1/62 + 1/62 = **0,0323** |
+| Pièce DH-204 | 1er | absente | 1/61 = 0,0164 |
+| Guide : régler le dérailleur | absent | 1er | 1/61 = 0,0164 |
+
+La notice n'est première nulle part. Mais les deux recherches la trouvent bonne, et elle passe devant.
+
+Le nombre 60 empêche un premier rang isolé de tout emporter. Dans l'article d'origine, 60 était proche du meilleur choix, et les auteurs précisent que ce choix n'était pas critique. Ne passez pas une semaine à le régler.
+
+## Le code
+
+```ts title="hybrid-search.ts"
+/** Rend les identifiants des documents, le meilleur en premier. */
+export type Search = (question: string, limit: number) => Promise<string[]>;
+
+export function fuseRanks(rankings: string[][], k = 60): string[] {
+  const points = new Map<string, number>();
+  for (const ranking of rankings) {
+    // Set : un document trouvé deux fois dans la même liste ne compte qu'une fois
+    [...new Set(ranking)].forEach((id, index) => {
+      points.set(id, (points.get(id) ?? 0) + 1 / (k + index + 1));
+    });
+  }
+  return [...points].sort(([, a], [, b]) => b - a).map(([id]) => id);
+}
+
+export async function hybridSearch(
+  question: string,
+  searches: Search[],
+  { limit = 5, window = 50, onFailure = (_: unknown) => {} } = {},
+): Promise<string[]> {
+  const results = await Promise.allSettled(searches.map((search) => search(question, window)));
+
+  const rankings: string[][] = [];
+  for (const result of results) {
+    if (result.status === 'fulfilled') rankings.push(result.value);
+    else onFailure(result.reason); // à noter : la réponse sera moins bonne
+  }
+  if (rankings.length === 0) throw new Error('Aucune recherche ne répond');
+
+  return fuseRanks(rankings).slice(0, limit);
+}
+```
+
+Deux choix à remarquer :
+
+- **On demande 50 résultats pour en garder 5.** Un document classé douzième par les deux recherches peut finir dans les premiers. Avec cinq résultats par liste, on ne le verrait jamais.
+- **Une recherche en panne n'arrête pas l'autre.** Le modèle d'embedding peut être un service distant. S'il tombe, la recherche par mots répond encore. C'est un <Ref id="fallback" />, et il faut le signaler, sinon personne ne verra que la qualité a baissé.
+
+## Fusionner par les rangs ou par les notes ?
+
+| | Par les rangs (RRF) | Par les notes ramenées entre 0 et 1 |
+|---|---|---|
+| Réglages | presque aucun | un poids à choisir, avec des mesures |
+| Garde les écarts | non : un premier de justesse vaut un premier de loin | oui |
+| Une note aberrante | sans effet | peut déformer toute la liste |
+| Exemple | Elasticsearch, Azure AI Search | Weaviate, par défaut |
+
+Commencez par les rangs. Passez aux notes si vos mesures montrent un gain sur **vos** questions.
+
+## Où faire les deux recherches ?
+
+- **Un seul moteur qui fait les deux.** C'est le plus simple : un seul index à tenir à jour, et les mêmes filtres des deux côtés.
+- **PostgreSQL.** Il a une recherche par mots, et l'extension pgvector ajoute les vecteurs. La documentation de pgvector propose justement RRF pour les réunir. Une limite à connaître : les fonctions de classement de PostgreSQL n'utilisent aucune information sur l'ensemble des documents. Elles ne savent donc pas qu'un mot est rare, alors que BM25 en tient compte.
+- **Deux moteurs séparés.** À éviter si possible : il faut les garder d'accord, et un document supprimé doit disparaître des deux.
+
+## Est-ce que ça marche ?
+
+- Dans les tests d'Anthropic en 2024, ajouter BM25 aux vecteurs donnait de meilleurs résultats que les vecteurs seuls. Avec une phrase de contexte ajoutée à chaque passage, les bons passages absents des vingt premiers passaient de 3,7 % à 2,9 %.
+- BEIR, une comparaison publiée en 2021 sur 18 jeux de données, décrit BM25 comme une base solide. Hors de leur domaine d'entraînement, les modèles de recherche par le sens faisaient souvent moins bien que d'autres approches.
+
+Ces modèles ont changé depuis 2021. La conclusion utile reste : mesurez la recherche par mots d'abord, puis ce que chaque ajout apporte, avec des <Ref id="evals" />.
+
+## Compromis
+
+- **Gagné** : les références exactes **et** les questions en langage courant, avec la même barre de recherche.
+- **Payé** : deux recherches par question, deux index à tenir, et un appel au modèle d'embedding.
+- **Attention à l'attente** : en parallèle, on attend la plus lente des deux, pas la somme.
+
+## Pièges courants
+
+- **Filtrer d'un seul côté.** Langue, stock, droits d'accès : le même filtre doit s'appliquer aux **deux** recherches. Sinon, un document interdit revient par l'autre porte.
+- **Lire les points comme une confiance.** Avec deux recherches, le maximum est d'environ 0,033. Et il y a toujours un premier, même quand rien ne convient. Pour pouvoir dire « je n'ai rien trouvé », il faut un autre contrôle, par exemple un <Ref id="reranking" />.
+- **Laisser le moteur couper les références.** Vérifiez comment il découpe « DH-204 ». S'il en fait « DH » et « 204 », la recherche exacte ne l'est plus.
+- **Fusionner des identifiants différents.** Une recherche rend des passages, l'autre des pages entières : rien ne se recoupe, et la fusion ne sert à rien.
+- **Tester avec un seul type de question.** Mettez dans vos essais des références, des phrases vagues et des mélanges des deux.

@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 136 / 275 | `██████████░░░░░░░░░░` 49 % |
-| **Terminées (FR + EN, relues)** | 41 / 275 | `███░░░░░░░░░░░░░░░░░` 15 % |
+| **Écrites en français** | 137 / 275 | `██████████░░░░░░░░░░` 50 % |
+| **Terminées (FR + EN, relues)** | 42 / 275 | `███░░░░░░░░░░░░░░░░░` 15 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -18,7 +18,7 @@
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 44 | 47 | 10 |
 | 4 · Interface et UX | 41 | 40 | 0 | 1 |
-| 5 · Applications IA | 21 | 10 | 0 | 11 |
+| 5 · Applications IA | 21 | 9 | 0 | 12 |
 | 6 · Décider et documenter | 6 | 2 | 1 | 3 |
 
 ## À traduire et à relire (95)
@@ -135,7 +135,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (139)
+## À écrire (138)
 
 ### Essentiel (22)
 
@@ -162,9 +162,10 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Gestalt Principles · Interface et UX › Lois et perception · cité par 0
 - [ ] Jakob's Law · Interface et UX › Lois et perception · cité par 0
 
-### Courant (83)
+### Courant (82)
 
 - [ ] Sealed Interfaces · Code › Idiomes Java · cité par 4
+- [ ] Reranking · Applications IA › RAG et connaissance · cité par 3
 - [ ] Lazy Load · Code › Enterprise (PoEAA) · cité par 3
 - [ ] In-Process Event Bus · Code › Modernes et transverses · cité par 3
 - [ ] Event-Carried State Transfer · Système › Données · cité par 3
@@ -173,8 +174,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Routing Workflow · Applications IA › Workflows et agents · cité par 2
 - [ ] Model Routing · Applications IA › Architecture d'une app LLM · cité par 2
 - [ ] Prompt & Semantic Caching · Applications IA › Architecture d'une app LLM · cité par 2
-- [ ] Hybrid Search · Applications IA › RAG et connaissance · cité par 2
-- [ ] Reranking · Applications IA › RAG et connaissance · cité par 2
 - [ ] Money · Code › Enterprise (PoEAA) · cité par 2
 - [ ] Fluent Interface · Code › Modernes et transverses · cité par 2
 - [ ] Lazy Initialization · Code › Modernes et transverses · cité par 2
@@ -205,6 +204,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Sidecar · Système › Communication et intégration · cité par 1
 - [ ] Shared Database · Système › Données · cité par 1
 - [ ] Branch by Abstraction · Système › Migration et modernisation · cité par 1
+- [ ] Fallback · Système › Résilience · cité par 1
 - [ ] Shneiderman's Eight Golden Rules · Interface et UX › Heuristiques et principes · cité par 1
 - [ ] Modal vs Non-modal Dialog · Interface et UX › Patterns d'interaction · cité par 1
 - [ ] Notifications (toast, banner, inline) · Interface et UX › Patterns d'interaction · cité par 1
@@ -226,7 +226,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Polyglot Persistence · Système › Données · cité par 0
 - [ ] Sharding & Partitioning · Système › Données · cité par 0
 - [ ] Blue-Green Deployment · Système › Déploiement et exploitation · cité par 0
-- [ ] Fallback · Système › Résilience · cité par 0
 - [ ] Microkernel (Plugins) · Système › Styles d'architecture système · cité par 0
 - [ ] N-tier · Système › Styles d'architecture système · cité par 0
 - [ ] Serverless / FaaS · Système › Styles d'architecture système · cité par 0
@@ -288,7 +287,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (41)
+## Terminées (42)
 
 - [x] [Autonomous Agents](../site/src/content/docs/ai/agents/agents.mdx)
 - [x] [Prompt Chaining](../site/src/content/docs/ai/agents/prompt-chaining.mdx)
@@ -300,6 +299,7 @@ Relire **avant** de traduire, avec ces questions :
 - [x] [Guardrails](../site/src/content/docs/ai/quality/guardrails.mdx)
 - [x] [Human-in-the-Loop](../site/src/content/docs/ai/quality/human-in-the-loop.mdx)
 - [x] [Chunking & Indexing](../site/src/content/docs/ai/rag/chunking-indexing.mdx)
+- [x] [Hybrid Search](../site/src/content/docs/ai/rag/hybrid-search.mdx)
 - [x] [Retrieval-Augmented Generation](../site/src/content/docs/ai/rag/rag.mdx)
 - [x] [Architecture Decision Record (ADR)](../site/src/content/docs/decide/method/adr.mdx)
 - [x] [C4 Model](../site/src/content/docs/decide/method/c4-model.mdx)

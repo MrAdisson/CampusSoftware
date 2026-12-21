@@ -894,6 +894,12 @@
       "title": "RefundDesk.java",
       "to": "java/core/src/main/java/snippets/human_in_the_loop/RefundDesk.java",
       "prepend": "package snippets.human_in_the_loop;\n\nimport java.time.Clock;\nimport java.time.Duration;\nimport java.time.Instant;\nimport java.util.function.Predicate;"
+    },
+    {
+      "fiche": "ai/rag/hybrid-search",
+      "lang": "ts",
+      "title": "hybrid-search.ts",
+      "to": "ts/src/snippets/hybrid-search/hybrid-search.ts"
     }
   ]
 }

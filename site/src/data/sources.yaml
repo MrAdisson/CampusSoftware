@@ -4114,3 +4114,41 @@ ai-act-article-14:
   year: 2024
   url: https://artificialintelligenceact.eu/article/14/
   type: doc
+cormack-2009-rrf:
+  title: Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods
+  author: Gordon V. Cormack, Charles L. A. Clarke, Stefan Büttcher
+  year: 2009
+  url: https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf
+  type: article
+  origin: true
+azure-hybrid-search:
+  title: Hybrid Search Using Vectors and Full-Text Search
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/search/hybrid-search-overview
+  type: doc
+azure-hybrid-ranking:
+  title: Relevance Scoring in Hybrid Search Using Reciprocal Rank Fusion (RRF)
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/search/hybrid-search-ranking
+  type: doc
+elastic-rrf:
+  title: Reciprocal rank fusion
+  author: Elastic
+  url: https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion
+  type: doc
+weaviate-hybrid:
+  title: Hybrid search
+  author: Weaviate
+  url: https://docs.weaviate.io/weaviate/concepts/search/hybrid-search
+  type: doc
+beir-2021:
+  title: "BEIR: A Heterogenous Benchmark for Zero-shot Evaluation of Information Retrieval Models"
+  author: Nandan Thakur et al.
+  year: 2021
+  url: https://arxiv.org/abs/2104.08663
+  type: article
+postgresql-textsearch-ranking:
+  title: Controlling Text Search
+  author: PostgreSQL Global Development Group
+  url: https://www.postgresql.org/docs/current/textsearch-controls.html
+  type: doc
