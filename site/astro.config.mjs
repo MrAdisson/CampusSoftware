@@ -2,12 +2,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
-import { unified } from '@astrojs/markdown-remark';
+import { rehypeHeadingIds, unified } from '@astrojs/markdown-remark';
 import { parse } from 'yaml';
 import remarkMermaid from './src/lib/remark-mermaid.mjs';
 import pseudo from './src/lib/pseudo-grammar.mjs';
 import rehypeAcronyms from './src/lib/acronyms.mjs';
 import rehypeBase from './src/lib/rehype-base.mjs';
+import rehypeFrenchSpacing from './src/lib/french-spacing.mjs';
 
 /** GitHub Pages de projet : https://mradisson.github.io/CampusSoftware/ */
 const base = '/CampusSoftware';
@@ -62,7 +63,7 @@ export default defineConfig({
 	site: 'https://mradisson.github.io',
 	base,
 	redirects,
-	markdown: { processor: unified({ remarkPlugins: [remarkMermaid], rehypePlugins: [[rehypeBase, { base }], [rehypeAcronyms, { byLocale: acronyms }]] }) },
+	markdown: { processor: unified({ remarkPlugins: [remarkMermaid], rehypePlugins: [rehypeHeadingIds, rehypeFrenchSpacing, [rehypeBase, { base }], [rehypeAcronyms, { byLocale: acronyms }]] }) },
 	integrations: [
 		starlight({
 			title: 'Campus Software',

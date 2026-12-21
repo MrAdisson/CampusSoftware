@@ -8,6 +8,7 @@ import { parse } from 'yaml';
 import acronymsFr from '../data/acronyms.yaml?raw';
 import acronymsEn from '../data/acronyms.en.yaml?raw';
 import { acronymPattern } from './acronyms.mjs';
+import { frenchSpaces } from './french-spacing.mjs';
 import type { Locale } from './ui';
 
 export const acronyms: Record<Locale, Record<string, string>> = { fr: parse(acronymsFr), en: parse(acronymsEn) };
@@ -17,11 +18,11 @@ const escapeHtml = (s: string) =>
 	s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** `ref` reçoit l'id cité et le texte voulu (absent : le titre du catalogue) et rend du HTML. */
-/** Explique au survol les sigles du texte, hors du code et des balises. */
+/** Sigles expliqués au survol et espaces insécables, hors du code et des balises. */
 const explain = (html: string, locale: Locale) =>
 	html
 		.split(/(<code>.*?<\/code>|<[^>]+>)/)
-		.map((part, i) => (i % 2 ? part : part.replace(patterns[locale], (term) => `<abbr title="${escapeHtml(acronyms[locale][term])}">${term}</abbr>`)))
+		.map((part, i) => (i % 2 ? part : frenchSpaces(part).replace(patterns[locale], (term) => `<abbr title="${escapeHtml(acronyms[locale][term])}">${term}</abbr>`)))
 		.join('');
 
 /** *italique*, comme en Markdown : un astérisque collé au mot, hors du code. */
