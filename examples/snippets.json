@@ -754,6 +754,25 @@
       "lang": "rust",
       "title": "parcel.rs",
       "to": "rust/src/snippets/exhaustive_checks.rs"
+    },
+    {
+      "fiche": "patterns/enterprise/data-mapper",
+      "lang": "python",
+      "title": "recipe.py",
+      "to": "python/snippets/data_mapper/recipe.py"
+    },
+    {
+      "fiche": "patterns/enterprise/data-mapper",
+      "lang": "python",
+      "title": "recipe_mapper.py",
+      "to": "python/snippets/data_mapper/recipe_mapper.py",
+      "prepend": "from data_mapper.recipe import Quantity, Recipe"
+    },
+    {
+      "fiche": "patterns/enterprise/data-mapper",
+      "lang": "ts",
+      "title": "recipe-mapper.ts",
+      "to": "ts/src/snippets/data-mapper/recipe-mapper.ts"
     }
   ]
 }

@@ -1,0 +1,241 @@
+---
+title: Data Mapper
+description: "A component whose only job is to move data between objects and the database. Business objects do not know that a database exists, and the database knows nothing about the objects."
+aka: [Mapper, Object-relational mapping]
+tldr: "Objects and tables do not store data the same way: a recipe contains its ingredients, a database puts them in a second table. The mapper translates in both directions. Each side can then change without the other, and rules are tested without a database. It is the idea at the heart of ORMs such as Hibernate or Doctrine. For objects that look exactly like the tables, [[active-record|Active Record]] is simpler."
+signals:
+  - "Renaming a column forces changes in business classes"
+  - "The business model is bent to fit the tables: lists stored as text, identifiers instead of objects"
+  - "Conversions between rows and objects are copied in several places"
+  - "You need a database to test a simple calculation"
+useWhen:
+  - "A rich [[domain-model|domain model]], whose objects do not follow the tables"
+  - "An existing database, with an imposed or shared schema"
+  - "Rules must be testable with plain objects"
+avoidWhen:
+  - "One table equals one object, and rules are few: Active Record is enough"
+  - "Reading for a screen or a report: a query that directly returns what is to be displayed"
+seenIn:
+  - where: Doctrine (PHP)
+    how: "Its documentation says so: the tool has the Data Mapper at its heart, and aims for a complete separation between business and database."
+  - where: Hibernate and JPA
+    how: "Entities are ordinary Java classes that do not depend on the framework; a separate object, the `EntityManager`, reads and saves."
+  - where: MyBatis, Spring JDBC
+    how: "The light version: you write the SQL, the tool turns rows into objects (`RowMapper` in Spring)."
+notes:
+  active-record: "the object saves itself: less code, but it knows the database"
+  repository: "the repository answers in business language; the mapper, behind it, converts"
+  domain-model: "the rich model that the mapper protects from the schema"
+  unit-of-work: "remembers what changed and saves everything together"
+  identity-map: "avoiding two objects for the same row"
+  lazy-load: "loading related data only when it is asked for"
+  dto: "a DTO crosses the network; here, the conversion happens between objects and tables"
+translationOf: "7748cc9e3d83"
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../../components/Tradeoffs.astro';
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: a recipe is not a row
+
+A cooking application handles recipes. For the code, a recipe has a name, a number of servings and ingredients, each with a quantity: `200 g`, `3 pieces`. It can recompute itself for six people.
+
+The database cannot store a list in a cell. It needs two tables, and the quantity `200 g` becomes two columns:
+
+| In the code | In the database |
+|---|---|
+| `Recipe` | one row of `recipes` |
+| `recipe.ingredients` | several rows of `ingredients` |
+| `Quantity(200, "g")` | two columns, `amount` and `unit` |
+
+If `Recipe` contains the SQL, the two worlds are glued together: changing a table breaks the class, and checking a proportion takes a database.
+
+## The solution: a translator between the two
+
+Fowler (*PoEAA*): a layer of mappers that moves data between objects and a database **while keeping them independent of each other and the mapper itself**. The objects need not know that there is a database at all.
+
+<div class="pseudo">
+
+Two translations, and nothing else
+
+```pseudo
+recipe mapper
+    find(id)
+        read the recipe's row, then those of its ingredients
+        build a complete Recipe object
+    save(recipe)
+        take the object apart into rows, and write them together
+
+the Recipe class
+    knows neither the mapper nor the tables
+```
+
+</div>
+
+## Code
+
+<Tabs syncKey="lang">
+<TabItem label="Python">
+
+The business object, without a trace of the database:
+
+```python title="recipe.py"
+from dataclasses import dataclass, replace
+
+
+@dataclass(frozen=True)
+class Quantity:
+    amount: float
+    unit: str
+
+
+@dataclass(frozen=True)
+class Recipe:
+    id: str
+    name: str
+    servings: int
+    ingredients: dict[str, Quantity]
+
+    def scaled_to(self, servings: int) -> "Recipe":
+        ratio = servings / self.servings
+        items = self.ingredients.items()
+        scaled = {name: Quantity(q.amount * ratio, q.unit) for name, q in items}
+        return replace(self, servings=servings, ingredients=scaled)
+```
+
+And the mapper, the only one that knows the tables:
+
+```python title="recipe_mapper.py"
+import sqlite3
+
+SCHEMA = """
+CREATE TABLE recipes (id TEXT PRIMARY KEY, name TEXT NOT NULL, servings INTEGER NOT NULL);
+CREATE TABLE ingredients (
+    recipe_id TEXT NOT NULL REFERENCES recipes (id),
+    position INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    amount REAL NOT NULL,
+    unit TEXT NOT NULL,
+    PRIMARY KEY (recipe_id, position)
+);
+"""
+
+
+class RecipeMapper:
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self._conn = conn
+
+    def find(self, id: str) -> Recipe | None:
+        head = self._conn.execute(
+            "SELECT name, servings FROM recipes WHERE id = ?", (id,)
+        ).fetchone()
+        if head is None:
+            return None
+        rows = self._conn.execute(
+            "SELECT name, amount, unit FROM ingredients WHERE recipe_id = ? ORDER BY position",
+            (id,),
+        )
+        ingredients = {name: Quantity(amount, unit) for name, amount, unit in rows}
+        return Recipe(id, *head, ingredients)
+
+    def save(self, recipe: Recipe) -> None:
+        with self._conn:  # all, or nothing
+            self._conn.execute(
+                "INSERT INTO recipes VALUES (?, ?, ?) ON CONFLICT (id) "
+                "DO UPDATE SET name = excluded.name, servings = excluded.servings",
+                (recipe.id, recipe.name, recipe.servings),
+            )
+            self._conn.execute("DELETE FROM ingredients WHERE recipe_id = ?", (recipe.id,))
+            self._conn.executemany(
+                "INSERT INTO ingredients VALUES (?, ?, ?, ?, ?)",
+                [
+                    (recipe.id, position, name, q.amount, q.unit)
+                    for position, (name, q) in enumerate(recipe.ingredients.items())
+                ],
+            )
+```
+
+Deleting then rewriting the ingredients is the simplest solution. An ORM does better: it compares, and sends only the differences.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+Reduced to the essentials, a mapper is a pair of functions without side effects, tested without a database:
+
+```ts title="recipe-mapper.ts"
+export type Quantity = { amount: number; unit: string };
+export type Recipe = {
+  id: string;
+  name: string;
+  servings: number;
+  ingredients: Map<string, Quantity>;
+};
+
+export type RecipeRow = { id: string; name: string; servings: number };
+export type IngredientRow = {
+  recipe_id: string;
+  position: number;
+  name: string;
+  amount: number;
+  unit: string;
+};
+
+export function toRecipe(row: RecipeRow, ingredients: IngredientRow[]): Recipe {
+  const sorted = [...ingredients].sort((a, b) => a.position - b.position);
+  return {
+    ...row,
+    ingredients: new Map(sorted.map(({ name, amount, unit }) => [name, { amount, unit }])),
+  };
+}
+
+export function toRows(recipe: Recipe): [RecipeRow, IngredientRow[]] {
+  const { id, name, servings } = recipe;
+  const ingredients = [...recipe.ingredients].map(([name, quantity], position) => ({
+    recipe_id: id,
+    position,
+    name,
+    ...quantity,
+  }));
+  return [{ id, name, servings }, ingredients];
+}
+```
+
+</TabItem>
+</Tabs>
+
+The `position` column exists only in the database: it keeps the ingredients in order. The object does not need it, its list is already ordered. It is typically the kind of detail the mapper keeps to itself.
+
+## Write the mapper, or use a tool?
+
+| | You write | The tool does |
+|---|---|---|
+| By hand | the SQL and the conversions | nothing |
+| SQL mapper (MyBatis, Spring's `RowMapper`) | the SQL | converting rows into objects |
+| Full ORM (Hibernate, Doctrine, SQLAlchemy) | the description of the mapping | writing the SQL, tracking changes, loading related data |
+
+With an ORM, one choice remains: **where to describe the mapping?**
+
+- **On the business class**, with annotations (`@Entity`, `@Column`) or attributes. A single class to read. It knows the names of the tables, but never calls the database.
+- **Separately**. SQLAlchemy allows it with its "imperative" mapping: the class contains no trace of the database. Its documentation notes that this style is less used, and recommends the other one to beginners.
+- **Two classes**, one for the ORM, one for the business, and a conversion between them. The separation is total, and the code doubles too. Keep it for a model that is really different from the tables.
+
+## Data Mapper, Repository: who does what?
+
+The two follow each other, and some tools blend them. The <Ref id="repository" /> answers business questions: "this week's vegetarian recipes". The mapper takes care of the conversion. In a small project, a single class plays both parts, like `RecipeMapper` above. The TypeORM documentation goes further and calls "Data Mapper" the fact of going through repositories.
+
+## Trade-offs
+
+<Tradeoffs />
+
+- **Gained**: objects free to take their own shape; rules tested in memory; a schema that can change without touching the business code.
+- **Paid**: one more layer to write or to learn; each new field is added in two or three places.
+- **Limit**: an ORM hides the SQL, not its cost. You still need to know which queries are sent.
+
+## Common pitfalls
+
+- **One query per object.** Loading 50 recipes with `find` runs 101 queries: one for the list, then two per recipe. Provide a method that loads the ingredients of all of them at once.
+- **A field forgotten in one direction.** It is written, not read back, and gets lost at the next save. One test is enough: save, read again, compare.
+- **Rules in the mapper.** A discount computed at load time escapes the business tests. The mapper converts, it does not decide.
+- **Empty objects.** Paying the price of a mapper for classes without a single rule brings nothing. Either the rules go there, or <Ref id="active-record" /> is enough. See <Ref id="anemic-domain-model" />.
+- **Old rows that the constructor rejects.** A rule is added, and earlier data no longer loads. Fix the data first, or provide a way to rebuild the object that does not check everything again.
+- **Two objects for the same row.** Two calls to `find` give two copies; the last one saved overwrites the other. An ORM protects itself with an <Ref id="identity-map" />, within a single session.

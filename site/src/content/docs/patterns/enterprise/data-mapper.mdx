@@ -1,0 +1,248 @@
+---
+title: Data Mapper
+description: "Un composant dont le seul travail est de faire passer les données entre les objets et la base. Les objets métier ne savent pas qu'une base existe, et la base ignore les objets."
+aka: [Mapper, Mapping objet-relationnel]
+tldr: "Les objets et les tables ne rangent pas les données de la même façon : une recette contient ses ingrédients, une base les met dans une seconde table. Le mapper traduit dans les deux sens. Chacun peut alors évoluer sans l'autre, et les règles se testent sans base. C'est l'idée au cœur des ORM comme Hibernate ou Doctrine. Pour des objets qui ressemblent trait pour trait aux tables, [[active-record|Active Record]] est plus simple."
+signals:
+  - "Renommer une colonne oblige à modifier des classes métier"
+  - "Le modèle métier est tordu pour coller aux tables : listes en texte, identifiants à la place des objets"
+  - "Les conversions entre lignes et objets sont recopiées à plusieurs endroits"
+  - "Il faut une base pour tester un simple calcul"
+useWhen:
+  - "Un [[domain-model|modèle de domaine]] riche, dont les objets ne suivent pas les tables"
+  - "Une base existante, au schéma imposé ou partagé"
+  - "Les règles doivent se tester avec de simples objets"
+avoidWhen:
+  - "Une table égale un objet, et les règles sont rares : Active Record suffit"
+  - "Une lecture pour l'écran ou un rapport : une requête qui renvoie directement ce qu'il faut afficher"
+contexts: [backend]
+seenIn:
+  - where: Doctrine (PHP)
+    how: "Sa documentation le dit : l'outil a le Data Mapper en son cœur, et vise une séparation complète entre le métier et la base."
+  - where: Hibernate et JPA
+    how: "Les entités sont des classes Java ordinaires, qui ne dépendent pas du framework ; un objet à part, l'`EntityManager`, lit et enregistre."
+  - where: MyBatis, Spring JDBC
+    how: "La version légère : on écrit le SQL, l'outil transforme les lignes en objets (`RowMapper` chez Spring)."
+tradeoffs:
+  testability: 5
+  evolvability: 5
+  framework_independence: 4
+  simplicity: 2
+  boilerplate: 2
+related:
+  - { id: active-record, rel: alternative, note: "l'objet s'enregistre lui-même : moins de code, mais il connaît la base" }
+  - { id: repository, rel: combined-with, note: "le dépôt répond dans la langue du métier ; le mapper, derrière, convertit" }
+  - { id: domain-model, rel: combined-with, note: "le modèle riche que le mapper protège du schéma" }
+  - { id: unit-of-work, rel: combined-with, note: "retient ce qui a changé et enregistre tout ensemble" }
+  - { id: identity-map, rel: combined-with, note: "éviter deux objets pour la même ligne" }
+  - { id: lazy-load, rel: combined-with, note: "ne charger les données liées que si on les demande" }
+  - { id: dto, rel: confused-with, note: "un DTO traverse le réseau ; ici, la conversion se fait entre objets et tables" }
+sources: [fowler-data-mapper, fowler-active-record, doctrine-getting-started, hibernate-introduction, sqlalchemy-mapping-styles, spring-jdbc-core, mybatis, typeorm-active-record-data-mapper]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : une recette n'est pas une ligne
+
+Une application de cuisine manipule des recettes. Pour le code, une recette a un nom, un nombre de parts et des ingrédients, chacun avec une quantité : `200 g`, `3 pièces`. Elle sait se recalculer pour six personnes.
+
+La base, elle, ne sait pas ranger une liste dans une case. Il lui faut deux tables, et la quantité `200 g` devient deux colonnes :
+
+| Dans le code | Dans la base |
+|---|---|
+| `Recipe` | une ligne de `recipes` |
+| `recipe.ingredients` | plusieurs lignes de `ingredients` |
+| `Quantity(200, "g")` | deux colonnes, `amount` et `unit` |
+
+Si `Recipe` contient le SQL, les deux mondes sont collés : changer une table casse la classe, et vérifier un calcul de proportions demande une base.
+
+## La solution : un traducteur entre les deux
+
+Fowler (*PoEAA*) : une couche de mappers qui fait passer les données entre les objets et la base, **en les gardant indépendants l'un de l'autre, et du mapper lui-même**. Les objets n'ont pas besoin de savoir qu'une base est présente.
+
+<div class="pseudo">
+
+Deux traductions, et rien d'autre
+
+```pseudo
+mapper des recettes
+    trouver(id)
+        lire la ligne de la recette, puis celles des ingrédients
+        fabriquer un objet Recette complet
+    enregistrer(recette)
+        défaire l'objet en lignes, et les écrire ensemble
+
+la classe Recette
+    ne connaît ni le mapper, ni les tables
+```
+
+</div>
+
+## Code
+
+<Tabs syncKey="lang">
+<TabItem label="Python">
+
+L'objet métier, sans une trace de la base :
+
+```python title="recipe.py"
+from dataclasses import dataclass, replace
+
+
+@dataclass(frozen=True)
+class Quantity:
+    amount: float
+    unit: str
+
+
+@dataclass(frozen=True)
+class Recipe:
+    id: str
+    name: str
+    servings: int
+    ingredients: dict[str, Quantity]
+
+    def scaled_to(self, servings: int) -> "Recipe":
+        ratio = servings / self.servings
+        items = self.ingredients.items()
+        scaled = {name: Quantity(q.amount * ratio, q.unit) for name, q in items}
+        return replace(self, servings=servings, ingredients=scaled)
+```
+
+Et le mapper, seul à connaître les tables :
+
+```python title="recipe_mapper.py"
+import sqlite3
+
+SCHEMA = """
+CREATE TABLE recipes (id TEXT PRIMARY KEY, name TEXT NOT NULL, servings INTEGER NOT NULL);
+CREATE TABLE ingredients (
+    recipe_id TEXT NOT NULL REFERENCES recipes (id),
+    position INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    amount REAL NOT NULL,
+    unit TEXT NOT NULL,
+    PRIMARY KEY (recipe_id, position)
+);
+"""
+
+
+class RecipeMapper:
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self._conn = conn
+
+    def find(self, id: str) -> Recipe | None:
+        head = self._conn.execute(
+            "SELECT name, servings FROM recipes WHERE id = ?", (id,)
+        ).fetchone()
+        if head is None:
+            return None
+        rows = self._conn.execute(
+            "SELECT name, amount, unit FROM ingredients WHERE recipe_id = ? ORDER BY position",
+            (id,),
+        )
+        ingredients = {name: Quantity(amount, unit) for name, amount, unit in rows}
+        return Recipe(id, *head, ingredients)
+
+    def save(self, recipe: Recipe) -> None:
+        with self._conn:  # tout, ou rien
+            self._conn.execute(
+                "INSERT INTO recipes VALUES (?, ?, ?) ON CONFLICT (id) "
+                "DO UPDATE SET name = excluded.name, servings = excluded.servings",
+                (recipe.id, recipe.name, recipe.servings),
+            )
+            self._conn.execute("DELETE FROM ingredients WHERE recipe_id = ?", (recipe.id,))
+            self._conn.executemany(
+                "INSERT INTO ingredients VALUES (?, ?, ?, ?, ?)",
+                [
+                    (recipe.id, position, name, q.amount, q.unit)
+                    for position, (name, q) in enumerate(recipe.ingredients.items())
+                ],
+            )
+```
+
+Effacer puis réécrire les ingrédients est la solution la plus simple. Un ORM fait mieux : il compare, et n'envoie que les différences.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+Réduit à l'essentiel, un mapper est une paire de fonctions sans effet, qui se testent sans base :
+
+```ts title="recipe-mapper.ts"
+export type Quantity = { amount: number; unit: string };
+export type Recipe = {
+  id: string;
+  name: string;
+  servings: number;
+  ingredients: Map<string, Quantity>;
+};
+
+export type RecipeRow = { id: string; name: string; servings: number };
+export type IngredientRow = {
+  recipe_id: string;
+  position: number;
+  name: string;
+  amount: number;
+  unit: string;
+};
+
+export function toRecipe(row: RecipeRow, ingredients: IngredientRow[]): Recipe {
+  const sorted = [...ingredients].sort((a, b) => a.position - b.position);
+  return {
+    ...row,
+    ingredients: new Map(sorted.map(({ name, amount, unit }) => [name, { amount, unit }])),
+  };
+}
+
+export function toRows(recipe: Recipe): [RecipeRow, IngredientRow[]] {
+  const { id, name, servings } = recipe;
+  const ingredients = [...recipe.ingredients].map(([name, quantity], position) => ({
+    recipe_id: id,
+    position,
+    name,
+    ...quantity,
+  }));
+  return [{ id, name, servings }, ingredients];
+}
+```
+
+</TabItem>
+</Tabs>
+
+La colonne `position` n'existe que dans la base : elle garde l'ordre des ingrédients. L'objet n'en a pas besoin, sa liste est déjà ordonnée. C'est typiquement le genre de détail que le mapper garde pour lui.
+
+## Écrire le mapper, ou prendre un outil ?
+
+| | On écrit | L'outil fait |
+|---|---|---|
+| À la main | le SQL et les conversions | rien |
+| Mapper SQL (MyBatis, `RowMapper` de Spring) | le SQL | convertir les lignes en objets |
+| ORM complet (Hibernate, Doctrine, SQLAlchemy) | la description du mapping | écrire le SQL, suivre les changements, charger les données liées |
+
+Avec un ORM, il reste un choix : **où décrire le mapping ?**
+
+- **Sur la classe métier**, par des annotations (`@Entity`, `@Column`) ou des attributs. Une seule classe à lire. Elle connaît le nom des tables, mais n'appelle jamais la base.
+- **À part**. SQLAlchemy le permet avec son mapping « impératif » : la classe ne contient aucune trace de la base. Sa documentation signale que ce style est moins utilisé, et recommande l'autre aux débutants.
+- **Deux classes**, une pour l'ORM, une pour le métier, et une conversion entre les deux. La séparation est totale, le code aussi se dédouble. À garder pour un modèle vraiment différent des tables.
+
+## Data Mapper, Repository : qui fait quoi ?
+
+Les deux se suivent, et certains outils les mélangent. Le <Ref id="repository" /> répond aux questions du métier : « les recettes végétariennes de la semaine ». Le mapper s'occupe de la conversion. Dans un petit projet, une seule classe joue les deux rôles, comme `RecipeMapper` plus haut. La documentation de TypeORM va plus loin et appelle « Data Mapper » le fait de passer par des dépôts.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : des objets libres de leur forme ; des règles testées en mémoire ; un schéma qui peut changer sans toucher au métier.
+- **Payé** : une couche de plus à écrire ou à apprendre ; chaque nouveau champ s'ajoute à deux ou trois endroits.
+- **Limite** : un ORM cache le SQL, pas son coût. Il faut encore savoir quelles requêtes partent.
+
+## Pièges courants
+
+- **Une requête par objet.** Charger 50 recettes avec `find` lance 101 requêtes : une pour la liste, puis deux par recette. Prévoir une méthode qui charge les ingrédients de toutes en une fois.
+- **Un champ oublié dans un sens.** On l'écrit, on ne le relit pas, et il se perd au prochain enregistrement. Un test suffit : enregistrer, relire, comparer.
+- **Des règles dans le mapper.** Une remise calculée au chargement échappe aux tests du métier. Le mapper convertit, il ne décide pas.
+- **Des objets vides.** Payer le prix d'un mapper pour des classes sans aucune règle n'apporte rien. Soit les règles y vont, soit <Ref id="active-record" /> suffit. Voir <Ref id="anemic-domain-model" />.
+- **Des anciennes lignes que le constructeur refuse.** On ajoute une règle, et les données d'avant ne se chargent plus. Corriger les données d'abord, ou prévoir une reconstruction qui ne revérifie pas tout.
+- **Deux objets pour la même ligne.** Deux appels à `find` donnent deux copies ; la dernière enregistrée écrase l'autre. Un ORM s'en protège avec une <Ref id="identity-map" />, à l'intérieur d'une même session.

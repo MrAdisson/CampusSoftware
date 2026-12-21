@@ -2838,6 +2838,43 @@ fowler-active-record:
   origin: true
   note: « An object that wraps a row in a database table or view… »
   noteEn: "“An object that wraps a row in a database table or view…”"
+fowler-data-mapper:
+  title: Data Mapper
+  author: Martin Fowler
+  year: 2002
+  url: https://martinfowler.com/eaaCatalog/dataMapper.html
+  type: doc
+  origin: true
+  note: « A layer of mappers that moves data between objects and a database while keeping them independent of each other and the mapper itself »
+doctrine-getting-started:
+  title: Getting Started with Doctrine
+  author: Doctrine Project
+  url: https://www.doctrine-project.org/projects/doctrine-orm/en/current/tutorials/getting-started.html
+  type: doc
+hibernate-introduction:
+  title: A Short Guide to Hibernate 7
+  author: Hibernate
+  url: https://docs.hibernate.org/orm/7.1/introduction/html_single/
+  type: doc
+  note: Entités en classes ordinaires, contexte de persistance, comparaison avec Active Record
+  noteEn: "Entities as plain classes, persistence context, comparison with Active Record"
+sqlalchemy-mapping-styles:
+  title: ORM Mapped Class Overview (SQLAlchemy 2.0)
+  author: SQLAlchemy
+  url: https://docs.sqlalchemy.org/en/20/orm/mapping_styles.html
+  type: doc
+  note: Mapping déclaratif et mapping impératif
+  noteEn: "Declarative and imperative mapping"
+mybatis:
+  title: MyBatis 3
+  author: MyBatis
+  url: https://mybatis.org/mybatis-3/
+  type: doc
+typeorm-active-record-data-mapper:
+  title: Active Record vs Data Mapper (TypeORM)
+  author: TypeORM
+  url: https://typeorm.io/docs/guides/active-record-data-mapper/
+  type: doc
 rails-active-record-basics:
   title: Active Record Basics (Rails Guides)
   author: Ruby on Rails
