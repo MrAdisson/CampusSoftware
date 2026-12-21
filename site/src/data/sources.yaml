@@ -3385,3 +3385,55 @@ nodejs-timing-safe-equal:
   type: doc
   note: Comparaison en temps constant de valeurs secrètes
   noteEn: "Constant-time comparison of secret values"
+hodgson-2017-feature-toggles:
+  title: Feature Toggles (aka Feature Flags)
+  author: Pete Hodgson
+  year: 2017
+  url: https://martinfowler.com/articles/feature-toggles.html
+  type: article
+  origin: true
+  note: Les quatre sortes, le point de bascule et le routeur, le coût de possession
+  noteEn: "The four kinds, toggle points and routers, the carrying cost"
+fowler-feature-flag:
+  title: Feature Flag
+  author: Martin Fowler
+  year: 2010
+  url: https://martinfowler.com/bliki/FeatureFlag.html
+  type: article
+  note: « Release flags are the last thing you should do »
+flickr-2009-flipping-out:
+  title: Flipping Out
+  author: Ross Harmes (Flickr)
+  year: 2009
+  url: https://code.flickr.net/2009/12/02/flipping-out/
+  type: case-study
+gitlab-feature-flags:
+  title: Feature flags in the development of GitLab
+  author: GitLab
+  url: https://docs.gitlab.com/development/feature_flags/
+  type: doc
+  note: Types de drapeaux et durées de vie maximales
+  noteEn: "Flag types and maximum lifespans"
+unleash-best-practices:
+  title: Feature flag best practices
+  author: Unleash
+  url: https://docs.getunleash.io/topics/feature-flags/feature-flag-best-practices
+  type: doc
+openfeature-intro:
+  title: Introduction to OpenFeature
+  author: OpenFeature (CNCF)
+  url: https://openfeature.dev/docs/reference/intro
+  type: doc
+openfeature-evaluation-context:
+  title: Evaluation Context
+  author: OpenFeature (CNCF)
+  url: https://openfeature.dev/docs/reference/concepts/evaluation-context
+  type: doc
+seven-2014-knightmare:
+  title: "Knightmare: A DevOps Cautionary Tale"
+  author: Doug Seven
+  year: 2014
+  url: https://dougseven.com/2014/04/17/knightmare-a-devops-cautionary-tale/
+  type: case-study
+  note: Le récit de l'incident Knight Capital, d'après le rapport de la SEC
+  noteEn: "The Knight Capital incident, retold from the SEC filing"

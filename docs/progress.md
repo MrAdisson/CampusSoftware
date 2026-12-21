@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 120 / 275 | `█████████░░░░░░░░░░░` 44 % |
-| **Terminées (FR + EN, relues)** | 25 / 275 | `██░░░░░░░░░░░░░░░░░░` 9 % |
+| **Écrites en français** | 121 / 275 | `█████████░░░░░░░░░░░` 44 % |
+| **Terminées (FR + EN, relues)** | 26 / 275 | `██░░░░░░░░░░░░░░░░░░` 9 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -14,7 +14,7 @@
 | Niveau | Concepts | À écrire | À traduire et relire | Terminées |
 |---|---|---|---|---|
 | 0 · Fondamentaux | 19 | 0 | 19 | 0 |
-| 1 · Système | 74 | 46 | 15 | 13 |
+| 1 · Système | 74 | 45 | 15 | 14 |
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 46 | 47 | 8 |
 | 4 · Interface et UX | 41 | 40 | 0 | 1 |
@@ -34,7 +34,7 @@ Relire **avant** de traduire, avec ces questions :
 ### Essentiel (54)
 
 - [ ] [Hexagonal Architecture (Ports & Adapters)](../site/src/content/docs/app/styles/hexagonal.mdx) · cité par 19
-- [ ] [Strategy](../site/src/content/docs/patterns/gof-behavioral/strategy.mdx) · cité par 17
+- [ ] [Strategy](../site/src/content/docs/patterns/gof-behavioral/strategy.mdx) · cité par 18
 - [ ] [Microservices](../site/src/content/docs/system/styles/microservices.mdx) · cité par 17
 - [ ] [Dependency Injection](../site/src/content/docs/patterns/modern/dependency-injection.mdx) · cité par 15
 - [ ] [Idempotency](../site/src/content/docs/fundamentals/distributed/idempotency.mdx) · cité par 14
@@ -65,9 +65,9 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Service Layer](../site/src/content/docs/patterns/enterprise/service-layer.mdx) · cité par 9
 - [ ] [Factory Method](../site/src/content/docs/patterns/gof-creational/factory-method.mdx) · cité par 9
 - [ ] [CQRS](../site/src/content/docs/system/data/cqrs.mdx) · cité par 9
+- [ ] [Circuit Breaker](../site/src/content/docs/system/resilience/circuit-breaker.mdx) · cité par 9
 - [ ] [Domain Model](../site/src/content/docs/patterns/enterprise/domain-model.mdx) · cité par 8
 - [ ] [Saga](../site/src/content/docs/system/data/saga.mdx) · cité par 8
-- [ ] [Circuit Breaker](../site/src/content/docs/system/resilience/circuit-breaker.mdx) · cité par 8
 - [ ] [Retry (backoff & jitter)](../site/src/content/docs/system/resilience/retry.mdx) · cité par 8
 - [ ] [Composition over Inheritance](../site/src/content/docs/fundamentals/principles/composition-over-inheritance.mdx) · cité par 7
 - [ ] [Architecture Characteristics](../site/src/content/docs/fundamentals/qualities/architecture-characteristics.mdx) · cité par 7
@@ -135,12 +135,11 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (155)
+## À écrire (154)
 
-### Essentiel (34)
+### Essentiel (33)
 
 - [ ] Dataclasses · Code › Idiomes Python · cité par 1
-- [ ] Feature Flags · Système › Déploiement et exploitation · cité par 1
 - [ ] Federated Identity (OAuth 2 / OIDC) · Système › Sécurité · cité par 1
 - [ ] Nielsen's 10 Usability Heuristics · Interface et UX › Heuristiques et principes · cité par 1
 - [ ] Autonomous Agents · Applications IA › Workflows et agents · cité par 0
@@ -207,6 +206,8 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service Discovery · Système › Communication et intégration · cité par 1
 - [ ] Sidecar · Système › Communication et intégration · cité par 1
 - [ ] Shared Database · Système › Données · cité par 1
+- [ ] Branch by Abstraction · Système › Migration et modernisation · cité par 1
+- [ ] Canary Release · Système › Déploiement et exploitation · cité par 1
 - [ ] Pipes & Filters · Système › Styles d'architecture système · cité par 1
 - [ ] Shneiderman's Eight Golden Rules · Interface et UX › Heuristiques et principes · cité par 1
 - [ ] Modal vs Non-modal Dialog · Interface et UX › Patterns d'interaction · cité par 1
@@ -239,9 +240,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Materialized View · Système › Données · cité par 0
 - [ ] Polyglot Persistence · Système › Données · cité par 0
 - [ ] Sharding & Partitioning · Système › Données · cité par 0
-- [ ] Branch by Abstraction · Système › Migration et modernisation · cité par 0
 - [ ] Blue-Green Deployment · Système › Déploiement et exploitation · cité par 0
-- [ ] Canary Release · Système › Déploiement et exploitation · cité par 0
 - [ ] Fallback · Système › Résilience · cité par 0
 - [ ] Microkernel (Plugins) · Système › Styles d'architecture système · cité par 0
 - [ ] N-tier · Système › Styles d'architecture système · cité par 0
@@ -304,7 +303,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (25)
+## Terminées (26)
 
 - [x] [Architecture Decision Record (ADR)](../site/src/content/docs/decide/method/adr.mdx)
 - [x] [C4 Model](../site/src/content/docs/decide/method/c4-model.mdx)
@@ -325,6 +324,7 @@ Relire **avant** de traduire, avec ces questions :
 - [x] [Idempotent Consumer (Inbox)](../site/src/content/docs/system/data/idempotent-consumer.mdx)
 - [x] [Strangler Fig](../site/src/content/docs/system/migration/strangler-fig.mdx)
 - [x] [External Configuration Store](../site/src/content/docs/system/ops/external-configuration.mdx)
+- [x] [Feature Flags](../site/src/content/docs/system/ops/feature-flags.mdx)
 - [x] [Observability (logs, metrics, traces)](../site/src/content/docs/system/ops/observability.mdx)
 - [x] [The Twelve-Factor App](../site/src/content/docs/system/ops/twelve-factor.mdx)
 - [x] [Health Endpoint Monitoring](../site/src/content/docs/system/resilience/health-endpoint.mdx)

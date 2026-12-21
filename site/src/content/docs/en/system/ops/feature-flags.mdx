@@ -1,0 +1,189 @@
+---
+title: Feature Flags
+description: "A test in the code (\"is this feature on for this customer?\") whose answer comes from a setting. You deploy the code switched off, then turn it on, widen it or cut it without redeploying."
+aka: [Feature toggles, Feature flippers, Feature switches]
+tldr: "A flag separates two actions usually done together: **deploying** the code and **opening** the feature. The code ships switched off; you turn it on for the team, then for 5% of customers, then for everyone, and you cut it within seconds if things go wrong. There are four kinds, which do not live as long as one another and are not set in the same place. The price: two paths to test and keep working. A release flag is removed as soon as everyone has the new feature."
+signals:
+  - "A branch has been alive for three weeks because the feature is not finished, and every merge hurts"
+  - "To cut a new feature that causes trouble, you have to redeploy the entire previous version"
+  - "The launch waits for a commercial date, and blocks the other releases"
+  - "You would like to show the new feature to a few customers before all the others"
+useWhen:
+  - "Shipping unfinished work on the main branch, without showing it"
+  - "Opening a risky feature little by little, while watching it"
+  - "Being able to turn off an expensive function when the system is overloaded"
+  - "Comparing two versions on two groups of customers (A/B test)"
+avoidWhen:
+  - "The feature splits into small useful releases: shipping them one by one is simpler"
+  - "Adding the button or the link last is enough: until it exists, nothing is visible"
+  - "The setting only changes at startup (a service address, a port): that is [[external-configuration|configuration]]"
+seenIn:
+  - where: Flickr, 2009
+    how: "All the code on a single branch, pushed to production several times a day; some flags per environment, others per user."
+  - where: GitLab
+    how: "Every flag has a type, and every type a maximum lifespan: 2 months to de-risk a deployment, 6 months for an experiment."
+  - where: OpenFeature
+    how: "A common interface, a CNCF project, to move from one flag system to another (an online service, an in-house tool, a plain file) without touching the code."
+notes:
+  external-configuration: "a setting that applies to the whole application, read at startup; a flag is often decided customer by customer"
+  canary: "opening a whole new version little by little, rather than one feature"
+  circuit-breaker: "cuts by itself when a service goes down; an ops flag is cut by hand"
+  strategy: "choose the implementation once, instead of repeating the `if`"
+  branch-by-abstraction: "the flag chooses between the old and the new implementation"
+translationOf: "7f649088575a"
+---
+import Tradeoffs from '../../../../../components/Tradeoffs.astro';
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: express delivery
+
+An online grocer is preparing two-hour delivery. Six weeks of work, across the basket, the prices and the drivers' rounds. Without a flag, two bad choices: keep everything on a separate branch, to be merged in one go; or ship along the way, and show customers a half-finished feature.
+
+On opening day, another risk: everyone gets the new feature at the same second. If the rounds overflow, going back takes a new deployment.
+
+## The idea: the code is there, but switched off
+
+<div class="pseudo">
+
+Deploy first, open next, remove last
+
+```pseudo
+in the code
+    if "express delivery" is on for this customer
+        offer the two-hour slot
+    else
+        change nothing
+
+in the setting, without touching the code
+    week 1     off            (the code is in production)
+    week 7     the team only
+    week 8     5% of customers, then 25%, then 100%
+    a problem  off, right away
+
+week 10  remove the test, the old path and the setting
+```
+
+</div>
+
+The vocabulary comes from Pete Hodgson's reference article. The **toggle point** is the place in the code where the question is asked. The **toggle router** is what answers, from the setting and the **context**: who is making the request.
+
+## Four kinds of flags
+
+Lumping them all in the same bucket leads to pain, Hodgson warns: they have neither the same lifetime nor the same pace of decision.
+
+| Kind | What it is for | Lifetime | The answer changes |
+|---|---|---|---|
+| **Release** | hide unfinished work, open gradually | one or two weeks, longer if the product requires it | from one release to the next |
+| **Experiment** | compare two versions on two groups | hours or weeks: long enough for a reliable result | per customer |
+| **Ops** | cut an expensive function under heavy load | short; a few emergency switches stay | very fast, by hand |
+| **Permissioning** | reserve a function for subscribers or testers | sometimes years | per customer |
+
+GitLab turned them into rules. A flag that de-risks a deployment lives at most 2 months, one that hides work in progress 4 months, an experiment 6 months. An ops flag may stay, but its usefulness is checked again every 12 months.
+
+## The code: always give the same customer the same answer
+
+Opening to 5% of customers does not mean drawing lots on every page: the slot would appear, then vanish. Each customer goes into a fixed bucket, from 0 to 99, computed from their identifier.
+
+```ts title="flags.ts"
+import { createHash } from "node:crypto";
+
+export type Flag = { enabled: boolean; percent: number; team?: string[] };
+export type Flags = Record<string, Flag>;
+
+/** Puts a customer in a fixed bucket from 0 to 99, different for each flag. */
+export function bucket(flag: string, customerId: string): number {
+  const digest = createHash("sha256").update(`${flag}:${customerId}`).digest();
+  return digest.readUInt32BE(0) % 100;
+}
+
+export function isOn(flags: Flags, name: string, customerId: string): boolean {
+  const flag = flags[name];
+  if (!flag?.enabled) return false; // off or unknown: current behaviour
+  if (flag.team?.includes(customerId)) return true;
+  return bucket(name, customerId) < flag.percent;
+}
+```
+
+Three properties to keep, whatever the tool:
+
+- **Stable**: the same customer gets the same answer on every visit.
+- **Growing**: going from 5% to 25%, those who had the new feature keep it. Buckets 0 to 4 are part of buckets 0 to 24.
+- **Independent**: the flag's name is part of the computation. Otherwise the same 5% of customers would be the first to suffer the flaws of every new feature.
+
+Hodgson's convention: **off = current behaviour, on = new behaviour**. An unknown flag or an unreadable setting then leaves the application as it was.
+
+## Ask the question in one place
+
+Writing `isOn(flags, "express-delivery", id)` in fifteen files means fifteen places to change when the rule changes, and fifteen to clean up. Group the decisions, with business names:
+
+```ts title="decisions.ts"
+/** The application's decisions. The rest of the code knows nothing about flags. */
+export function decisions(flags: Flags, customerId: string) {
+  return {
+    offerExpressDelivery: (postcode: string) =>
+      isOn(flags, "express-delivery", customerId) && postcode.startsWith("75"),
+    suggestProducts: () => isOn(flags, "product-suggestions", customerId),
+  };
+}
+```
+
+The basket asks `offerExpressDelivery("75011")`. It does not know that a flag exists, nor that the opening is limited to Paris. Better still: pass the answer to the basket's constructor. It can then be tested with a plain boolean, without a flag system.
+
+**How many toggle points?** As few as possible, Fowler advises. If a single link leads to the new feature, only that link needs a flag, not the ten screens behind it. For a flag that will last, replace the `if`s with a <Ref id="strategy" />.
+
+**Where to keep the setting?** In a file versioned with the code, as long as a deployment is enough to change it: it follows the same path as the code, and you know what was on in each version. A database or a dedicated service (LaunchDarkly, Unleash) when you must act within seconds, or when people other than developers decide.
+
+## Plan the end from the start
+
+To Hodgson, a flag is inventory: it costs as long as you keep it. The answer is to give it, at creation, an owner and an end date:
+
+```ts title="registry.ts"
+export type FlagRecord = { owner: string; purpose: string; removeBy?: string };
+
+export const registry: Record<string, FlagRecord> = {
+  "express-delivery": {
+    owner: "delivery team",
+    purpose: "Open the two-hour slot, starting with Paris",
+    removeBy: "2027-03-31",
+  },
+  "product-suggestions": {
+    owner: "home page team",
+    purpose: "To turn off under heavy load: suggestions are expensive to compute",
+  }, // ops: no end date
+};
+
+/** The flags past their end date. A test requires this list to be empty. */
+export function overdue(records: Record<string, FlagRecord>, today: string): string[] {
+  return Object.entries(records)
+    .filter(([, flag]) => flag.removeBy !== undefined && flag.removeBy < today)
+    .map(([name]) => name);
+}
+```
+
+Some teams go as far as this "time bomb": a test fails, or the application refuses to start, if a flag is past its date. Others cap the number of flags: to add one, you must remove one.
+
+## What to test?
+
+Ten flags give 1,024 combinations. No need to try them all: most flags do not interact with one another, Hodgson notes. Hodgson advises three:
+
+1. **The one that will be in production**: the current flags, plus those about to be turned on.
+2. **The fallback**: the same, with those new flags off. It is the state you return to when there is a problem.
+3. **Everything on**, to avoid surprises in future releases.
+
+## Trade-offs
+
+<Tradeoffs />
+
+- **Gained**: shipping often, even unfinished work; opening in stages; cutting within seconds.
+- **Paid**: two paths to write, test and maintain; dead code if you forget to clean up; behaviour that depends on a setting, hence harder to reproduce.
+- **Before adding one**: Fowler makes release flags the **last** choice. First, split the feature into small useful releases. Failing that, build everything and add the entry button at the end (*keystone interface*).
+
+## Common pitfalls
+
+- **Never removing it.** Six months later, nobody dares touch the `if`. The removal task is created together with the flag.
+- **Reusing an old name.** In 2012, the trading firm Knight Capital gave a new meaning to an old flag in its software. One server out of eight was still on the old version: to it, that flag revived code unused for eight years. The result: about 460 million dollars lost in 45 minutes. A new name for every flag, and the old code deleted.
+- **Depending on the flag service.** If it goes down, the application must carry on: keep a local copy of the last known setting, and a default value.
+- **Hiding is not protecting.** A button hidden in the browser does not prevent anyone from calling the address behind it. The server checks access rights itself.
+- **Reading the flag again in the middle of an operation.** If it changes between the basket and the payment, the customer pays for a slot that no longer exists. Read it once at the start, then pass the answer along.
+- **Forgetting the data.** Turning the flag off does not erase the express orders already placed: the old path must be able to read them.
+- **No trace of the state.** During an incident, the first question is "what is on?". Expose the state of the flags, and record who changed what, and when.

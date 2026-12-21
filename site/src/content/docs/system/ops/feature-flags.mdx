@@ -1,0 +1,195 @@
+---
+title: Feature Flags
+description: "Un test placé dans le code (« cette fonctionnalité est-elle active pour ce client ? ») dont la réponse vient d'un réglage. On déploie le code éteint, puis on l'allume, l'étend ou le coupe sans redéployer."
+aka: [Feature toggles, Drapeaux de fonctionnalité, Feature flippers]
+tldr: "Un drapeau sépare deux gestes qu'on fait d'habitude ensemble : **déployer** le code et **ouvrir** la fonctionnalité. Le code part éteint ; on l'allume pour l'équipe, puis pour 5 % des clients, puis pour tous, et on le coupe en quelques secondes si ça tourne mal. Il en existe quatre sortes, qui ne vivent pas aussi longtemps et ne se règlent pas au même endroit. Le prix : deux chemins à tester et à garder en état. Un drapeau de mise en service se supprime dès que tout le monde a la nouveauté."
+signals:
+  - "Une branche vit depuis trois semaines parce que la fonctionnalité n'est pas finie, et chaque fusion fait mal"
+  - "Pour couper une nouveauté qui pose problème, il faut redéployer l'ancienne version entière"
+  - "La mise en service attend une date commerciale, et bloque les autres livraisons"
+  - "On voudrait montrer la nouveauté à quelques clients avant tous les autres"
+useWhen:
+  - "Livrer sur la branche principale un travail inachevé, sans le montrer"
+  - "Ouvrir une fonctionnalité risquée petit à petit, en surveillant"
+  - "Pouvoir éteindre une fonction coûteuse quand le système est surchargé"
+  - "Comparer deux versions sur deux groupes de clients (test A/B)"
+avoidWhen:
+  - "La fonctionnalité se découpe en petites livraisons utiles : les livrer une à une est plus simple"
+  - "Il suffit d'ajouter le bouton ou le lien en dernier : tant qu'il n'existe pas, rien n'est visible"
+  - "Le réglage ne change qu'au démarrage (adresse d'un service, port) : c'est de la [[external-configuration|configuration]]"
+contexts: [backend, frontend, mobile, infra]
+seenIn:
+  - where: Flickr, 2009
+    how: "Tout le code sur une seule branche, mis en production plusieurs fois par jour ; des drapeaux par environnement, d'autres par utilisateur."
+  - where: GitLab
+    how: "Chaque drapeau a un type, et chaque type une durée de vie maximale : 2 mois pour sécuriser un déploiement, 6 mois pour une expérience."
+  - where: OpenFeature
+    how: "Une interface commune, projet de la CNCF, pour passer d'un système de drapeaux à un autre (service en ligne, outil interne, simple fichier) sans toucher au code."
+tradeoffs:
+  deployability: 5
+  fault_isolation: 4
+  testability: 2
+  simplicity: 2
+related:
+  - { id: external-configuration, rel: confused-with, note: "un réglage qui vaut pour toute l'application, lu au démarrage ; un drapeau se décide souvent client par client" }
+  - { id: canary, rel: alternative, note: "ouvrir petit à petit une nouvelle version entière, plutôt qu'une fonctionnalité" }
+  - { id: circuit-breaker, rel: alternative, note: "coupe tout seul quand un service tombe ; un drapeau d'exploitation se coupe à la main" }
+  - { id: strategy, rel: combined-with, note: "choisir l'implémentation une fois, au lieu de répéter le `if`" }
+  - { id: branch-by-abstraction, rel: combined-with, note: "le drapeau choisit entre l'ancienne et la nouvelle implémentation" }
+sources: [hodgson-2017-feature-toggles, fowler-feature-flag, flickr-2009-flipping-out, gitlab-feature-flags, unleash-best-practices, openfeature-intro, openfeature-evaluation-context, seven-2014-knightmare]
+---
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : la livraison express
+
+Une épicerie en ligne prépare la livraison en deux heures. Six semaines de travail, dans le panier, les tarifs et la tournée des livreurs. Sans drapeau, deux mauvais choix : garder tout sur une branche à part, qu'il faudra fusionner d'un coup ; ou livrer au fur et à mesure, et montrer aux clients une fonction à moitié faite.
+
+Le jour de l'ouverture, un autre risque : tout le monde a la nouveauté à la même seconde. Si les tournées débordent, revenir en arrière demande un nouveau déploiement.
+
+## L'idée : le code est là, mais éteint
+
+<div class="pseudo">
+
+Déployer d'abord, ouvrir ensuite, retirer enfin
+
+```pseudo
+dans le code
+    si « livraison express » est active pour ce client
+        proposer le créneau en deux heures
+    sinon
+        ne rien changer
+
+dans le réglage, sans toucher au code
+    semaine 1    éteint         (le code est en production)
+    semaine 7    l'équipe seule
+    semaine 8    5 % des clients, puis 25 %, puis 100 %
+    un problème  éteint, tout de suite
+
+semaine 10  supprimer le test, l'ancien chemin et le réglage
+```
+
+</div>
+
+Le vocabulaire vient de l'article de référence de Pete Hodgson. Le **point de bascule** (*toggle point*) est l'endroit du code où l'on pose la question. Le **routeur** (*toggle router*) est ce qui répond, à partir du réglage et du **contexte** : qui fait la demande.
+
+## Quatre sortes de drapeaux
+
+Les ranger toutes dans le même sac mène aux ennuis, prévient Hodgson : elles n'ont ni la même durée de vie, ni le même rythme de décision.
+
+| Sorte | À quoi elle sert | Durée de vie | La réponse change |
+|---|---|---|---|
+| **Mise en service** (*release*) | cacher un travail inachevé, ouvrir progressivement | une à deux semaines, plus si le produit l'exige | d'une livraison à l'autre |
+| **Expérience** (*experiment*) | comparer deux versions sur deux groupes | des heures ou des semaines : le temps d'un résultat fiable | selon le client |
+| **Exploitation** (*ops*) | couper une fonction coûteuse sous forte charge | courte ; quelques interrupteurs d'urgence restent | très vite, à la main |
+| **Droits** (*permissioning*) | réserver une fonction aux abonnés ou aux testeurs | parfois des années | selon le client |
+
+GitLab en a fait des règles. Un drapeau qui sécurise un déploiement vit au plus 2 mois, un drapeau qui cache un travail en cours 4 mois, une expérience 6 mois. Un drapeau d'exploitation peut rester, mais on revérifie tous les 12 mois qu'il sert encore.
+
+## Le code : répondre toujours pareil au même client
+
+Ouvrir à 5 % des clients ne veut pas dire tirer au sort à chaque page : le créneau apparaîtrait, puis disparaîtrait. On range chaque client dans une case fixe, de 0 à 99, calculée à partir de son identifiant.
+
+```ts title="flags.ts"
+import { createHash } from "node:crypto";
+
+export type Flag = { enabled: boolean; percent: number; team?: string[] };
+export type Flags = Record<string, Flag>;
+
+/** Range un client dans une case fixe de 0 à 99, différente pour chaque drapeau. */
+export function bucket(flag: string, customerId: string): number {
+  const digest = createHash("sha256").update(`${flag}:${customerId}`).digest();
+  return digest.readUInt32BE(0) % 100;
+}
+
+export function isOn(flags: Flags, name: string, customerId: string): boolean {
+  const flag = flags[name];
+  if (!flag?.enabled) return false; // éteint ou inconnu : comportement actuel
+  if (flag.team?.includes(customerId)) return true;
+  return bucket(name, customerId) < flag.percent;
+}
+```
+
+Trois propriétés à garder, quel que soit l'outil :
+
+- **Stable** : le même client obtient la même réponse à chaque visite.
+- **Croissant** : en passant de 5 % à 25 %, ceux qui avaient la nouveauté la gardent. Les cases 0 à 4 font partie des cases 0 à 24.
+- **Indépendant** : le nom du drapeau entre dans le calcul. Sinon, les mêmes 5 % de clients seraient les premiers à subir les défauts de chaque nouveauté.
+
+La convention de Hodgson : **éteint = comportement actuel, allumé = nouveauté**. Un drapeau inconnu ou un réglage illisible laisse alors l'application comme elle était.
+
+## Poser la question à un seul endroit
+
+Écrire `isOn(flags, "express-delivery", id)` dans quinze fichiers, c'est quinze endroits à modifier quand la règle change, et quinze à nettoyer. On regroupe les décisions, avec des noms du métier :
+
+```ts title="decisions.ts"
+/** Les décisions de l'application. Le reste du code ne connaît pas les drapeaux. */
+export function decisions(flags: Flags, customerId: string) {
+  return {
+    offerExpressDelivery: (postcode: string) =>
+      isOn(flags, "express-delivery", customerId) && postcode.startsWith("75"),
+    suggestProducts: () => isOn(flags, "product-suggestions", customerId),
+  };
+}
+```
+
+Le panier demande `offerExpressDelivery("75011")`. Il ignore qu'un drapeau existe, et que l'ouverture se limite à Paris. Mieux encore : passer la réponse au constructeur du panier. Il se teste alors avec un simple booléen, sans système de drapeaux.
+
+**Combien de points de bascule ?** Le moins possible, conseille Fowler. Si un seul lien mène à la nouveauté, seul ce lien a besoin d'un drapeau, pas les dix écrans derrière. Pour un drapeau qui durera, remplacer les `if` par une <Ref id="strategy" />.
+
+**Où ranger le réglage ?** Dans un fichier versionné avec le code, tant qu'un déploiement suffit pour le changer : il suit le même chemin que le code, et l'on sait ce qui était actif à chaque version. Une base de données ou un service dédié (LaunchDarkly, Unleash) quand il faut agir en quelques secondes, ou quand d'autres que les développeurs décident.
+
+## Prévoir la fin dès le début
+
+Pour Hodgson, un drapeau est un stock : il coûte tant qu'on le garde. La parade est de lui donner, à la création, un responsable et une date de fin :
+
+```ts title="registry.ts"
+export type FlagRecord = { owner: string; purpose: string; removeBy?: string };
+
+export const registry: Record<string, FlagRecord> = {
+  "express-delivery": {
+    owner: "équipe livraison",
+    purpose: "Ouvrir le créneau en deux heures, d'abord à Paris",
+    removeBy: "2027-03-31",
+  },
+  "product-suggestions": {
+    owner: "équipe accueil",
+    purpose: "À couper sous forte charge : les suggestions coûtent cher à calculer",
+  }, // exploitation : pas de date de fin
+};
+
+/** Les drapeaux qui ont dépassé leur date. Un test exige que la liste soit vide. */
+export function overdue(records: Record<string, FlagRecord>, today: string): string[] {
+  return Object.entries(records)
+    .filter(([, flag]) => flag.removeBy !== undefined && flag.removeBy < today)
+    .map(([name]) => name);
+}
+```
+
+Certaines équipes vont jusqu'à cette « bombe à retardement » : un test échoue, ou l'application refuse de démarrer, si un drapeau a dépassé sa date. D'autres plafonnent le nombre de drapeaux : pour en ajouter un, il faut en retirer un.
+
+## Que tester ?
+
+Dix drapeaux donnent 1 024 combinaisons. Inutile de toutes les essayer : la plupart des drapeaux n'agissent pas les uns sur les autres, note Hodgson. Hodgson en conseille trois :
+
+1. **Celui qui sera en production** : les drapeaux actuels, plus ceux qu'on s'apprête à allumer.
+2. **Le repli** : le même, avec ces nouveaux drapeaux éteints. C'est l'état où l'on revient en cas de problème.
+3. **Tout allumé**, pour éviter les surprises des prochaines livraisons.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : livrer souvent, même inachevé ; ouvrir par étapes ; couper en quelques secondes.
+- **Payé** : deux chemins à écrire, tester et maintenir ; du code mort si l'on oublie de nettoyer ; un comportement qui dépend d'un réglage, donc plus difficile à reproduire.
+- **Avant d'en poser un** : Fowler place les drapeaux de mise en service en **dernier** choix. D'abord, découper la fonctionnalité en petites livraisons utiles. Sinon, tout construire et ajouter le bouton d'accès à la fin (*keystone interface*).
+
+## Pièges courants
+
+- **Ne jamais le retirer.** Six mois plus tard, personne n'ose toucher au `if`. La tâche de suppression se crée en même temps que le drapeau.
+- **Réutiliser un ancien nom.** En 2012, la société de bourse Knight Capital a donné un nouveau sens à un vieux drapeau de son logiciel. Un serveur sur huit était resté à l'ancienne version : pour lui, ce drapeau relançait un code inutilisé depuis huit ans. Bilan : environ 460 millions de dollars perdus en 45 minutes. Un nom neuf pour chaque drapeau, et l'ancien code supprimé.
+- **Dépendre du service de drapeaux.** S'il tombe, l'application doit continuer : garder une copie locale du dernier réglage connu, et une valeur par défaut.
+- **Cacher n'est pas protéger.** Un bouton masqué dans le navigateur n'empêche pas d'appeler l'adresse derrière. Le serveur vérifie lui-même le droit d'accès.
+- **Relire le drapeau au milieu d'une opération.** S'il change entre le panier et le paiement, le client paie un créneau qui n'existe plus. Lire une fois au début, puis transmettre la réponse.
+- **Oublier les données.** Éteindre le drapeau n'efface pas les commandes express déjà passées : l'ancien chemin doit savoir les lire.
+- **Aucune trace de l'état.** Pendant un incident, la première question est « qu'est-ce qui est allumé ? ». Exposer l'état des drapeaux, et noter qui a changé quoi, et quand.

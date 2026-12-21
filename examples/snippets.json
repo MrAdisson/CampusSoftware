@@ -690,6 +690,25 @@
       "lang": "python",
       "title": "gift_card.py",
       "to": "python/snippets/result_type/gift_card.py"
+    },
+    {
+      "fiche": "system/ops/feature-flags",
+      "lang": "ts",
+      "title": "flags.ts",
+      "to": "ts/src/snippets/feature-flags/flags.ts"
+    },
+    {
+      "fiche": "system/ops/feature-flags",
+      "lang": "ts",
+      "title": "decisions.ts",
+      "to": "ts/src/snippets/feature-flags/decisions.ts",
+      "prepend": "import { type Flags, isOn } from \"./flags\";"
+    },
+    {
+      "fiche": "system/ops/feature-flags",
+      "lang": "ts",
+      "title": "registry.ts",
+      "to": "ts/src/snippets/feature-flags/registry.ts"
     }
   ]
 }
