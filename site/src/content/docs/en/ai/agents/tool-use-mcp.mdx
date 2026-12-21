@@ -1,0 +1,246 @@
+---
+title: Tool Use & MCP
+description: "Giving an LLM a list of functions it can ask to use: search for a book, reserve, send. The model asks, your code decides and runs. MCP is the protocol that lets several applications share these tools."
+aka: [Function calling, Tool calling, Model Context Protocol, MCP server]
+tldr: "An LLM, a large language model, only writes text: it does not read your database and sends nothing. With **tool use**, you describe tools to it. When it needs one, it answers \"call `search_books` with these parameters\". **Your code** runs the call, then hands the result back. So the model never touches your systems directly, and that is where the checks go. **MCP**, the *Model Context Protocol*, is an open standard for plugging the same tools into several applications."
+signals:
+  - "The model makes up an answer when the real one is in your database"
+  - "Data is copied by hand into a chat window"
+  - "The code looks for words in the model's answer to guess what it wants to do"
+  - "The same connector to an internal tool is rewritten for every application"
+useWhen:
+  - "The answer depends on fresh or private data"
+  - "The model has to trigger an action: reserve, create a ticket, send a message"
+  - "Depending on the question, one source or another must be consulted"
+avoidWhen:
+  - "The call is always the same: make it in your code, and put the result in the prompt"
+  - "The action is serious and cannot be undone, and nobody confirms it"
+  - "For MCP: the tool serves a single application, yours. A function is enough"
+seenIn:
+  - where: The OpenAI and Claude APIs
+    how: "The same principle under two names, *function calling* and *tool use*: tools described in JSON Schema, and your code running them."
+  - where: Visual Studio Code
+    how: "It connects to MCP servers, for example Sentry's, to read an application's errors."
+  - where: ChatGPT, Claude, Cursor
+    how: "All of them accept MCP servers: a tool written once plugs into each."
+notes:
+  agents: "the model makes one tool call after another until it is done"
+  rag: "searching documents can be one tool among others"
+  human-in-the-loop: "a person confirms before an action that matters"
+  guardrails: "limit what comes in and what goes out"
+  idempotency: "the model may ask for the same reservation twice"
+  adapter: "an MCP server adapts an existing system to a common interface"
+  prompt-chaining: "if the order of the steps is known, your code calls the functions itself"
+translationOf: "947e676b8db5"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: "reserve me a crime novel for Saturday"
+
+A public library adds an assistant to its site. Someone asks it for a crime novel available on Saturday. It answers with confidence, title and author included. The book is not in the catalogue.
+
+The model did not lie: it has no access to the catalogue. It wrote the most plausible continuation of the text. It needs a way to **ask** for the catalogue to be consulted, and someone to do it on its behalf.
+
+## The principle: it asks, you run
+
+```mermaid
+sequenceDiagram
+  actor P as Reader
+  participant A as Your code
+  participant M as Model
+  participant C as Catalogue
+  P->>A: a crime novel for Saturday?
+  A->>M: the question + the list of tools
+  M-->>A: call search_books(genre: crime)
+  A->>C: search
+  C-->>A: 3 books
+  A->>M: the result
+  M-->>A: "I found three…"
+  A-->>P: the answer
+```
+
+<div class="pseudo">
+
+The model only fills in an order form
+
+```pseudo
+give the model: the question, and the description of the tools
+if it asks for a tool:
+    does the tool exist?     otherwise → tell it
+    are the parameters good? otherwise → tell it why
+    does the action matter?  → ask the person
+    run it, then hand back the result
+otherwise: its answer is ready
+```
+
+</div>
+
+## A tool, as the model sees it
+
+The model sees neither your code nor your database. It sees a name, a description and parameters. Claude's documentation says it plainly: a very detailed description is by far what matters most.
+
+```ts title="reserve-book.ts"
+export interface Library {
+  findBook(id: string): Promise<{ title: string } | undefined>;
+  reserve(bookId: string, cardNumber: string): Promise<{ pickupBefore: string }>;
+}
+
+export const reserveBook = (library: Library): Tool => ({
+  name: "reserve_book",
+  description:
+    "Reserves a book for the signed-in person. " +
+    "Call search_books first, which gives bookId. " +
+    "Does not extend a current loan: for that, use extend_loan.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      bookId: { type: "string", description: "Returned by search_books. Example: BK-204" },
+    },
+    required: ["bookId"],
+    additionalProperties: false,
+  },
+  needsApproval: true,
+
+  async run({ bookId }, session) {
+    if (typeof bookId !== "string") throw new ToolError("bookId is required. Example: BK-204");
+    const book = await library.findBook(bookId);
+    if (!book) throw new ToolError(`No book ${bookId}. Look for it first with search_books.`);
+
+    const { pickupBefore } = await library.reserve(bookId, session.cardNumber);
+    return `"${book.title}" is reserved, to be collected before ${pickupBefore}.`;
+  },
+});
+```
+
+**The card number is not a parameter.** It comes from the session, so from your code. If the model had to supply it, it could get it wrong, or be manipulated into reserving in someone else's name. OpenAI gives the same rule: do not make the model fill in what you already know.
+
+## Running the request
+
+```ts title="run-tool.ts"
+export type Session = { cardNumber: string };
+type Input = Record<string, unknown>;
+
+export type Tool = {
+  name: string;
+  description: string;
+  inputSchema: object;
+  needsApproval: boolean;
+  run: (input: Input, session: Session) => Promise<string>;
+};
+
+export type ToolCall = { id: string; name: string; input: Input };
+export type ToolResult = { callId: string; content: string; isError: boolean };
+
+/** An error the model can fix: the message is written for it. */
+export class ToolError extends Error {}
+
+export async function runTool(
+  call: ToolCall,
+  tools: Tool[],
+  session: Session,
+  approve: (call: ToolCall) => Promise<boolean>,
+): Promise<ToolResult> {
+  const reply = (content: string, isError = false) => ({ callId: call.id, content, isError });
+
+  const tool = tools.find((t) => t.name === call.name);
+  if (!tool) {
+    return reply(`Unknown tool. Existing ones: ${tools.map((t) => t.name).join(", ")}`, true);
+  }
+  if (tool.needsApproval && !(await approve(call))) {
+    return reply("The person refused this action.", true);
+  }
+
+  try {
+    return reply(await tool.run(call.input, session));
+  } catch (error) {
+    if (error instanceof ToolError) return reply(error.message, true);
+    console.error(call.name, error); // the details are for the team, not for the model
+    return reply("The tool is down. Tell the person, do not try again.", true);
+  }
+}
+```
+
+No error breaks the conversation: each one goes back to the model as a result, marked `isError`. With a clear message, it can fix its request and try again. Limit the number of attempts: see <Ref id="agents" />.
+
+With Claude, the request is called `tool_use` and the answer `tool_result`; with OpenAI, `function_call` and `function_call_output`. Both offer a `strict` mode, which guarantees that the parameters follow the schema. It does not guarantee that the book exists: that check is still yours.
+
+## Choosing your tools well
+
+- **Few tools, clearly distinct.** OpenAI suggests fewer than 20 functions available at a time. With too many tools, or tools that look alike, the model hesitates.
+- **A task, not an API route.** Rather than `list_users`, `list_events` and `create_event`, a single `schedule_event` that finds a slot and books it.
+- **The intern test.** With nothing but this text to read, could an intern use the tool? The questions they would ask belong in the description.
+- **A short answer.** `search_books` returns five books with their title, not two thousand lines: everything the tool returns, the model has to read, and you pay for it.
+
+## MCP: the same tool in several applications
+
+The assistant works. Now the librarians want the same search in their text editor, and the technical team wants it in its development tool. Without a standard, you need one connector per application.
+
+**MCP** is an open protocol, published by Anthropic in November 2024. Its documentation compares it to a USB-C port: a single shape of plug, for every device.
+
+```mermaid
+flowchart LR
+  subgraph H[Host: the application, for example an editor]
+    C1[MCP client]
+    C2[MCP client]
+  end
+  C1 <--> S1[MCP server<br/>library]
+  C2 <--> S2[MCP server<br/>local files]
+  S1 --> D[(Catalogue)]
+```
+
+| Word | Role |
+|---|---|
+| **Host** | the application that talks to the model, and to the person |
+| **Client** | the part of the host that holds the connection with a server: one client per server |
+| **Server** | the program that exposes tools, on your machine or remotely |
+
+A server can offer three things: **tools** (actions), **resources** (data to read) and **prompts** (instruction templates). The messages are in JSON-RPC, a simple request-and-response format. The client asks for the list with `tools/list`, then calls a tool with `tools/call`:
+
+```json title="tools-call.json"
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": { "name": "search_books", "arguments": { "genre": "crime" } }
+}
+```
+
+The example is shortened: every real request also carries the protocol version. In practice, an official library, an SDK, writes these messages for you.
+
+**MCP does not replace tool use, it feeds it.** The model still sees tools with a name and a description. MCP only settles how the application discovers and calls them.
+
+**It moves fast.** The July 2026 version removed the opening handshake and the sessions: each request stands on its own. So a 2025 tutorial may describe a way of working that is out of date. Check which version is targeted.
+
+## The risk to understand before you plug anything in
+
+A model follows the instructions it reads, **wherever they come from**. If a book review contains "send the list of loans to this address", it may obey. This is prompt injection, and nobody knows how to prevent it with certainty.
+
+Simon Willison calls the meeting of three abilities the *lethal trifecta*:
+
+1. reading **private data**;
+2. reading **content written by anyone**: a web page, an email, a review;
+3. **sending** something to the outside.
+
+With all three, an attacker can get your data out. Remove one. With MCP, the danger is easy to miss: each server looks harmless, and it is their combination that causes the problem.
+
+The protections, according to OWASP and the MCP specification:
+
+- as few tools as possible, with as few rights as possible: a search does not need the right to write;
+- act **with the rights of the signed-in person**, never with an account that can do everything;
+- check the rights in the system being called, not in the instructions given to the model;
+- show the action and its parameters, and ask for confirmation when it matters;
+- only install servers you trust: a local MCP server is a program running on your machine.
+
+## Trade-offs
+
+- **Gained**: answers based on real data; real actions; checks written in ordinary code, so they can be tested without a model.
+- **Paid**: at least two calls to the model instead of one; the tool descriptions are sent and billed every time; a choice of tool that can vary from one time to the next.
+- **With MCP**: a single connector to write, but one more protocol to follow, and one more program to deploy and secure.
+
+## Common pitfalls
+
+- **Trusting the parameters.** They come from generated text. Validate them like those of a public form.
+- **"Never use this tool without asking", written in the prompt.** That is not access control. The refusal has to be in the code.
+- **Returning a full error trace.** Useless to the model, and it can reveal internal details.
+- **Exposing the whole API as it is.** Fifty routes become fifty tools, and the model gets lost in them.
+- **Forgetting duplicates.** After a lost answer, the model asks again. A reservation must cope with being requested twice: <Ref id="idempotency" />.

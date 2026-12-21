@@ -792,6 +792,19 @@
       "title": "minutes.py",
       "to": "python/snippets/prompt_chaining/minutes.py",
       "prepend": "from prompt_chaining.chain import Model, run_step"
+    },
+    {
+      "fiche": "ai/agents/tool-use-mcp",
+      "lang": "ts",
+      "title": "reserve-book.ts",
+      "to": "ts/src/snippets/tool-use/reserve-book.ts",
+      "prepend": "import { ToolError, type Tool } from \"./run-tool\";"
+    },
+    {
+      "fiche": "ai/agents/tool-use-mcp",
+      "lang": "ts",
+      "title": "run-tool.ts",
+      "to": "ts/src/snippets/tool-use/run-tool.ts"
     }
   ]
 }
