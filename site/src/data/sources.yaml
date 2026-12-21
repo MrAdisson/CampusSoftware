@@ -3773,3 +3773,55 @@ llm-judge-paper:
   year: 2023
   url: https://arxiv.org/abs/2306.05685
   type: article
+owasp-prompt-injection:
+  title: "LLM01:2025 Prompt Injection"
+  author: OWASP
+  year: 2025
+  url: https://genai.owasp.org/llmrisk/llm01-prompt-injection/
+  type: doc
+owasp-output-handling:
+  title: "LLM05:2025 Improper Output Handling"
+  author: OWASP
+  year: 2025
+  url: https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/
+  type: doc
+injection-design-patterns:
+  title: Design Patterns for Securing LLM Agents against Prompt Injections
+  author: Luca Beurer-Kellner et al.
+  year: 2025
+  url: https://arxiv.org/abs/2506.08837
+  type: article
+willison-design-patterns:
+  title: Design Patterns for Securing LLM Agents against Prompt Injections (résumé commenté)
+  titleEn: Design Patterns for Securing LLM Agents against Prompt Injections (annotated summary)
+  author: Simon Willison
+  year: 2025
+  url: https://simonwillison.net/2025/Jun/13/prompt-injection-design-patterns/
+  type: article
+attacker-moves-second:
+  title: "The Attacker Moves Second: Stronger Adaptive Attacks Bypass Defenses Against Llm Jailbreaks and Prompt Injections"
+  author: Milad Nasr et al.
+  year: 2025
+  url: https://arxiv.org/abs/2510.09023
+  type: article
+claude-mitigate-injection:
+  title: Mitigate jailbreaks and prompt injections (Claude)
+  author: Anthropic
+  url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+  type: doc
+openai-agents-guardrails:
+  title: Guardrails (OpenAI Agents SDK)
+  author: OpenAI
+  url: https://openai.github.io/openai-agents-python/guardrails/
+  type: doc
+bedrock-guardrails:
+  title: Detect and filter harmful content by using Amazon Bedrock Guardrails
+  author: AWS
+  url: https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails.html
+  type: doc
+ars-air-canada:
+  title: "Air Canada must honor refund policy invented by airline's chatbot"
+  author: Ars Technica
+  year: 2024
+  url: https://arstechnica.com/tech-policy/2024/02/air-canada-must-honor-refund-policy-invented-by-airlines-chatbot/
+  type: article

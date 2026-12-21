@@ -823,6 +823,18 @@
       "lang": "ts",
       "title": "judge.ts",
       "to": "ts/src/snippets/evals/judge.ts"
+    },
+    {
+      "fiche": "ai/quality/guardrails",
+      "lang": "python",
+      "title": "discount.py",
+      "to": "python/snippets/guardrails/discount.py"
+    },
+    {
+      "fiche": "ai/quality/guardrails",
+      "lang": "python",
+      "title": "answer_checks.py",
+      "to": "python/snippets/guardrails/answer_checks.py"
     }
   ]
 }
