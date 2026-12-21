@@ -3599,3 +3599,45 @@ openid-certified:
   author: OpenID Foundation
   url: https://openid.net/developers/certified-openid-connect-implementations/
   type: doc
+anthropic-effective-agents:
+  title: Building effective agents
+  author: Erik S. & Barry Zhang (Anthropic)
+  year: 2024
+  url: https://www.anthropic.com/engineering/building-effective-agents
+  type: article
+  note: La distinction entre workflows et agents, et les cinq workflows de base
+  noteEn: "The distinction between workflows and agents, and the five basic workflows"
+ai-chains-paper:
+  title: "AI Chains: Transparent and Controllable Human-AI Interaction by Chaining Large Language Model Prompts"
+  author: Tongshuang Wu, Michael Terry, Carrie J. Cai
+  year: 2021
+  url: https://arxiv.org/abs/2110.01691
+  type: article
+  origin: true
+claude-prompting-chain:
+  title: Prompting best practices (Claude)
+  author: Anthropic
+  url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/chain-prompts
+  type: doc
+  note: "Voir « Chain complex prompts » : quand enchaîner soi-même reste utile"
+  noteEn: "See \"Chain complex prompts\": when chaining the calls yourself is still useful"
+azure-agent-patterns:
+  title: AI agent orchestration patterns (Azure Architecture Center)
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/ai-agent-design-patterns
+  type: doc
+aws-prompt-chaining:
+  title: Workflow for prompt chaining (AWS Prescriptive Guidance)
+  author: AWS
+  url: https://docs.aws.amazon.com/prescriptive-guidance/latest/agentic-ai-patterns/workflow-for-prompt-chaining.html
+  type: doc
+claude-structured-outputs:
+  title: Structured outputs (Claude)
+  author: Anthropic
+  url: https://platform.claude.com/docs/en/build-with-claude/structured-outputs
+  type: doc
+openai-structured-outputs:
+  title: Structured model outputs (OpenAI)
+  author: OpenAI
+  url: https://developers.openai.com/api/docs/guides/structured-outputs
+  type: doc

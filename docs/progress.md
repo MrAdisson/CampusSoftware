@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 125 / 275 | `█████████░░░░░░░░░░░` 45 % |
-| **Terminées (FR + EN, relues)** | 30 / 275 | `██░░░░░░░░░░░░░░░░░░` 11 % |
+| **Écrites en français** | 126 / 275 | `█████████░░░░░░░░░░░` 46 % |
+| **Terminées (FR + EN, relues)** | 31 / 275 | `██░░░░░░░░░░░░░░░░░░` 11 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -18,7 +18,7 @@
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 44 | 47 | 10 |
 | 4 · Interface et UX | 41 | 40 | 0 | 1 |
-| 5 · Applications IA | 21 | 21 | 0 | 0 |
+| 5 · Applications IA | 21 | 20 | 0 | 1 |
 | 6 · Décider et documenter | 6 | 2 | 1 | 3 |
 
 ## À traduire et à relire (95)
@@ -93,10 +93,10 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Anemic Domain Model](../site/src/content/docs/patterns/anti-patterns/anemic-domain-model.mdx) · cité par 13
 - [ ] [Composite](../site/src/content/docs/patterns/gof-structural/composite.mdx) · cité par 10
 - [ ] [Vertical Slice Architecture](../site/src/content/docs/app/styles/vertical-slice.mdx) · cité par 9
+- [ ] [Chain of Responsibility](../site/src/content/docs/patterns/gof-behavioral/chain-of-responsibility.mdx) · cité par 9
 - [ ] [Command](../site/src/content/docs/patterns/gof-behavioral/command.mdx) · cité par 9
 - [ ] [Fitness Functions](../site/src/content/docs/decide/method/fitness-functions.mdx) · cité par 8
 - [ ] [Delivery Semantics](../site/src/content/docs/fundamentals/distributed/delivery-semantics.mdx) · cité par 8
-- [ ] [Chain of Responsibility](../site/src/content/docs/patterns/gof-behavioral/chain-of-responsibility.mdx) · cité par 8
 - [ ] [State](../site/src/content/docs/patterns/gof-behavioral/state.mdx) · cité par 8
 - [ ] [Anti-Corruption Layer](../site/src/content/docs/system/communication/anti-corruption-layer.mdx) · cité par 8
 - [ ] [Mediator](../site/src/content/docs/patterns/gof-behavioral/mediator.mdx) · cité par 7
@@ -135,20 +135,19 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (150)
+## À écrire (149)
 
-### Essentiel (32)
+### Essentiel (31)
 
+- [ ] Autonomous Agents · Applications IA › Workflows et agents · cité par 1
+- [ ] Evals (offline & online) · Applications IA › Qualité et sûreté · cité par 1
+- [ ] Guardrails · Applications IA › Qualité et sûreté · cité par 1
 - [ ] Dataclasses · Code › Idiomes Python · cité par 1
 - [ ] Nielsen's 10 Usability Heuristics · Interface et UX › Heuristiques et principes · cité par 1
-- [ ] Autonomous Agents · Applications IA › Workflows et agents · cité par 0
-- [ ] Prompt Chaining · Applications IA › Workflows et agents · cité par 0
 - [ ] Tool Use & MCP · Applications IA › Workflows et agents · cité par 0
 - [ ] Cost & Latency Management · Applications IA › Architecture d'une app LLM · cité par 0
 - [ ] LLM Gateway · Applications IA › Architecture d'une app LLM · cité par 0
 - [ ] LLM Observability · Applications IA › Architecture d'une app LLM · cité par 0
-- [ ] Evals (offline & online) · Applications IA › Qualité et sûreté · cité par 0
-- [ ] Guardrails · Applications IA › Qualité et sûreté · cité par 0
 - [ ] Chunking & Indexing · Applications IA › RAG et connaissance · cité par 0
 - [ ] Retrieval-Augmented Generation · Applications IA › RAG et connaissance · cité par 0
 - [ ] Futures, Promises & async/await · Code › Concurrence · cité par 0
@@ -189,7 +188,12 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Compensating Transaction · Système › Données · cité par 2
 - [ ] Canary Release · Système › Déploiement et exploitation · cité par 2
 - [ ] Bulkhead · Système › Résilience · cité par 2
+- [ ] Pipes & Filters · Système › Styles d'architecture système · cité par 2
 - [ ] Service-Based Architecture · Système › Styles d'architecture système · cité par 2
+- [ ] Evaluator-Optimizer · Applications IA › Workflows et agents · cité par 1
+- [ ] Parallelization (sectioning, voting) · Applications IA › Workflows et agents · cité par 1
+- [ ] Routing Workflow · Applications IA › Workflows et agents · cité par 1
+- [ ] Human-in-the-Loop · Applications IA › Qualité et sûreté · cité par 1
 - [ ] Clone to Satisfy the Borrow Checker · Code › Anti-patterns · cité par 1
 - [ ] Enum Singleton · Code › Idiomes Java · cité par 1
 - [ ] Optional · Code › Idiomes Java · cité par 1
@@ -204,20 +208,15 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Sidecar · Système › Communication et intégration · cité par 1
 - [ ] Shared Database · Système › Données · cité par 1
 - [ ] Branch by Abstraction · Système › Migration et modernisation · cité par 1
-- [ ] Pipes & Filters · Système › Styles d'architecture système · cité par 1
 - [ ] Shneiderman's Eight Golden Rules · Interface et UX › Heuristiques et principes · cité par 1
 - [ ] Modal vs Non-modal Dialog · Interface et UX › Patterns d'interaction · cité par 1
 - [ ] Notifications (toast, banner, inline) · Interface et UX › Patterns d'interaction · cité par 1
 - [ ] Optimistic UI · Interface et UX › Patterns d'interaction · cité par 1
-- [ ] Evaluator-Optimizer · Applications IA › Workflows et agents · cité par 0
 - [ ] Orchestrator-Workers · Applications IA › Workflows et agents · cité par 0
-- [ ] Parallelization (sectioning, voting) · Applications IA › Workflows et agents · cité par 0
-- [ ] Routing Workflow · Applications IA › Workflows et agents · cité par 0
 - [ ] Long-Running LLM Jobs · Applications IA › Architecture d'une app LLM · cité par 0
 - [ ] Model Routing · Applications IA › Architecture d'une app LLM · cité par 0
 - [ ] Prompt & Semantic Caching · Applications IA › Architecture d'une app LLM · cité par 0
 - [ ] Streaming Responses · Applications IA › Architecture d'une app LLM · cité par 0
-- [ ] Human-in-the-Loop · Applications IA › Qualité et sûreté · cité par 0
 - [ ] Hybrid Search · Applications IA › RAG et connaissance · cité par 0
 - [ ] Reranking · Applications IA › RAG et connaissance · cité par 0
 - [ ] Architecture Review Checklist · Décider et documenter › Méthode · cité par 0
@@ -299,8 +298,9 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (30)
+## Terminées (31)
 
+- [x] [Prompt Chaining](../site/src/content/docs/ai/agents/prompt-chaining.mdx)
 - [x] [Architecture Decision Record (ADR)](../site/src/content/docs/decide/method/adr.mdx)
 - [x] [C4 Model](../site/src/content/docs/decide/method/c4-model.mdx)
 - [x] [Trade-off Analysis](../site/src/content/docs/decide/method/tradeoff-analysis.mdx)

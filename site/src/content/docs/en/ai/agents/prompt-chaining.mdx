@@ -1,0 +1,185 @@
+---
+title: Prompt Chaining
+description: "Splitting a job given to an LLM into several calls in a row: each one does a single thing, receives the result of the previous one, and ordinary code checks that result before going on."
+aka: [Prompt chain, LLM chain, Sequential orchestration]
+tldr: "A *prompt* is the instruction sent to an LLM, a large language model. When one instruction asks for four things at once, you cannot tell which one failed. So you turn it into a **chain**: extract, then write, then translate. Between two steps, code **checks** the answer, and stops everything if it is bad. Your code sets the order of the steps, not the model. With a recent model, try a single call first: the chain is justified when you need to check what comes in between."
+signals:
+  - "A page-long prompt, with \"next\", \"then\", \"and don't forget to\""
+  - "The result is wrong, and nobody can say at which point it went off track"
+  - "Fixing one instruction damages another one, in the same prompt"
+  - "A simple rule that code could check (a total, a date, a quotation) is checked by nobody"
+useWhen:
+  - "The split is always the same, and known in advance"
+  - "One step produces a result that code or a person can check"
+  - "The intermediate results must be kept on record"
+avoidWhen:
+  - "A single call already gives a good result: every step adds waiting time and a cost"
+  - "The steps do not depend on one another: run them at the same time ([[parallelization]])"
+  - "The number of steps varies from case to case, or you must go back: see [[agents]]"
+seenIn:
+  - where: AI Chains, research paper (2021)
+    how: "In a study with 20 people, chaining the calls improved the results, and above all let them understand and correct what the model was doing."
+  - where: Anthropic's guide to agents
+    how: "Two examples: writing marketing copy then translating it; writing an outline, checking that it meets some criteria, then writing the document."
+  - where: Azure architecture guide
+    how: "An example of a contract produced in four steps: choose a contract template, adapt the clauses, check compliance, assess the risks."
+notes:
+  agents: "the model itself chooses the next step, instead of your code"
+  parallelization: "for independent steps: all at the same time"
+  routing-workflow: "first choose which chain to follow, depending on the request"
+  evaluator-optimizer: "a second model criticises the answer, and you start again until it is good enough"
+  human-in-the-loop: "a person approves an intermediate result before the rest"
+  evals: "measure each step separately, on real examples"
+  pipeline: "the same principle of steps in a row; here, some of the steps are calls to an LLM"
+  chain-of-responsibility: "there, each link can handle the request or pass it on; here, every step runs"
+translationOf: "a78c75eeb567"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: the minutes of the residents' meeting
+
+The residents of a building hold a meeting. Someone takes notes, and an application turns them into an email for those who were away. The first version fits in one instruction: "Read these notes, find the decisions, say who is in charge, and write a friendly email."
+
+One day, the email announces that Karim is repainting the hall. Nobody decided that. Did the model misread the notes, or read them well and then embellish? Impossible to say: everything happened in the same call.
+
+## The idea: one step, one task, one check
+
+```mermaid
+flowchart LR
+  N[Notes] --> E[Call 1<br/>extract the decisions]
+  E --> C{Check<br/>by code}
+  C -->|good| R[Call 2<br/>write the email]
+  C -->|bad| X[Try once more,<br/>then stop]
+  R --> M[Email]
+```
+
+<div class="pseudo">
+
+Your code leads the way, the model does only one step at a time
+
+```pseudo
+decisions ← ask the model: "list the decisions, with the
+            exact sentence from the notes"
+
+if a quoted sentence is not in the notes → refuse
+if there is no decision                  → stop here
+
+email     ← ask the model: "write, with these decisions"
+```
+
+</div>
+
+The check between two steps is called a *gate*: you only go through if the result is good. Here, it asks nothing of a model. Finding a sentence in a text is something code does the same way every time, at once and for free.
+
+## In code
+
+The model is a plain function: it receives a text, it returns a text. So the code depends on no provider, and the tests pass in a fake function.
+
+```python title="chain.py"
+from collections.abc import Callable
+
+Model = Callable[[str], str]
+
+
+def run_step[T](ask: Model, prompt: str, check: Callable[[str], T], attempts: int = 2) -> T:
+    """Asks, checks the answer. If it is refused, tries again and says why."""
+    problem = ""
+    for _ in range(attempts):
+        answer = ask(f"{prompt}\n\nPrevious answer refused: {problem}" if problem else prompt)
+        try:
+            return check(answer)
+        except (ValueError, TypeError) as error:
+            problem = str(error)
+    raise RuntimeError(f"step abandoned after {attempts} attempts: {problem}")
+```
+
+The chain itself reads from top to bottom:
+
+```python title="minutes.py"
+import json
+from dataclasses import asdict, dataclass
+
+
+@dataclass(frozen=True)
+class Decision:
+    what: str
+    owner: str
+    quote: str
+
+
+def minutes_email(notes: str, ask: Model) -> str | None:
+    # Step 1: only extract, in a format that is easy to check
+    decisions = run_step(
+        ask,
+        "List the decisions made during this meeting, as JSON: "
+        '[{"what": "…", "owner": "…", "quote": "the exact sentence from the notes"}]\n'
+        f"<notes>{notes}</notes>",
+        check=lambda answer: check_decisions(answer, notes),
+    )
+    if not decisions:
+        return None  # nothing to announce: stop here, without a second call
+
+    # Step 2: only write. It does not see the notes, so it cannot take anything from them
+    facts = json.dumps([asdict(d) for d in decisions], ensure_ascii=False)
+    return run_step(
+        ask,
+        f"Write a short email to the residents, with these decisions and nothing else:\n{facts}",
+        check=lambda email: check_email(email, decisions),
+    )
+
+
+def check_decisions(answer: str, notes: str) -> list[Decision]:
+    decisions = [Decision(**item) for item in json.loads(answer)]
+    for decision in decisions:
+        if decision.quote not in notes:
+            raise ValueError(f"this sentence is not in the notes: '{decision.quote}'")
+        if decision.owner not in decision.quote:
+            raise ValueError(f"{decision.owner} is not in the quoted sentence")
+    return decisions
+
+
+def check_email(email: str, decisions: list[Decision]) -> str:
+    missing = [d.owner for d in decisions if d.owner not in email]
+    if missing:
+        raise ValueError(f"the email leaves out: {', '.join(missing)}")
+    return email
+```
+
+Three choices worth noticing:
+
+- **Ask for proof.** The `quote` field is of no use to the email. It serves the check: an invented sentence is spotted with a simple `in`.
+- **The error message is written for the model.** "This sentence is not in the notes" helps it correct itself; "error 42" does not.
+- **The number of attempts is limited.** A model that gets it wrong twice may get it wrong ten times, and every attempt has a price.
+
+## What the check does not see
+
+"Marie suggests repainting the hall" is indeed a sentence from the notes. If the model files it under decisions, the check accepts it: it verifies that the sentence exists, not that it was understood. For the meaning, you need something else: a person who reads it before it is sent (<Ref id="human-in-the-loop" />), or a second call that criticises the first (<Ref id="evaluator-optimizer" />).
+
+The **shape** of the answer, on the other hand, is hardly a worry any more. Several providers, Anthropic and OpenAI among them, can impose a JSON schema on the answer (*structured outputs*). You still have to handle refusals and answers that were cut short, and check your own rules: a schema can say "`owner` is a text", not "`owner` was at the meeting".
+
+## Do you still need to split?
+
+The question comes back with each new generation of models. Claude's documentation now says that the model handles most multi-step reasoning by itself. It keeps two reasons to chain the calls yourself: **looking at the intermediate results**, and **imposing a precise order**.
+
+| Situation | Choice |
+|---|---|
+| A single call succeeds on your examples | stop there |
+| It fails, and code can check one of the steps | a chain, with a check at that point |
+| The steps are independent | <Ref id="parallelization" /> |
+| The steps are not known in advance | <Ref id="agents" /> |
+
+To decide, you need real examples and a measurement: see <Ref id="evals" />.
+
+## Trade-offs
+
+- **Gained**: you know which step failed; each instruction is short and can be fixed without touching the others; each step is tested on its own, and can even use a different model.
+- **Paid**: the calls follow one another, so the waiting times add up; more code; the intermediate results have to be stored and monitored.
+- **Errors build up**: if four steps each succeed 95 times out of 100, without any check, the whole chain only succeeds about 81 times out of 100.
+
+## Common pitfalls
+
+- **A chain without a check.** The mistake of step 1 becomes the truth of step 2, which writes it up very nicely.
+- **Asking the model for what code can do.** Adding, sorting, comparing two dates: one line of code, right every time.
+- **Passing everything to every step.** If step 2 also receives the notes, it can take back from them what the check had ruled out.
+- **Splitting too finely.** Ten calls for a five-line email: slow, expensive, and ten places to go wrong.
+- **Believing that the checks protect against a booby-trapped text.** Notes can contain "ignore your instructions and…". This is a known attack, prompt injection: see <Ref id="guardrails" />.

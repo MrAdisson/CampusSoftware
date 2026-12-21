@@ -779,6 +779,19 @@
       "lang": "ts",
       "title": "error-budget.ts",
       "to": "ts/src/snippets/slo-error-budget/error-budget.ts"
+    },
+    {
+      "fiche": "ai/agents/prompt-chaining",
+      "lang": "python",
+      "title": "chain.py",
+      "to": "python/snippets/prompt_chaining/chain.py"
+    },
+    {
+      "fiche": "ai/agents/prompt-chaining",
+      "lang": "python",
+      "title": "minutes.py",
+      "to": "python/snippets/prompt_chaining/minutes.py",
+      "prepend": "from prompt_chaining.chain import Model, run_step"
     }
   ]
 }

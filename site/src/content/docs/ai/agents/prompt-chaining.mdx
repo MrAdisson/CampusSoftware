@@ -1,0 +1,186 @@
+---
+title: Prompt Chaining
+description: "Découper un travail confié à un LLM en plusieurs appels successifs : chacun fait une seule chose, reçoit le résultat du précédent, et du code ordinaire vérifie ce résultat avant de continuer."
+aka: [Enchaînement de prompts, Chaîne de prompts, Orchestration séquentielle]
+tldr: "Un *prompt* est la consigne envoyée à un LLM, un grand modèle de langage. Quand une seule consigne demande quatre choses à la fois, on ne sait pas laquelle a échoué. On en fait donc une **chaîne** : extraire, puis rédiger, puis traduire. Entre deux étapes, du code **contrôle** la réponse, et arrête tout si elle est mauvaise. C'est votre code qui fixe l'ordre des étapes, pas le modèle. Avec un modèle récent, essayez d'abord un seul appel : la chaîne se justifie quand on a besoin de contrôler l'intermédiaire."
+signals:
+  - "Un prompt long d'une page, avec « ensuite », « puis », « et n'oublie pas de »"
+  - "Le résultat est faux, et impossible de dire à quel moment ça a dérapé"
+  - "Corriger une consigne en abîme une autre, dans le même prompt"
+  - "Une règle simple à vérifier par du code (un total, une date, une citation) n'est vérifiée par personne"
+useWhen:
+  - "Le découpage est toujours le même, et connu d'avance"
+  - "Une étape produit un résultat que du code ou une personne peut vérifier"
+  - "Il faut garder une trace des résultats intermédiaires"
+avoidWhen:
+  - "Un seul appel donne déjà un bon résultat : chaque étape ajoute de l'attente et un coût"
+  - "Les étapes ne dépendent pas les unes des autres : les lancer en même temps ([[parallelization]])"
+  - "Le nombre d'étapes change selon le cas, ou il faut revenir en arrière : voir [[agents]]"
+contexts: [ai, backend]
+seenIn:
+  - where: AI Chains, article de recherche (2021)
+    how: "Dans une étude avec 20 personnes, enchaîner les appels a amélioré les résultats, et surtout permis de comprendre et de corriger ce que faisait le modèle."
+  - where: Guide des agents d'Anthropic
+    how: "Deux exemples : écrire un texte publicitaire puis le traduire ; écrire un plan, vérifier qu'il respecte des critères, puis rédiger le document."
+  - where: Guide d'architecture d'Azure
+    how: "Un exemple de contrat produit en quatre étapes : choisir un contrat type, adapter les clauses, vérifier la conformité, évaluer les risques."
+related:
+  - { id: agents, rel: alternative, note: "le modèle choisit lui-même l'étape suivante, au lieu de votre code" }
+  - { id: parallelization, rel: alternative, note: "pour des étapes indépendantes : toutes en même temps" }
+  - { id: routing-workflow, rel: combined-with, note: "choisir d'abord quelle chaîne suivre, selon la demande" }
+  - { id: evaluator-optimizer, rel: evolves-to, note: "un second modèle critique la réponse, et on recommence jusqu'à ce qu'elle convienne" }
+  - { id: human-in-the-loop, rel: combined-with, note: "une personne valide un résultat intermédiaire avant la suite" }
+  - { id: evals, rel: combined-with, note: "mesurer chaque étape séparément, sur de vrais exemples" }
+  - { id: pipeline, rel: specializes, note: "le même principe d'étapes qui se suivent ; ici, certaines étapes sont des appels à un LLM" }
+  - { id: chain-of-responsibility, rel: confused-with, note: "là, chaque maillon peut traiter la demande ou la passer au suivant ; ici, toutes les étapes s'exécutent" }
+sources: [anthropic-effective-agents, ai-chains-paper, claude-prompting-chain, azure-agent-patterns, aws-prompt-chaining, claude-structured-outputs, openai-structured-outputs]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : le compte rendu de la réunion d'immeuble
+
+Les habitants d'un immeuble se réunissent. Quelqu'un prend des notes, et une application en tire un courriel pour les absents. La première version tient en une consigne : « Lis ces notes, trouve les décisions, dis qui s'en occupe, et écris un courriel aimable. »
+
+Un jour, le courriel annonce que Karim repeint le hall. Personne n'a décidé ça. Le modèle a-t-il mal lu les notes, ou bien lu puis enjolivé ? Impossible à dire : tout s'est passé dans le même appel.
+
+## L'idée : une étape, une tâche, un contrôle
+
+```mermaid
+flowchart LR
+  N[Notes] --> E[Appel 1<br/>extraire les décisions]
+  E --> C{Contrôle<br/>par du code}
+  C -->|bon| R[Appel 2<br/>rédiger le courriel]
+  C -->|mauvais| X[Recommencer une fois,<br/>puis arrêter]
+  R --> M[Courriel]
+```
+
+<div class="pseudo">
+
+Votre code tient le fil, le modèle ne fait qu'une étape à la fois
+
+```pseudo
+décisions ← demander au modèle : « liste les décisions, avec la
+            phrase exacte des notes »
+
+si une phrase citée n'est pas dans les notes → refuser
+s'il n'y a aucune décision                   → arrêter là
+
+courriel  ← demander au modèle : « rédige, avec ces décisions »
+```
+
+</div>
+
+Le contrôle entre deux étapes s'appelle une *gate*, une porte : on ne passe que si c'est bon. Ici, il ne demande rien à un modèle. Chercher une phrase dans un texte, du code le fait à chaque fois de la même façon, tout de suite et sans frais.
+
+## En code
+
+Le modèle est une simple fonction : elle reçoit un texte, elle rend un texte. Le code ne dépend donc d'aucun fournisseur, et les tests passent une fausse fonction.
+
+```python title="chain.py"
+from collections.abc import Callable
+
+Model = Callable[[str], str]
+
+
+def run_step[T](ask: Model, prompt: str, check: Callable[[str], T], attempts: int = 2) -> T:
+    """Pose la question, contrôle la réponse. Si elle est refusée, recommence en disant pourquoi."""
+    problem = ""
+    for _ in range(attempts):
+        answer = ask(f"{prompt}\n\nRéponse précédente refusée : {problem}" if problem else prompt)
+        try:
+            return check(answer)
+        except (ValueError, TypeError) as error:
+            problem = str(error)
+    raise RuntimeError(f"étape abandonnée après {attempts} essais : {problem}")
+```
+
+La chaîne elle-même se lit de haut en bas :
+
+```python title="minutes.py"
+import json
+from dataclasses import asdict, dataclass
+
+
+@dataclass(frozen=True)
+class Decision:
+    what: str
+    owner: str
+    quote: str
+
+
+def minutes_email(notes: str, ask: Model) -> str | None:
+    # Étape 1 : seulement extraire, dans un format facile à contrôler
+    decisions = run_step(
+        ask,
+        "Liste les décisions prises pendant cette réunion, en JSON : "
+        '[{"what": "…", "owner": "…", "quote": "la phrase exacte des notes"}]\n'
+        f"<notes>{notes}</notes>",
+        check=lambda answer: check_decisions(answer, notes),
+    )
+    if not decisions:
+        return None  # rien à annoncer : on s'arrête, sans second appel
+
+    # Étape 2 : seulement rédiger. Elle ne voit pas les notes, donc ne peut rien y reprendre
+    facts = json.dumps([asdict(d) for d in decisions], ensure_ascii=False)
+    return run_step(
+        ask,
+        f"Écris un courriel court aux habitants, avec ces décisions et rien d'autre :\n{facts}",
+        check=lambda email: check_email(email, decisions),
+    )
+
+
+def check_decisions(answer: str, notes: str) -> list[Decision]:
+    decisions = [Decision(**item) for item in json.loads(answer)]
+    for decision in decisions:
+        if decision.quote not in notes:
+            raise ValueError(f"cette phrase n'est pas dans les notes : « {decision.quote} »")
+        if decision.owner not in decision.quote:
+            raise ValueError(f"{decision.owner} n'est pas dans la phrase citée")
+    return decisions
+
+
+def check_email(email: str, decisions: list[Decision]) -> str:
+    missing = [d.owner for d in decisions if d.owner not in email]
+    if missing:
+        raise ValueError(f"le courriel oublie : {', '.join(missing)}")
+    return email
+```
+
+Trois choix à remarquer :
+
+- **Demander une preuve.** Le champ `quote` ne sert pas au courriel. Il sert au contrôle : une phrase inventée se repère d'un simple `in`.
+- **Le message d'erreur est écrit pour le modèle.** « Cette phrase n'est pas dans les notes » l'aide à se corriger ; « erreur 42 » non.
+- **Le nombre d'essais est limité.** Un modèle qui se trompe deux fois peut se tromper dix fois, et chaque essai se paie.
+
+## Ce que le contrôle ne voit pas
+
+« Marie propose de repeindre le hall » est bien une phrase des notes. Si le modèle la range dans les décisions, le contrôle l'accepte : il vérifie que la phrase existe, pas qu'elle a été comprise. Pour le sens, il faut autre chose : une personne qui relit avant l'envoi (<Ref id="human-in-the-loop" />), ou un second appel qui critique le premier (<Ref id="evaluator-optimizer" />).
+
+La **forme** de la réponse, elle, n'est presque plus un souci. Plusieurs fournisseurs, dont Anthropic et OpenAI, savent imposer un schéma JSON à la réponse (*structured outputs*). Il reste à traiter les refus et les réponses coupées, et à vérifier vos propres règles : un schéma sait dire « `owner` est un texte », pas « `owner` était à la réunion ».
+
+## Faut-il encore découper ?
+
+La question se pose à chaque nouvelle génération de modèles. La documentation de Claude dit aujourd'hui que le modèle gère seul la plupart des raisonnements en plusieurs étapes. Elle garde deux raisons d'enchaîner les appels soi-même : **examiner les résultats intermédiaires**, et **imposer un ordre précis**.
+
+| Situation | Choix |
+|---|---|
+| Un seul appel réussit sur vos exemples | s'arrêter là |
+| Il échoue, et une étape se vérifie par du code | une chaîne, avec un contrôle à cet endroit |
+| Les étapes sont indépendantes | <Ref id="parallelization" /> |
+| On ne connaît pas les étapes d'avance | <Ref id="agents" /> |
+
+Pour trancher, il faut des exemples réels et une mesure : voir <Ref id="evals" />.
+
+## Compromis
+
+- **Gagné** : on sait quelle étape a échoué ; chaque consigne est courte et se corrige sans toucher aux autres ; chaque étape se teste seule, et peut même utiliser un modèle différent.
+- **Payé** : les appels se suivent, donc les attentes s'additionnent ; plus de code ; les résultats intermédiaires sont à stocker et à surveiller.
+- **Les erreurs se cumulent** : si quatre étapes réussissent chacune 95 fois sur 100, sans contrôle, la chaîne entière ne réussit qu'environ 81 fois sur 100.
+
+## Pièges courants
+
+- **Une chaîne sans contrôle.** L'erreur de l'étape 1 devient la vérité de l'étape 2, qui la rédige très bien.
+- **Demander au modèle ce que du code sait faire.** Additionner, trier, comparer deux dates : une ligne de code, juste à chaque fois.
+- **Tout transmettre à chaque étape.** Si l'étape 2 reçoit aussi les notes, elle peut y reprendre ce que le contrôle avait écarté.
+- **Découper trop fin.** Dix appels pour un courriel de cinq lignes : lent, cher, et dix endroits où se tromper.
+- **Croire que les contrôles protègent d'un texte piégé.** Des notes peuvent contenir « ignore tes consignes et… ». C'est une attaque connue, l'injection de prompt : voir <Ref id="guardrails" />.
