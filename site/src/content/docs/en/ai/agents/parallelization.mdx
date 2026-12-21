@@ -1,0 +1,178 @@
+---
+title: Parallelization (sectioning, voting)
+description: "Run several calls to a model at the same time: either different parts of the same job, or the same question asked several times, to vote."
+aka: [Fan-out, Concurrent orchestration]
+tldr: "When several calls to a model do not depend on each other, there is no reason to wait for the first before starting the second. There are two very different uses. **Sectioning** shares out the work: each call checks **a single point**. You save time, and each set of instructions stays short. **Voting** asks **the same question** several times and counts the answers. You gain confidence, but less than you might think: models often make the same mistakes. In both cases, you pay for every call, and you wait for the slowest one."
+signals:
+  - "A chain of calls where step 3 never uses the result of step 2"
+  - "A single set of instructions asks for ten checks, and the model forgets some"
+  - "The same question, asked twice, gets two different answers"
+useWhen:
+  - "The work splits in advance into independent parts"
+  - "Someone is waiting, and the total duration matters"
+  - "A wrong answer is expensive, and the question is settled by yes or no: then voting"
+avoidWhen:
+  - "One part needs the result of another: [[prompt-chaining]]"
+  - "The parts are not known in advance: [[orchestrator-workers]]"
+  - "Your call quota is already almost reached"
+  - "You do not know what to do if two answers contradict each other"
+seenIn:
+  - where: Anthropic's guide to agents
+    how: "It names the two forms, *sectioning* and *voting*. Example: one model answers while another checks that the request is acceptable."
+  - where: Azure architecture guide
+    how: "Several agents analyse the same stock, each with its own speciality, then their results are brought together."
+  - where: LangGraph
+    how: "Several steps are linked to the same start: they run at the same time, then a final step brings the results together."
+notes:
+  prompt-chaining: "when each step needs the previous one"
+  orchestrator-workers: "a model decides on the parts, instead of a list written in advance"
+  fan-out-fan-in: "the same principle, for any kind of work"
+  guardrails: "check the request while the answer is being prepared"
+  human-in-the-loop: "when the vote is split, a person decides"
+  cost-latency: "you pay for more calls to wait less"
+translationOf: "eb0e4f4bb70a"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: rereading a lease
+
+An estate agency has its rental contracts checked by a model. The instructions say: “Check the deposit, the notice period, the service charges and the dates.”
+
+The model answers in 14 seconds, and forgets the service charges one time in five. So the team splits the work into four calls, one after the other. Nothing is forgotten any more, but it still takes 14 seconds. And yet, checking the notice period does not need the deposit.
+
+## The idea: two ways to run things at the same time
+
+```mermaid
+flowchart TB
+  subgraph S["Sectioning: different questions"]
+    direction LR
+    B[Lease] --> C1[Deposit?] & C2[Notice?] & C3[Charges?]
+    C1 & C2 & C3 --> R[Report]
+  end
+  subgraph V["Voting: the same question"]
+    direction LR
+    A[Advert] --> V1[Forbidden?] & V2[Forbidden?] & V3[Forbidden?]
+    V1 & V2 & V3 --> D[Count]
+  end
+  S ~~~ V
+```
+
+<div class="pseudo">
+
+Four people each reread one page, or three people reread the same one
+
+```pseudo
+sectioning: for each point to check, at the same time:
+                ask the model for THIS point only
+            gather the answers, and say which are missing
+
+voting:     ask the same question 3 times, at the same time
+            count the "yes" answers
+            above the threshold → yes; below → no
+```
+
+</div>
+
+| | Sectioning | Voting |
+|---|---|---|
+| The calls | one question each | all the same question |
+| What you gain | time, and attention on each point | confidence |
+| How to gather | put the answers side by side | count |
+| Example | the four points of a lease | is this advert discriminatory? |
+
+## Sectioning: sharing out the work
+
+```ts title="sectioning.ts"
+export type Model = (prompt: string) => Promise<string>;
+
+/** Runs the work on every item, but never more than `limit` at once. */
+export async function inParallel<T, R>(
+  items: readonly T[],
+  work: (item: T) => Promise<R>,
+  limit: number,
+): Promise<PromiseSettledResult<R>[]> {
+  const results = new Array<PromiseSettledResult<R>>(items.length);
+  const queue = items.entries(); // shared: each item is taken only once
+
+  async function worker() {
+    for (const [index, item] of queue) {
+      [results[index]] = await Promise.allSettled([work(item)]);
+    }
+  }
+  await Promise.all(Array.from({ length: limit }, worker));
+  return results; // in item order, not in order of arrival
+}
+
+export async function reviewLease(lease: string, checks: string[], ask: Model, limit = 4) {
+  const results = await inParallel(
+    checks,
+    (check) => ask(`Check ONE single point of this lease: ${check}\n<lease>${lease}</lease>`),
+    limit,
+  );
+  const report = checks.map((check, i) => {
+    const result = results[i]!;
+    return { check, answer: result.status === 'fulfilled' ? result.value : null };
+  });
+  return { report, complete: report.every(({ answer }) => answer !== null) };
+}
+```
+
+- **The limit** avoids launching 200 calls at once and going over the provider's quota.
+- **A missing answer shows.** If “service charges” fails, the report says so. An incomplete report presented as complete is worse than an error.
+- **Gathering is code.** Putting four answers side by side does not need a model.
+
+With calls of 3, 2, 6 and 3 seconds, the wait goes from 14 to 6 seconds: that of the slowest. The price does not go down. It even goes up a little, because the whole lease is sent four times.
+
+## Voting: asking the question several times
+
+```ts title="voting.ts"
+export type Verdict = 'yes' | 'no' | 'unsure';
+
+export async function vote(
+  question: string,
+  ask: Model,
+  { voters = 3, needed = 2 } = {},
+): Promise<Verdict> {
+  const answers = await Promise.allSettled(Array.from({ length: voters }, () => ask(question)));
+
+  let yes = 0;
+  let unknown = 0; // down, or unreadable answer: that is not a "no"
+  for (const answer of answers) {
+    const text = answer.status === 'fulfilled' ? answer.value.trim().toLowerCase() : '';
+    if (text === 'yes') yes++;
+    else if (text !== 'no') unknown++;
+  }
+
+  if (yes >= needed) return 'yes';
+  return yes + unknown >= needed ? 'unsure' : 'no';
+}
+```
+
+The `needed` threshold depends on the mistake you fear:
+
+- **Letting a forbidden advert through is serious**: a single “yes” out of three is enough to block it.
+- **Blocking a correct advert is a nuisance**: two or three “yes” answers are needed.
+
+## Does voting really help?
+
+In theory, yes. If each call is right 80 times out of 100, **and their mistakes are independent**, a majority of three is right 90 times out of 100, and a majority of five 94 times. This calculation goes back to Condorcet, in 1785.
+
+The condition is the problem. A 2025 study compared more than 350 models. On one of the question sets, when two models are both wrong, they give **the same wrong answer** 60 times out of 100. And the largest models have closely related mistakes, even when they come from different providers.
+
+A 2022 paper nevertheless shows a real gain on arithmetic problems: make the model reason several times, then keep the most frequent answer. So voting mostly corrects **chance**, not a wrong idea shared by all the calls.
+
+To make the votes more different, change the question rather than the number: one call looks for a forbidden criterion, another rereads the advert as a rejected applicant would. Then measure with <Ref id="evals" />.
+
+## Trade-offs
+
+- **Gained**: less waiting, or more confidence; short instructions; each point is corrected on its own.
+- **Paid**: more calls, so a higher price, and a quota reached sooner.
+- **The end depends on the slowest.** A <Ref id="timeout">time limit</Ref> per call stops one lost answer from blocking the whole report.
+
+## Common pitfalls
+
+- **Splitting what belongs together.** The notice period depends on the type of lease, written elsewhere. If each call only sees its own page, it gets it wrong. Give each one all the useful context.
+- **Nobody looks at contradictions.** One call says “furnished lease”, another “unfurnished lease”. Plan who decides: a rule, or a person (<Ref id="human-in-the-loop" />).
+- **Acting before the check has finished.** A check run at the same time as the answer must be able to stop it. Send nothing, and call no tool that changes anything, before its result.
+- **Losing the prompt cache.** At Anthropic, a cached text only becomes available when the first response starts. So four calls launched together pay for it four times. Launch the first, then the others as soon as its response starts.
+- **All writing to the same place.** Several calls that modify the same file overwrite each other. Let them return a result, and let a single piece of code write.

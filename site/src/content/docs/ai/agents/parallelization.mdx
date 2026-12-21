@@ -1,0 +1,179 @@
+---
+title: Parallelization (sectioning, voting)
+description: "Lancer plusieurs appels à un modèle en même temps : soit des parties différentes d'un même travail, soit la même question posée plusieurs fois, pour voter."
+aka: [Parallélisation, Fan-out, Exécution concurrente]
+tldr: "Quand plusieurs appels à un modèle ne dépendent pas les uns des autres, il n'y a aucune raison d'attendre le premier pour lancer le deuxième. Il existe deux usages très différents. Le **sectioning** partage le travail : chaque appel vérifie **un seul point**. On gagne du temps, et chaque consigne reste courte. Le **voting** pose **la même question** plusieurs fois et compte les réponses. On gagne en confiance, mais moins qu'on ne le croit : des modèles font souvent les mêmes erreurs. Dans les deux cas, on paie chaque appel, et on attend le plus lent."
+signals:
+  - "Une chaîne d'appels où l'étape 3 n'utilise jamais le résultat de l'étape 2"
+  - "Une seule consigne demande de vérifier dix choses, et le modèle en oublie"
+  - "La même question, posée deux fois, reçoit deux réponses différentes"
+useWhen:
+  - "Le travail se découpe d'avance en parties indépendantes"
+  - "Quelqu'un attend, et la durée totale compte"
+  - "Une réponse fausse coûte cher, et la question se tranche par oui ou par non : alors le vote"
+avoidWhen:
+  - "Une partie a besoin du résultat d'une autre : [[prompt-chaining]]"
+  - "On ne connaît pas les parties d'avance : [[orchestrator-workers]]"
+  - "Votre quota d'appels est déjà presque atteint"
+  - "Vous ne savez pas quoi faire si deux réponses se contredisent"
+contexts: [ai, backend]
+seenIn:
+  - where: Guide des agents d'Anthropic
+    how: "Il nomme les deux formes, *sectioning* et *voting*. Exemple : un modèle répond pendant qu'un autre vérifie que la demande est acceptable."
+  - where: Guide d'architecture d'Azure
+    how: "Plusieurs agents analysent la même action en bourse, chacun avec sa spécialité, puis leurs résultats sont réunis."
+  - where: LangGraph
+    how: "On relie plusieurs étapes au même départ : elles s'exécutent en même temps, puis une étape finale réunit les résultats."
+related:
+  - { id: prompt-chaining, rel: alternative, note: "quand chaque étape a besoin de la précédente" }
+  - { id: orchestrator-workers, rel: evolves-to, note: "un modèle décide des parties, au lieu d'une liste écrite d'avance" }
+  - { id: fan-out-fan-in, rel: specializes, note: "le même principe, pour n'importe quel travail" }
+  - { id: guardrails, rel: combined-with, note: "vérifier la demande pendant que la réponse se prépare" }
+  - { id: human-in-the-loop, rel: combined-with, note: "quand le vote est partagé, une personne tranche" }
+  - { id: cost-latency, rel: combined-with, note: "on paie plus d'appels pour attendre moins" }
+sources: [anthropic-effective-agents, azure-agent-patterns, aws-agentic-parallelization, langgraph-workflows, wang-2022-self-consistency, kim-2025-correlated-errors, condorcet-jury, anthropic-prompt-caching, openai-latency]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : relire un bail
+
+Une agence immobilière fait relire ses contrats de location par un modèle. La consigne dit : « Vérifie le dépôt de garantie, le préavis, les charges et les dates. »
+
+Le modèle répond en 14 secondes, et oublie les charges une fois sur cinq. L'équipe découpe donc en quatre appels, l'un après l'autre. Il n'oublie plus rien, mais il faut toujours 14 secondes. Pourtant, vérifier le préavis n'a pas besoin du dépôt de garantie.
+
+## L'idée : deux façons de lancer en même temps
+
+```mermaid
+flowchart TB
+  subgraph S["Sectioning : des questions différentes"]
+    direction LR
+    B[Bail] --> C1[Dépôt ?] & C2[Préavis ?] & C3[Charges ?]
+    C1 & C2 & C3 --> R[Rapport]
+  end
+  subgraph V["Voting : la même question"]
+    direction LR
+    A[Annonce] --> V1[Interdite ?] & V2[Interdite ?] & V3[Interdite ?]
+    V1 & V2 & V3 --> D[Compter]
+  end
+  S ~~~ V
+```
+
+<div class="pseudo">
+
+Quatre personnes relisent chacune une page, ou trois personnes relisent la même
+
+```pseudo
+sectioning : pour chaque point à vérifier, en même temps :
+                 demander au modèle CE point seulement
+             réunir les réponses, et dire lesquelles manquent
+
+voting :     poser 3 fois la même question, en même temps
+             compter les « oui »
+             au-dessus du seuil → oui ; en dessous → non
+```
+
+</div>
+
+| | Sectioning | Voting |
+|---|---|---|
+| Les appels | une question chacun | tous la même question |
+| Ce qu'on gagne | du temps, et de l'attention sur chaque point | de la confiance |
+| Comment réunir | mettre les réponses côte à côte | compter |
+| Exemple | les quatre points d'un bail | cette annonce est-elle discriminatoire ? |
+
+## Sectioning : partager le travail
+
+```ts title="sectioning.ts"
+export type Model = (prompt: string) => Promise<string>;
+
+/** Lance le travail sur tous les éléments, mais jamais plus de `limit` à la fois. */
+export async function inParallel<T, R>(
+  items: readonly T[],
+  work: (item: T) => Promise<R>,
+  limit: number,
+): Promise<PromiseSettledResult<R>[]> {
+  const results = new Array<PromiseSettledResult<R>>(items.length);
+  const queue = items.entries(); // partagée : chaque élément n'est pris qu'une fois
+
+  async function worker() {
+    for (const [index, item] of queue) {
+      [results[index]] = await Promise.allSettled([work(item)]);
+    }
+  }
+  await Promise.all(Array.from({ length: limit }, worker));
+  return results; // dans l'ordre des éléments, pas dans l'ordre d'arrivée
+}
+
+export async function reviewLease(lease: string, checks: string[], ask: Model, limit = 4) {
+  const results = await inParallel(
+    checks,
+    (check) => ask(`Vérifie UN seul point de ce bail : ${check}\n<bail>${lease}</bail>`),
+    limit,
+  );
+  const report = checks.map((check, i) => {
+    const result = results[i]!;
+    return { check, answer: result.status === 'fulfilled' ? result.value : null };
+  });
+  return { report, complete: report.every(({ answer }) => answer !== null) };
+}
+```
+
+- **La limite** évite de lancer 200 appels d'un coup et de dépasser le quota du fournisseur.
+- **Une réponse manquante se voit.** Si « charges » échoue, le rapport le dit. Un rapport incomplet présenté comme complet est pire qu'une erreur.
+- **Réunir, c'est du code.** Mettre quatre réponses côte à côte ne demande pas de modèle.
+
+Avec des appels de 3, 2, 6 et 3 secondes, l'attente passe de 14 à 6 secondes : celle du plus lent. Le prix, lui, ne baisse pas. Il monte même un peu, car le bail entier est envoyé quatre fois.
+
+## Voting : poser plusieurs fois la question
+
+```ts title="voting.ts"
+export type Verdict = 'yes' | 'no' | 'unsure';
+
+export async function vote(
+  question: string,
+  ask: Model,
+  { voters = 3, needed = 2 } = {},
+): Promise<Verdict> {
+  const answers = await Promise.allSettled(Array.from({ length: voters }, () => ask(question)));
+
+  let yes = 0;
+  let unknown = 0; // en panne, ou réponse illisible : ce n'est pas un « non »
+  for (const answer of answers) {
+    const text = answer.status === 'fulfilled' ? answer.value.trim().toLowerCase() : '';
+    if (text === 'yes') yes++;
+    else if (text !== 'no') unknown++;
+  }
+
+  if (yes >= needed) return 'yes';
+  return yes + unknown >= needed ? 'unsure' : 'no';
+}
+```
+
+Le seuil `needed` dépend de l'erreur que vous craignez :
+
+- **Laisser passer une annonce interdite est grave** : un seul « oui » sur trois suffit pour la bloquer.
+- **Bloquer une annonce correcte est gênant** : il faut deux ou trois « oui ».
+
+## Le vote aide-t-il vraiment ?
+
+En théorie, oui. Si chaque appel a raison 80 fois sur 100, **et que leurs erreurs sont indépendantes**, la majorité de trois a raison 90 fois sur 100, et celle de cinq 94 fois. Ce calcul date de Condorcet, en 1785.
+
+La condition est le problème. Une étude de 2025 a comparé plus de 350 modèles. Sur l'un des jeux de questions, quand deux modèles se trompent tous les deux, ils donnent **la même mauvaise réponse** 60 fois sur 100. Et les plus grands modèles ont des erreurs très liées entre elles, même s'ils viennent de fournisseurs différents.
+
+Un article de 2022 montre pourtant un vrai gain sur des problèmes de calcul : faire raisonner le modèle plusieurs fois, puis garder la réponse la plus fréquente. Le vote corrige donc surtout le **hasard**, pas une idée fausse que tous les appels partagent.
+
+Pour que les votes soient plus différents, changez la question plutôt que le nombre : un appel cherche un critère interdit, un autre relit l'annonce comme un candidat refusé. Puis mesurez avec <Ref id="evals" />.
+
+## Compromis
+
+- **Gagné** : moins d'attente, ou plus de confiance ; des consignes courtes ; chaque point se corrige seul.
+- **Payé** : plus d'appels, donc un prix plus élevé, et un quota atteint plus vite.
+- **La fin dépend du plus lent.** Un <Ref id="timeout">délai maximal</Ref> par appel évite qu'une réponse perdue bloque tout le rapport.
+
+## Pièges courants
+
+- **Découper ce qui se tient.** Le préavis dépend du type de bail, écrit ailleurs. Si chaque appel ne voit que sa page, il se trompe. Donnez tout le contexte utile à chacun.
+- **Personne ne regarde les contradictions.** Un appel dit « bail meublé », un autre « bail vide ». Prévoyez qui tranche : une règle, ou une personne (<Ref id="human-in-the-loop" />).
+- **Agir avant la fin du contrôle.** Un contrôle lancé en même temps que la réponse doit pouvoir l'arrêter. N'envoyez rien, et n'appelez aucun outil qui modifie, avant son résultat.
+- **Perdre le cache de prompt.** Chez Anthropic, un texte mis en cache n'est disponible qu'au début de la première réponse. Quatre appels lancés ensemble le paient donc quatre fois. Lancez le premier, puis les autres dès que sa réponse commence.
+- **Écrire tous au même endroit.** Plusieurs appels qui modifient le même fichier s'effacent entre eux. Qu'ils rendent un résultat, et qu'un seul code écrive.

@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 139 / 275 | `██████████░░░░░░░░░░` 51 % |
-| **Terminées (FR + EN, relues)** | 44 / 275 | `███░░░░░░░░░░░░░░░░░` 16 % |
+| **Écrites en français** | 140 / 275 | `██████████░░░░░░░░░░` 51 % |
+| **Terminées (FR + EN, relues)** | 45 / 275 | `███░░░░░░░░░░░░░░░░░` 16 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -18,7 +18,7 @@
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 44 | 47 | 10 |
 | 4 · Interface et UX | 41 | 40 | 0 | 1 |
-| 5 · Applications IA | 21 | 7 | 0 | 14 |
+| 5 · Applications IA | 21 | 6 | 0 | 15 |
 | 6 · Décider et documenter | 6 | 2 | 1 | 3 |
 
 ## À traduire et à relire (95)
@@ -67,10 +67,10 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Service Layer](../site/src/content/docs/patterns/enterprise/service-layer.mdx) · cité par 9
 - [ ] [Factory Method](../site/src/content/docs/patterns/gof-creational/factory-method.mdx) · cité par 9
 - [ ] [CQRS](../site/src/content/docs/system/data/cqrs.mdx) · cité par 9
+- [ ] [Timeout](../site/src/content/docs/system/resilience/timeout.mdx) · cité par 9
 - [ ] [Architecture Characteristics](../site/src/content/docs/fundamentals/qualities/architecture-characteristics.mdx) · cité par 8
 - [ ] [Saga](../site/src/content/docs/system/data/saga.mdx) · cité par 8
 - [ ] [Retry (backoff & jitter)](../site/src/content/docs/system/resilience/retry.mdx) · cité par 8
-- [ ] [Timeout](../site/src/content/docs/system/resilience/timeout.mdx) · cité par 8
 - [ ] [Composition over Inheritance](../site/src/content/docs/fundamentals/principles/composition-over-inheritance.mdx) · cité par 7
 - [ ] [Observer](../site/src/content/docs/patterns/gof-behavioral/observer.mdx) · cité par 7
 - [ ] [Package by Feature vs by Layer](../site/src/content/docs/app/organization/package-by-feature.mdx) · cité par 6
@@ -135,7 +135,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (136)
+## À écrire (135)
 
 ### Essentiel (22)
 
@@ -162,7 +162,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Gestalt Principles · Interface et UX › Lois et perception · cité par 0
 - [ ] Jakob's Law · Interface et UX › Lois et perception · cité par 0
 
-### Courant (80)
+### Courant (79)
 
 - [ ] Sealed Interfaces · Code › Idiomes Java · cité par 4
 - [ ] Model Routing · Applications IA › Architecture d'une app LLM · cité par 3
@@ -171,6 +171,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Event-Carried State Transfer · Système › Données · cité par 3
 - [ ] Zero Trust · Système › Sécurité · cité par 3
 - [ ] Evaluator-Optimizer · Applications IA › Workflows et agents · cité par 2
+- [ ] Orchestrator-Workers · Applications IA › Workflows et agents · cité par 2
 - [ ] Prompt & Semantic Caching · Applications IA › Architecture d'une app LLM · cité par 2
 - [ ] Money · Code › Enterprise (PoEAA) · cité par 2
 - [ ] Fluent Interface · Code › Modernes et transverses · cité par 2
@@ -185,11 +186,10 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Fallback · Système › Résilience · cité par 2
 - [ ] Pipes & Filters · Système › Styles d'architecture système · cité par 2
 - [ ] Service-Based Architecture · Système › Styles d'architecture système · cité par 2
-- [ ] Orchestrator-Workers · Applications IA › Workflows et agents · cité par 1
-- [ ] Parallelization (sectioning, voting) · Applications IA › Workflows et agents · cité par 1
 - [ ] Long-Running LLM Jobs · Applications IA › Architecture d'une app LLM · cité par 1
 - [ ] Streaming Responses · Applications IA › Architecture d'une app LLM · cité par 1
 - [ ] Clone to Satisfy the Borrow Checker · Code › Anti-patterns · cité par 1
+- [ ] Fan-out / Fan-in · Code › Concurrence · cité par 1
 - [ ] Enum Singleton · Code › Idiomes Java · cité par 1
 - [ ] Optional · Code › Idiomes Java · cité par 1
 - [ ] Global Object · Code › Idiomes Python · cité par 1
@@ -211,7 +211,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Golden Hammer · Code › Anti-patterns · cité par 0
 - [ ] Actor Model · Code › Concurrence · cité par 0
 - [ ] Backpressure · Code › Concurrence · cité par 0
-- [ ] Fan-out / Fan-in · Code › Concurrence · cité par 0
 - [ ] Gateway · Code › Enterprise (PoEAA) · cité par 0
 - [ ] Sentinel Object · Code › Idiomes Python · cité par 0
 - [ ] Use Borrowed Types for Arguments · Code › Idiomes Rust · cité par 0
@@ -285,9 +284,10 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (44)
+## Terminées (45)
 
 - [x] [Autonomous Agents](../site/src/content/docs/ai/agents/agents.mdx)
+- [x] [Parallelization (sectioning, voting)](../site/src/content/docs/ai/agents/parallelization.mdx)
 - [x] [Prompt Chaining](../site/src/content/docs/ai/agents/prompt-chaining.mdx)
 - [x] [Routing Workflow](../site/src/content/docs/ai/agents/routing-workflow.mdx)
 - [x] [Tool Use & MCP](../site/src/content/docs/ai/agents/tool-use-mcp.mdx)

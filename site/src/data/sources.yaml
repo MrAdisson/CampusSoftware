@@ -4209,3 +4209,25 @@ semantic-router:
   author: Aurelio AI
   url: https://github.com/aurelio-labs/semantic-router
   type: doc
+aws-agentic-parallelization:
+  title: "Workflow for parallelization (Agentic AI patterns and workflows on AWS)"
+  author: Amazon Web Services
+  url: https://docs.aws.amazon.com/prescriptive-guidance/latest/agentic-ai-patterns/workflow-for-parallelization.html
+  type: doc
+wang-2022-self-consistency:
+  title: "Self-Consistency Improves Chain of Thought Reasoning in Language Models"
+  author: Xuezhi Wang et al.
+  year: 2022
+  url: https://arxiv.org/abs/2203.11171
+  type: article
+kim-2025-correlated-errors:
+  title: "Correlated Errors in Large Language Models"
+  author: Elliot Kim, Avi Garg, Kenny Peng, Nikhil Garg
+  year: 2025
+  url: https://arxiv.org/abs/2506.07962
+  type: article
+condorcet-jury:
+  title: "Condorcet's jury theorem"
+  author: Wikipedia
+  url: https://en.wikipedia.org/wiki/Condorcet%27s_jury_theorem
+  type: article

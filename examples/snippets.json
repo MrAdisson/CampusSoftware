@@ -912,6 +912,19 @@
       "lang": "python",
       "title": "routing.py",
       "to": "python/snippets/routing_workflow/routing.py"
+    },
+    {
+      "fiche": "ai/agents/parallelization",
+      "lang": "ts",
+      "title": "sectioning.ts",
+      "to": "ts/src/snippets/parallelization/sectioning.ts"
+    },
+    {
+      "fiche": "ai/agents/parallelization",
+      "lang": "ts",
+      "title": "voting.ts",
+      "to": "ts/src/snippets/parallelization/voting.ts",
+      "prepend": "import type { Model } from './sectioning';"
     }
   ]
 }
