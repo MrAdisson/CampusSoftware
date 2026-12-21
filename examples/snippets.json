@@ -835,6 +835,19 @@
       "lang": "python",
       "title": "answer_checks.py",
       "to": "python/snippets/guardrails/answer_checks.py"
+    },
+    {
+      "fiche": "ai/rag/rag",
+      "lang": "ts",
+      "title": "vector-index.ts",
+      "to": "ts/src/snippets/rag/vector-index.ts"
+    },
+    {
+      "fiche": "ai/rag/rag",
+      "lang": "ts",
+      "title": "answer-from-docs.ts",
+      "to": "ts/src/snippets/rag/answer-from-docs.ts",
+      "prepend": "import type { Index, Passage } from \"./vector-index\";"
     }
   ]
 }

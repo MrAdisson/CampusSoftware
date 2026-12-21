@@ -3825,3 +3825,58 @@ ars-air-canada:
   year: 2024
   url: https://arstechnica.com/tech-policy/2024/02/air-canada-must-honor-refund-policy-invented-by-airlines-chatbot/
   type: article
+rag-paper:
+  title: Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks
+  author: Patrick Lewis et al.
+  year: 2020
+  url: https://arxiv.org/abs/2005.11401
+  type: article
+  origin: true
+openai-llm-accuracy:
+  title: Optimizing LLM Accuracy (OpenAI)
+  author: OpenAI
+  url: https://developers.openai.com/api/docs/guides/optimizing-llm-accuracy
+  type: doc
+azure-rag-guide:
+  title: Design and Develop a RAG Solution on Azure
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/rag/rag-solution-design-and-evaluation-guide
+  type: doc
+azure-rag-evaluation:
+  title: "Develop a RAG Solution on Azure: Large Language Model End-to-End Evaluation Phase"
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/rag/rag-llm-evaluation-phase
+  type: doc
+azure-rag-multitenant:
+  title: Design a Secure Multitenant RAG Inferencing Solution
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/secure-multitenant-rag
+  type: doc
+anthropic-contextual-retrieval:
+  title: Contextual Retrieval in AI Systems
+  author: Anthropic
+  year: 2024
+  url: https://www.anthropic.com/engineering/contextual-retrieval
+  type: article
+lost-in-the-middle:
+  title: "Lost in the Middle: How Language Models Use Long Contexts"
+  author: Nelson F. Liu et al.
+  year: 2023
+  url: https://arxiv.org/abs/2307.03172
+  type: article
+owasp-vector-weaknesses:
+  title: "LLM08:2025 Vector and Embedding Weaknesses"
+  author: OWASP
+  year: 2025
+  url: https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/
+  type: doc
+gemini-notebook:
+  title: Learn about Gemini Notebook
+  author: Google
+  url: https://support.google.com/notebooklm/answer/16164461
+  type: doc
+openai-file-search:
+  title: File search (OpenAI)
+  author: OpenAI
+  url: https://developers.openai.com/api/docs/guides/tools-file-search
+  type: doc

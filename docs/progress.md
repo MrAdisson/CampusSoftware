@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 130 / 275 | `█████████░░░░░░░░░░░` 47 % |
-| **Terminées (FR + EN, relues)** | 35 / 275 | `███░░░░░░░░░░░░░░░░░` 13 % |
+| **Écrites en français** | 131 / 275 | `██████████░░░░░░░░░░` 48 % |
+| **Terminées (FR + EN, relues)** | 36 / 275 | `███░░░░░░░░░░░░░░░░░` 13 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -18,7 +18,7 @@
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 44 | 47 | 10 |
 | 4 · Interface et UX | 41 | 40 | 0 | 1 |
-| 5 · Applications IA | 21 | 16 | 0 | 5 |
+| 5 · Applications IA | 21 | 15 | 0 | 6 |
 | 6 · Décider et documenter | 6 | 2 | 1 | 3 |
 
 ## À traduire et à relire (95)
@@ -135,18 +135,17 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (145)
+## À écrire (144)
 
-### Essentiel (27)
+### Essentiel (26)
 
 - [ ] LLM Observability · Applications IA › Architecture d'une app LLM · cité par 3
-- [ ] Retrieval-Augmented Generation · Applications IA › RAG et connaissance · cité par 1
+- [ ] Chunking & Indexing · Applications IA › RAG et connaissance · cité par 1
 - [ ] Dataclasses · Code › Idiomes Python · cité par 1
 - [ ] Rate Limiting & Throttling · Système › Résilience · cité par 1
 - [ ] Nielsen's 10 Usability Heuristics · Interface et UX › Heuristiques et principes · cité par 1
 - [ ] Cost & Latency Management · Applications IA › Architecture d'une app LLM · cité par 0
 - [ ] LLM Gateway · Applications IA › Architecture d'une app LLM · cité par 0
-- [ ] Chunking & Indexing · Applications IA › RAG et connaissance · cité par 0
 - [ ] Futures, Promises & async/await · Code › Concurrence · cité par 0
 - [ ] Producer-Consumer · Code › Concurrence · cité par 0
 - [ ] Thread Pool · Code › Concurrence · cité par 0
@@ -191,6 +190,9 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Based Architecture · Système › Styles d'architecture système · cité par 2
 - [ ] Orchestrator-Workers · Applications IA › Workflows et agents · cité par 1
 - [ ] Parallelization (sectioning, voting) · Applications IA › Workflows et agents · cité par 1
+- [ ] Prompt & Semantic Caching · Applications IA › Architecture d'une app LLM · cité par 1
+- [ ] Hybrid Search · Applications IA › RAG et connaissance · cité par 1
+- [ ] Reranking · Applications IA › RAG et connaissance · cité par 1
 - [ ] Clone to Satisfy the Borrow Checker · Code › Anti-patterns · cité par 1
 - [ ] Enum Singleton · Code › Idiomes Java · cité par 1
 - [ ] Optional · Code › Idiomes Java · cité par 1
@@ -211,10 +213,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Optimistic UI · Interface et UX › Patterns d'interaction · cité par 1
 - [ ] Long-Running LLM Jobs · Applications IA › Architecture d'une app LLM · cité par 0
 - [ ] Model Routing · Applications IA › Architecture d'une app LLM · cité par 0
-- [ ] Prompt & Semantic Caching · Applications IA › Architecture d'une app LLM · cité par 0
 - [ ] Streaming Responses · Applications IA › Architecture d'une app LLM · cité par 0
-- [ ] Hybrid Search · Applications IA › RAG et connaissance · cité par 0
-- [ ] Reranking · Applications IA › RAG et connaissance · cité par 0
 - [ ] Architecture Review Checklist · Décider et documenter › Méthode · cité par 0
 - [ ] Golden Hammer · Code › Anti-patterns · cité par 0
 - [ ] Actor Model · Code › Concurrence · cité par 0
@@ -294,13 +293,14 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (35)
+## Terminées (36)
 
 - [x] [Autonomous Agents](../site/src/content/docs/ai/agents/agents.mdx)
 - [x] [Prompt Chaining](../site/src/content/docs/ai/agents/prompt-chaining.mdx)
 - [x] [Tool Use & MCP](../site/src/content/docs/ai/agents/tool-use-mcp.mdx)
 - [x] [Evals (offline & online)](../site/src/content/docs/ai/quality/evals.mdx)
 - [x] [Guardrails](../site/src/content/docs/ai/quality/guardrails.mdx)
+- [x] [Retrieval-Augmented Generation](../site/src/content/docs/ai/rag/rag.mdx)
 - [x] [Architecture Decision Record (ADR)](../site/src/content/docs/decide/method/adr.mdx)
 - [x] [C4 Model](../site/src/content/docs/decide/method/c4-model.mdx)
 - [x] [Trade-off Analysis](../site/src/content/docs/decide/method/tradeoff-analysis.mdx)
