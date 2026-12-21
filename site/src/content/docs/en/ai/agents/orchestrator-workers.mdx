@@ -1,0 +1,201 @@
+---
+title: Orchestrator-Workers
+description: "A model reads the request, decides on the subtasks by itself, hands them to other calls, then brings their results together."
+aka: [Lead agent and subagents, Multi-agent system]
+tldr: "For some requests, the list of steps cannot be written in advance: it changes every time. So the splitting is handed to a model, the **orchestrator**. It reads the request, writes the subtasks, and gives them to **workers**, other calls that each work on their own side. Then it brings the results together. A worker **only sees what is written for it**: if the subtask is vague, it goes wrong or redoes someone else's work. This is powerful for searching in many places, but expensive: always set a maximum number of tasks."
+signals:
+  - "The number of steps changes from one request to the next, and your code cannot predict it"
+  - "A single agent reads so many documents that it forgets the beginning"
+  - "A model searches for ten things one after the other, although they are independent"
+useWhen:
+  - "The subtasks depend on the request, and are independent of each other"
+  - "A lot must be read, to keep a little: research, a comparison"
+  - "The result is worth the price of many calls"
+avoidWhen:
+  - "You know the subtasks in advance: [[parallelization]], simpler and cheaper"
+  - "Each subtask influences the others, like writing the parts of one program: keep a single thread"
+  - "A simple request: one call is enough"
+seenIn:
+  - where: Claude's Research feature
+    how: "A main agent prepares a plan, creates agents that search in parallel, then decides whether to search more."
+  - where: Claude Code
+    how: "It hands a search to a *subagent*, which reads the files in its own context and only returns a summary."
+  - where: LangGraph
+    how: "A function, `Send`, creates as many workers as the orchestrator has written subtasks."
+notes:
+  parallelization: "the list of parts is written in advance, in the code"
+  agents: "each worker can be an agent, with its own tools"
+  routing-workflow: "one process chosen, instead of several tasks created"
+  orchestration-vs-choreography: "there, one service drives other services following a plan written by you"
+  llm-observability: "without a trace, there is no way to know which worker went wrong"
+  cost-latency: "many calls per request: set a budget"
+translationOf: "d5315c6a534e"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## The typical case: a tailor-made trip
+
+An agency prepares trips on request. Two messages arrive:
+
+- “Ten days in Portugal with a baby and my mother, who has trouble walking.”
+- “Three days of hiking in the Dolomites, without a car.”
+
+For the first one, you need to look for hotels with a lift, a paediatrician near each stop, short journeys. For the second: mountain huts, buses, the weather. No list written in advance fits both. The request has to be read to know **what** to look for.
+
+## The idea: one shares out, several search
+
+```mermaid
+flowchart LR
+  D[Request] --> O[Orchestrator:<br/>writes the tasks]
+  O --> W1[Worker 1]
+  O --> W2[Worker 2]
+  O --> W3[Worker …]
+  W1 & W2 & W3 --> S{Enough<br/>to go on?}
+  S -->|no| O
+  S -->|yes| R[Answer]
+```
+
+<div class="pseudo">
+
+Like a project manager: they share out the work, they don't do it all
+
+```pseudo
+repeat, at most 2 times:
+    tasks = ask the orchestrator, with what is already known
+    if there are no more tasks → leave the loop
+    at the same time: give each task to a worker
+
+ask the orchestrator to write the answer,
+    with the results AND the list of what is missing
+```
+
+</div>
+
+| | Who writes the list of tasks? | When? |
+|---|---|---|
+| <Ref id="parallelization" /> | you, in the code | beforehand |
+| **Orchestrator-Workers** | a model | when reading the request |
+| <Ref id="agents">A single agent</Ref> | a model, one step at a time | along the way |
+
+## The code
+
+Your code keeps the limits: how many rounds, how many tasks, how much time.
+
+```java title="TripPlanner.java"
+public final class TripPlanner {
+    /** A worker sees nothing else: all it needs to know is written here. */
+    public record Task(String goal, String expected, String outOfScope) {}
+
+    /** Empty: the worker failed, was too slow, or was never started. */
+    public record Finding(Task task, Optional<String> text) {}
+
+    public interface Orchestrator {
+        /** Returns an empty list when it knows enough. */
+        List<Task> plan(String request, List<Finding> soFar);
+
+        String write(String request, List<Finding> findings);
+    }
+
+    public interface Worker {
+        String run(Task task) throws Exception;
+    }
+
+    private final Orchestrator orchestrator;
+    private final Worker worker;
+    private final int maxRounds;
+    private final int maxTasks;
+    private final Duration timeLimit; // for a whole round
+
+    public TripPlanner(
+            Orchestrator orchestrator, Worker worker,
+            int maxRounds, int maxTasks, Duration timeLimit) {
+        this.orchestrator = orchestrator;
+        this.worker = worker;
+        this.maxRounds = maxRounds;
+        this.maxTasks = maxTasks;
+        this.timeLimit = timeLimit;
+    }
+
+    public String prepare(String request) throws InterruptedException {
+        List<Finding> findings = new ArrayList<>();
+        int left = maxTasks;
+
+        for (int round = 0; round < maxRounds && left > 0; round++) {
+            List<Task> tasks = orchestrator.plan(request, List.copyOf(findings));
+            if (tasks.isEmpty()) break;
+
+            int allowed = Math.min(left, tasks.size());
+            left -= allowed;
+            findings.addAll(runAll(tasks.subList(0, allowed)));
+            for (Task dropped : tasks.subList(allowed, tasks.size()))
+                findings.add(new Finding(dropped, Optional.empty())); // to be said, not hidden
+        }
+        return orchestrator.write(request, List.copyOf(findings));
+    }
+
+    private List<Finding> runAll(List<Task> tasks) throws InterruptedException {
+        List<Callable<String>> calls = new ArrayList<>();
+        for (Task task : tasks) calls.add(() -> worker.run(task));
+
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            // Calls still running when the time is up are cancelled
+            var answers = executor.invokeAll(calls, timeLimit.toMillis(), TimeUnit.MILLISECONDS);
+            List<Finding> findings = new ArrayList<>();
+            for (int i = 0; i < tasks.size(); i++) {
+                Future<String> answer = answers.get(i);
+                boolean ok = answer.state() == Future.State.SUCCESS;
+                findings.add(new Finding(
+                        tasks.get(i), ok ? Optional.of(answer.resultNow()) : Optional.empty()));
+            }
+            return findings;
+        }
+    }
+}
+```
+
+One worker going down does not make the trip fail. But the final answer **knows what is missing**, and can say it: “I could not check the lifts in Porto.”
+
+## Writing a good subtask
+
+This is where it is all decided. Anthropic reports that short instructions, such as “research the semiconductor shortage”, led agents to do the same search twice. Each task must contain four things:
+
+| | Vague | Clear |
+|---|---|---|
+| The goal | “Find hotels” | “Find 3 hotels in Porto, with a lift and a cot” |
+| The expected result | nothing | “Name, price, and the page that proves there is a lift” |
+| Where to look | nothing | “The hotels' own sites, not forums” |
+| What not to do | nothing | “Not transport: someone else is on it” |
+
+## What does it bring, what does it cost?
+
+Anthropic's figures, published in June 2025 for its research feature:
+
+- the system with several agents did **90% better** than a single agent, on its own research tests;
+- it used about **15 times more tokens** than a conversation, against 4 times for a single agent.
+
+Its first attempts launched up to 50 agents for a simple question. So the team wrote rules into the instructions: a single agent for a simple fact, two to four for a comparison. And it warns: when all the agents must share the same context, this is not a good choice.
+
+## Searching, yes; writing together, careful
+
+Cognition, the company behind the coding agent Devin, published an article the same year with a clear title: “Don't Build Multi-Agents”. Its example: two workers build a small game. One draws the background, the other the bird. Each made decisions without saying so, and the two styles do not go together.
+
+The two articles are less opposed than they look:
+
+- **Reading shares out well.** Three different searches do not get in each other's way.
+- **Deciding shares out badly.** Writing a text, a program or a schedule needs a single style and a single plan.
+
+Hence a simple rule: **several to search, only one to write**. That is what the code above does.
+
+## Trade-offs
+
+- **Gained**: the plan adapts to each request; the searches move forward at the same time; each worker has its own context, so more room to read.
+- **Paid**: many more calls, and a result that changes from one time to the next, so harder to test.
+- **Harder to understand when something goes wrong**: the plan, a task or the synthesis? A trace of every call is needed: see <Ref id="llm-observability" />.
+
+## Common pitfalls
+
+- **No limit.** An orchestrator can create tasks endlessly. Limits go in the code, not only in the instructions.
+- **Adding it because it is impressive.** A 2025 study notes that, on well-known tests, the gain of systems with several agents is often minimal. Measure a single agent first.
+- **Taking the workers' word for it.** Ask for proof with each result: a link, a quote. The orchestrator has not seen the page.
+- **Passing everything through the orchestrator.** A long document copied from call to call loses details. The worker saves it, and only returns a link and a summary.
+- **Forgetting rights.** A worker does not need to be able to book or pay. Give it reading tools, and keep the action for the end, with a person if it matters: see <Ref id="human-in-the-loop" />.

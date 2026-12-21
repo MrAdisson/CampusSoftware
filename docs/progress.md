@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 140 / 275 | `██████████░░░░░░░░░░` 51 % |
-| **Terminées (FR + EN, relues)** | 45 / 275 | `███░░░░░░░░░░░░░░░░░` 16 % |
+| **Écrites en français** | 141 / 275 | `██████████░░░░░░░░░░` 51 % |
+| **Terminées (FR + EN, relues)** | 46 / 275 | `███░░░░░░░░░░░░░░░░░` 17 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -18,7 +18,7 @@
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 44 | 47 | 10 |
 | 4 · Interface et UX | 41 | 40 | 0 | 1 |
-| 5 · Applications IA | 21 | 6 | 0 | 15 |
+| 5 · Applications IA | 21 | 5 | 0 | 16 |
 | 6 · Décider et documenter | 6 | 2 | 1 | 3 |
 
 ## À traduire et à relire (95)
@@ -135,7 +135,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (135)
+## À écrire (134)
 
 ### Essentiel (22)
 
@@ -162,7 +162,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Gestalt Principles · Interface et UX › Lois et perception · cité par 0
 - [ ] Jakob's Law · Interface et UX › Lois et perception · cité par 0
 
-### Courant (79)
+### Courant (78)
 
 - [ ] Sealed Interfaces · Code › Idiomes Java · cité par 4
 - [ ] Model Routing · Applications IA › Architecture d'une app LLM · cité par 3
@@ -171,7 +171,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Event-Carried State Transfer · Système › Données · cité par 3
 - [ ] Zero Trust · Système › Sécurité · cité par 3
 - [ ] Evaluator-Optimizer · Applications IA › Workflows et agents · cité par 2
-- [ ] Orchestrator-Workers · Applications IA › Workflows et agents · cité par 2
 - [ ] Prompt & Semantic Caching · Applications IA › Architecture d'une app LLM · cité par 2
 - [ ] Money · Code › Enterprise (PoEAA) · cité par 2
 - [ ] Fluent Interface · Code › Modernes et transverses · cité par 2
@@ -284,9 +283,10 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (45)
+## Terminées (46)
 
 - [x] [Autonomous Agents](../site/src/content/docs/ai/agents/agents.mdx)
+- [x] [Orchestrator-Workers](../site/src/content/docs/ai/agents/orchestrator-workers.mdx)
 - [x] [Parallelization (sectioning, voting)](../site/src/content/docs/ai/agents/parallelization.mdx)
 - [x] [Prompt Chaining](../site/src/content/docs/ai/agents/prompt-chaining.mdx)
 - [x] [Routing Workflow](../site/src/content/docs/ai/agents/routing-workflow.mdx)

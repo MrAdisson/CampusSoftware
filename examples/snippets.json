@@ -925,6 +925,13 @@
       "title": "voting.ts",
       "to": "ts/src/snippets/parallelization/voting.ts",
       "prepend": "import type { Model } from './sectioning';"
+    },
+    {
+      "fiche": "ai/agents/orchestrator-workers",
+      "lang": "java",
+      "title": "TripPlanner.java",
+      "to": "java/core/src/main/java/snippets/orchestrator_workers/TripPlanner.java",
+      "prepend": "package snippets.orchestrator_workers;\n\nimport java.time.Duration;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Optional;\nimport java.util.concurrent.Callable;\nimport java.util.concurrent.Executors;\nimport java.util.concurrent.Future;\nimport java.util.concurrent.TimeUnit;"
     }
   ]
 }

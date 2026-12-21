@@ -1,0 +1,202 @@
+---
+title: Orchestrator-Workers
+description: "Un modèle lit la demande, décide lui-même des sous-tâches, les confie à d'autres appels, puis réunit leurs résultats."
+aka: [Orchestrateur et exécutants, Lead agent et subagents, Système multi-agents]
+tldr: "Pour certaines demandes, on ne peut pas écrire la liste des étapes d'avance : elle change à chaque fois. On confie alors ce découpage à un modèle, l'**orchestrator**. Il lit la demande, écrit les sous-tâches, et les donne à des **workers**, d'autres appels qui travaillent chacun de leur côté. Puis il réunit les résultats. Un worker **ne voit que ce qu'on lui écrit** : si la sous-tâche est vague, il se trompe ou refait le travail d'un autre. C'est puissant pour chercher dans beaucoup d'endroits, mais cher : fixez toujours un nombre maximal de tâches."
+signals:
+  - "Le nombre d'étapes change d'une demande à l'autre, et votre code ne peut pas le prévoir"
+  - "Un seul agent lit tant de documents qu'il oublie le début"
+  - "Un modèle cherche dix choses l'une après l'autre, alors qu'elles sont indépendantes"
+useWhen:
+  - "Les sous-tâches dépendent de la demande, et sont indépendantes entre elles"
+  - "Il faut lire beaucoup, pour en garder peu : une recherche, une comparaison"
+  - "Le résultat vaut le prix de nombreux appels"
+avoidWhen:
+  - "Vous connaissez les sous-tâches d'avance : [[parallelization]], plus simple et moins cher"
+  - "Chaque sous-tâche influence les autres, comme écrire les parties d'un même programme : gardez un seul fil"
+  - "Une demande simple : un seul appel suffit"
+contexts: [ai, backend]
+seenIn:
+  - where: Fonction Research de Claude
+    how: "Un agent principal prépare un plan, crée des agents qui cherchent en parallèle, puis décide s'il faut chercher encore."
+  - where: Claude Code
+    how: "Il confie une recherche à un *subagent*, qui lit les fichiers dans son propre contexte et ne rend qu'un résumé."
+  - where: LangGraph
+    how: "Une fonction, `Send`, crée autant de workers que l'orchestrator a écrit de sous-tâches."
+related:
+  - { id: parallelization, rel: alternative, note: "la liste des parties est écrite d'avance, dans le code" }
+  - { id: agents, rel: combined-with, note: "chaque worker peut être un agent, avec ses propres outils" }
+  - { id: routing-workflow, rel: alternative, note: "un seul traitement choisi, au lieu de plusieurs tâches créées" }
+  - { id: orchestration-vs-choreography, rel: confused-with, note: "là, un service pilote d'autres services selon un plan écrit par vous" }
+  - { id: llm-observability, rel: combined-with, note: "sans trace, impossible de savoir quel worker s'est trompé" }
+  - { id: cost-latency, rel: combined-with, note: "beaucoup d'appels par demande : fixer un budget" }
+sources: [anthropic-multi-agent, anthropic-effective-agents, cognition-dont-build-multi-agents, cemri-2025-mast, langgraph-workflows, aws-agentic-orchestration, claude-code-subagents, azure-agent-patterns]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : un voyage sur mesure
+
+Une agence prépare des voyages à la demande. Deux messages arrivent :
+
+- « Dix jours au Portugal avec un bébé et ma mère, qui marche mal. »
+- « Trois jours de randonnée dans les Dolomites, sans voiture. »
+
+Pour le premier, il faut chercher des hôtels avec ascenseur, un pédiatre près de chaque étape, des trajets courts. Pour le second : des refuges, des bus, la météo. Aucune liste écrite d'avance ne convient aux deux. Il faut lire la demande pour savoir **quoi** chercher.
+
+## L'idée : un qui répartit, plusieurs qui cherchent
+
+```mermaid
+flowchart LR
+  D[Demande] --> O[Orchestrator :<br/>écrit les tâches]
+  O --> W1[Worker 1]
+  O --> W2[Worker 2]
+  O --> W3[Worker …]
+  W1 & W2 & W3 --> S{Assez<br/>d'éléments ?}
+  S -->|non| O
+  S -->|oui| R[Réponse]
+```
+
+<div class="pseudo">
+
+Comme une cheffe de projet : elle répartit, elle ne fait pas tout
+
+```pseudo
+répéter, au plus 2 fois :
+    tâches = demander à l'orchestrator, avec ce qu'on sait déjà
+    s'il n'y a plus de tâche → sortir
+    en même temps : donner chaque tâche à un worker
+
+demander à l'orchestrator d'écrire la réponse,
+    avec les résultats ET la liste de ce qui manque
+```
+
+</div>
+
+| | Qui écrit la liste des tâches ? | Quand ? |
+|---|---|---|
+| <Ref id="parallelization" /> | vous, dans le code | avant |
+| **Orchestrator-Workers** | un modèle | en lisant la demande |
+| <Ref id="agents">Agent seul</Ref> | un modèle, une étape à la fois | en avançant |
+
+## Le code
+
+Votre code garde les limites : combien de tours, combien de tâches, combien de temps.
+
+```java title="TripPlanner.java"
+public final class TripPlanner {
+    /** Un worker ne voit rien d'autre : tout ce qu'il doit savoir est écrit ici. */
+    public record Task(String goal, String expected, String outOfScope) {}
+
+    /** Vide : le worker a échoué, a été trop lent, ou n'a pas été lancé. */
+    public record Finding(Task task, Optional<String> text) {}
+
+    public interface Orchestrator {
+        /** Rend une liste vide quand il en sait assez. */
+        List<Task> plan(String request, List<Finding> soFar);
+
+        String write(String request, List<Finding> findings);
+    }
+
+    public interface Worker {
+        String run(Task task) throws Exception;
+    }
+
+    private final Orchestrator orchestrator;
+    private final Worker worker;
+    private final int maxRounds;
+    private final int maxTasks;
+    private final Duration timeLimit; // pour un tour entier
+
+    public TripPlanner(
+            Orchestrator orchestrator, Worker worker,
+            int maxRounds, int maxTasks, Duration timeLimit) {
+        this.orchestrator = orchestrator;
+        this.worker = worker;
+        this.maxRounds = maxRounds;
+        this.maxTasks = maxTasks;
+        this.timeLimit = timeLimit;
+    }
+
+    public String prepare(String request) throws InterruptedException {
+        List<Finding> findings = new ArrayList<>();
+        int left = maxTasks;
+
+        for (int round = 0; round < maxRounds && left > 0; round++) {
+            List<Task> tasks = orchestrator.plan(request, List.copyOf(findings));
+            if (tasks.isEmpty()) break;
+
+            int allowed = Math.min(left, tasks.size());
+            left -= allowed;
+            findings.addAll(runAll(tasks.subList(0, allowed)));
+            for (Task dropped : tasks.subList(allowed, tasks.size()))
+                findings.add(new Finding(dropped, Optional.empty())); // à dire, pas à cacher
+        }
+        return orchestrator.write(request, List.copyOf(findings));
+    }
+
+    private List<Finding> runAll(List<Task> tasks) throws InterruptedException {
+        List<Callable<String>> calls = new ArrayList<>();
+        for (Task task : tasks) calls.add(() -> worker.run(task));
+
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            // Les appels encore en cours à la fin du délai sont annulés
+            var answers = executor.invokeAll(calls, timeLimit.toMillis(), TimeUnit.MILLISECONDS);
+            List<Finding> findings = new ArrayList<>();
+            for (int i = 0; i < tasks.size(); i++) {
+                Future<String> answer = answers.get(i);
+                boolean ok = answer.state() == Future.State.SUCCESS;
+                findings.add(new Finding(
+                        tasks.get(i), ok ? Optional.of(answer.resultNow()) : Optional.empty()));
+            }
+            return findings;
+        }
+    }
+}
+```
+
+Un worker en panne ne fait pas échouer le voyage. Mais la réponse finale **sait ce qui manque**, et peut l'écrire : « Je n'ai pas pu vérifier les ascenseurs à Porto. »
+
+## Écrire une bonne sous-tâche
+
+C'est là que tout se joue. Anthropic raconte que des consignes courtes, comme « cherche la pénurie de semi-conducteurs », donnaient des agents qui faisaient deux fois la même recherche. Chaque tâche doit contenir quatre choses :
+
+| | Vague | Clair |
+|---|---|---|
+| Le but | « Trouve des hôtels » | « Trouve 3 hôtels à Porto, avec ascenseur et lit bébé » |
+| Le résultat attendu | rien | « Nom, prix, et la page qui prouve l'ascenseur » |
+| Où chercher | rien | « Les sites des hôtels, pas les forums » |
+| Ce qui n'est pas à faire | rien | « Pas les transports : un autre s'en occupe » |
+
+## Combien ça rapporte, combien ça coûte ?
+
+Les chiffres d'Anthropic, publiés en juin 2025 pour sa fonction de recherche :
+
+- le système à plusieurs agents faisait **90 % mieux** qu'un agent seul, sur ses propres tests de recherche ;
+- il utilisait environ **15 fois plus de tokens** qu'une conversation, contre 4 fois pour un agent seul.
+
+Ses premiers essais lançaient jusqu'à 50 agents pour une question simple. L'équipe a donc écrit des règles dans la consigne : un seul agent pour un fait simple, deux à quatre pour une comparaison. Et elle prévient : quand tous les agents doivent partager le même contexte, ce n'est pas un bon choix.
+
+## Chercher, oui ; écrire à plusieurs, attention
+
+Cognition, l'entreprise qui fait l'agent de code Devin, a publié la même année un article au titre clair : « Don't Build Multi-Agents ». Son exemple : deux workers fabriquent un petit jeu. L'un dessine le décor, l'autre l'oiseau. Chacun a pris des décisions sans les dire, et les deux styles ne vont pas ensemble.
+
+Les deux articles sont moins opposés qu'il n'y paraît :
+
+- **Lire se partage bien.** Trois recherches différentes ne se gênent pas.
+- **Décider se partage mal.** Écrire un texte, un programme ou un planning demande un seul style et un seul plan.
+
+D'où une règle simple : **plusieurs pour chercher, un seul pour écrire**. C'est ce que fait le code ci-dessus.
+
+## Compromis
+
+- **Gagné** : le plan s'adapte à chaque demande ; les recherches avancent en même temps ; chaque worker a son propre contexte, donc plus de place pour lire.
+- **Payé** : beaucoup plus d'appels, et un résultat qui change d'une fois à l'autre, donc plus dur à tester.
+- **Plus dur à comprendre en cas d'erreur** : le plan, une tâche ou la synthèse ? Il faut une trace de chaque appel : voir <Ref id="llm-observability" />.
+
+## Pièges courants
+
+- **Aucune limite.** Un orchestrator peut créer des tâches sans fin. Les limites se mettent dans le code, pas seulement dans la consigne.
+- **L'ajouter parce que c'est impressionnant.** Une étude de 2025 note que, sur des tests connus, le gain des systèmes à plusieurs agents est souvent minime. Mesurez d'abord un agent seul.
+- **Croire les workers sur parole.** Demandez une preuve avec chaque résultat : un lien, une citation. L'orchestrator n'a pas vu la page.
+- **Tout faire passer par l'orchestrator.** Un long document recopié d'appel en appel perd des détails. Le worker l'enregistre, et ne rend qu'un lien et un résumé.
+- **Oublier les droits.** Un worker n'a pas à pouvoir réserver ou payer. Donnez-lui des outils de lecture, et gardez l'action pour la fin, avec une personne si elle compte : voir <Ref id="human-in-the-loop" />.

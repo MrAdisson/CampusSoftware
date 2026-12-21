@@ -4231,3 +4231,25 @@ condorcet-jury:
   author: Wikipedia
   url: https://en.wikipedia.org/wiki/Condorcet%27s_jury_theorem
   type: article
+cognition-dont-build-multi-agents:
+  title: "Don't Build Multi-Agents"
+  author: Walden Yan (Cognition)
+  year: 2025
+  url: https://cognition.com/blog/dont-build-multi-agents
+  type: article
+cemri-2025-mast:
+  title: "Why Do Multi-Agent LLM Systems Fail?"
+  author: Mert Cemri et al.
+  year: 2025
+  url: https://arxiv.org/abs/2503.13657
+  type: article
+aws-agentic-orchestration:
+  title: "Workflow for orchestration (Agentic AI patterns and workflows on AWS)"
+  author: Amazon Web Services
+  url: https://docs.aws.amazon.com/prescriptive-guidance/latest/agentic-ai-patterns/workflow-for-orchestration.html
+  type: doc
+claude-code-subagents:
+  title: "Create custom subagents (Claude Code)"
+  author: Anthropic
+  url: https://code.claude.com/docs/en/sub-agents
+  type: doc
