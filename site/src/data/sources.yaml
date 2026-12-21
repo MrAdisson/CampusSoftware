@@ -2908,6 +2908,74 @@ rust-book-question-mark:
   author: Steve Klabnik, Carol Nichols & Chris Krycho
   url: https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html
   type: book
+rust-std-result:
+  title: "Module std::result"
+  author: The Rust Project
+  url: https://doc.rust-lang.org/std/result/index.html
+  type: doc
+  origin: true
+  note: « Functions return Result whenever errors are expected and recoverable »
+rust-book-panic-or-not:
+  title: "To panic! or Not to panic! (The Rust Programming Language, ch. 9)"
+  author: Steve Klabnik, Carol Nichols & Chris Krycho
+  url: https://doc.rust-lang.org/book/ch09-03-to-panic-or-not-to-panic.html
+  type: book
+wlaschin-2013-railway:
+  title: Railway oriented programming
+  author: Scott Wlaschin
+  year: 2013
+  url: https://fsharpforfunandprofit.com/posts/recipe-part2/
+  type: article
+  origin: true
+  note: L'image des deux voies, réussite et échec
+  noteEn: "The two-track image, success and failure"
+wlaschin-2019-against-railway:
+  title: Against Railway-Oriented Programming
+  author: Scott Wlaschin
+  year: 2019
+  url: https://fsharpforfunandprofit.com/posts/against-railway-oriented-programming/
+  type: article
+  note: Huit raisons de ne pas utiliser Result, et les trois familles d'erreurs
+  noteEn: "Eight reasons not to use Result, and the three classes of errors"
+haskell-data-either:
+  title: Data.Either
+  author: Haskell base library
+  url: https://hackage.haskell.org/package/base/docs/Data-Either.html
+  type: doc
+fowler-notification-validation:
+  title: Replacing Throwing Exceptions with Notification in Validations
+  author: Martin Fowler
+  year: 2014
+  url: https://martinfowler.com/articles/replaceThrowWithNotification.html
+  type: article
+pike-2015-errors-are-values:
+  title: Errors are values
+  author: Rob Pike (The Go Blog)
+  year: 2015
+  url: https://go.dev/blog/errors-are-values
+  type: article
+neverthrow:
+  title: neverthrow
+  author: supermacro
+  url: https://github.com/supermacro/neverthrow
+  type: doc
+  note: Result et ResultAsync pour TypeScript
+  noteEn: "Result and ResultAsync for TypeScript"
+zod-basics:
+  title: "Basic usage (Zod)"
+  author: Zod
+  url: https://zod.dev/basics
+  type: doc
+kotlin-result:
+  title: "Result (Kotlin standard library)"
+  author: JetBrains
+  url: https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-result/
+  type: doc
+java-tutorial-catch-or-specify:
+  title: "The Catch or Specify Requirement (The Java Tutorials)"
+  author: Oracle
+  url: https://docs.oracle.com/javase/tutorial/essential/exceptions/catchOrDeclare.html
+  type: doc
 rust-book-orphan-rule:
   title: "Advanced Traits (The Rust Programming Language, ch. 20)"
   author: Steve Klabnik, Carol Nichols & Chris Krycho

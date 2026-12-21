@@ -12,6 +12,7 @@ pub mod from_into_effort;
 pub mod from_into_import;
 pub mod newtype;
 pub mod repository;
+pub mod result_type;
 pub mod specification;
 pub mod value_object;
 

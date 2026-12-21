@@ -1,0 +1,373 @@
+---
+title: Result / Either
+description: "Une fonction qui peut échouer renvoie une valeur : soit la réussite et sa donnée, soit l'échec et sa raison. L'appelant voit l'échec dans le type de retour, et ne peut pas lire la donnée sans l'avoir testé."
+aka: [Gestion d'erreurs par valeur, Type Result, Either, Railway-Oriented Programming]
+tldr: "Au lieu de lever une exception, la fonction renvoie `Ok(valeur)` ou `Err(raison)`. L'échec fait partie de sa signature : l'appelant sait ce qui peut mal tourner, et le compilateur l'oblige à regarder avant de prendre la valeur. À réserver aux échecs **attendus**, ceux que le métier connaît (carte expirée, solde insuffisant). Un bug ou une panne imprévue reste une exception."
+signals:
+  - "Un `catch` qui trie les erreurs en comparant le texte du message"
+  - "Une fonction qui renvoie `null` ou `-1` en cas d'échec, sans dire pourquoi"
+  - "Des exceptions levées pour des cas banals : code inconnu, stock épuisé"
+  - "Il faut lire le corps d'une fonction pour savoir ce qu'elle peut lever"
+useWhen:
+  - "L'échec est un cas normal du métier, et l'appelant doit réagir selon la raison"
+  - "Plusieurs étapes s'enchaînent, et la première qui échoue arrête les autres"
+  - "Une bibliothèque laisse l'appelant décider de la gravité d'un échec"
+avoidWhen:
+  - "Un bug ou un état impossible : une exception, avec sa pile d'appels"
+  - "Personne ne se sert de la raison : `null` ou un [[optional]] suffit"
+  - "Il faut signaler toutes les erreurs d'une saisie à la fois : une liste d'erreurs"
+contexts: [backend, frontend, library]
+seenIn:
+  - where: Rust
+    how: "`Result<T, E>` est dans la bibliothèque standard ; ouvrir un fichier ou lire un nombre en renvoie un. Le langage n'a pas d'exceptions."
+  - where: Zod
+    how: "`schema.safeParse(data)` renvoie `{ success: true, data }` ou `{ success: false, error }`, là où `parse` lève une exception."
+  - where: Go
+    how: "La fonction renvoie deux valeurs, le résultat et une erreur, que l'appelant teste avec `if err != nil`."
+tradeoffs:
+  readability: 4
+  testability: 5
+  boilerplate: 2
+  evolvability: 4
+related:
+  - { id: discriminated-unions, rel: specializes, note: "un Result est une union à deux formes : réussite ou échec" }
+  - { id: from-into, rel: combined-with, note: "en Rust, `?` convertit l'erreur au passage grâce à `From`" }
+  - { id: exhaustive-checks, rel: combined-with, note: "une raison d'échec oubliée ne compile pas" }
+  - { id: optional, rel: confused-with, note: "dit seulement que la valeur manque, pas pourquoi" }
+sources: [rust-std-result, rust-book-panic-or-not, rust-book-question-mark, wlaschin-2013-railway, wlaschin-2019-against-railway, haskell-data-either, fowler-notification-validation, pike-2015-errors-are-values, neverthrow, zod-basics, kotlin-result, java-tutorial-catch-or-specify, spring-transaction-rollback]
+---
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import Tradeoffs from '../../../../components/Tradeoffs.astro';
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : payer avec une carte cadeau
+
+Une boutique accepte les cartes cadeaux. Le paiement peut échouer pour trois raisons : le code n'existe pas, la carte a expiré, il n'y a pas assez dessus. Avec des exceptions :
+
+```ts title="checkout.ts"
+function pay(code: string, amount: number): number; // renvoie le nouveau solde
+
+try {
+  const balance = pay("NOEL-2025", 4500);
+} catch (e) {
+  // inconnue ? expirée ? solde insuffisant ? ou un bug ?
+}
+```
+
+La signature annonce un nombre et ne dit rien des échecs. Pour afficher « il manque 12,50 € », il faut lire le code de `pay`, puis trier ce qui arrive dans le `catch`, où un bug se mélange aux refus normaux.
+
+## La solution : l'échec est une valeur de retour
+
+<div class="pseudo">
+
+Trois étapes, la première qui échoue donne la réponse
+
+```pseudo
+payer(code, montant) → Ok(nouveau solde) ou Err(raison)
+    carte introuvable    → Err(code inconnu)
+    carte expirée        → Err(expirée, depuis quand)
+    solde trop faible    → Err(solde insuffisant, somme manquante)
+    sinon                → Ok(solde - montant)
+```
+
+</div>
+
+L'échec porte ses propres données : la date d'expiration, la somme manquante. L'appelant peut donc écrire un message utile sans rien recalculer.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+
+```ts title="gift-card.ts"
+export type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
+const ok = <T>(value: T): Result<T, never> => ({ ok: true, value });
+const err = <E>(error: E): Result<never, E> => ({ ok: false, error });
+
+// montants en centimes, dates au format AAAA-MM-JJ
+export type GiftCard = { code: string; balance: number; expiresOn: string };
+
+export type GiftCardError =
+  | { kind: "unknown-code" }
+  | { kind: "expired"; on: string }
+  | { kind: "insufficient-balance"; missing: number };
+
+function find(cards: GiftCard[], code: string): Result<GiftCard, GiftCardError> {
+  const card = cards.find((c) => c.code === code);
+  return card ? ok(card) : err({ kind: "unknown-code" });
+}
+
+function checkDate(card: GiftCard, today: string): Result<GiftCard, GiftCardError> {
+  return today <= card.expiresOn ? ok(card) : err({ kind: "expired", on: card.expiresOn });
+}
+
+export function pay(
+  cards: GiftCard[],
+  code: string,
+  amount: number,
+  today: string,
+): Result<number, GiftCardError> {
+  const found = find(cards, code);
+  if (!found.ok) return found;
+  const valid = checkDate(found.value, today);
+  if (!valid.ok) return valid;
+  const { balance } = valid.value;
+  return balance >= amount
+    ? ok(balance - amount)
+    : err({ kind: "insufficient-balance", missing: amount - balance });
+}
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="gift_card.rs"
+// montants en centimes, dates au format AAAA-MM-JJ
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GiftCard {
+    pub code: String,
+    pub balance: u32,
+    pub expires_on: String,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum GiftCardError {
+    UnknownCode,
+    Expired { on: String },
+    InsufficientBalance { missing: u32 },
+}
+
+fn find<'a>(cards: &'a [GiftCard], code: &str) -> Result<&'a GiftCard, GiftCardError> {
+    cards
+        .iter()
+        .find(|card| card.code == code)
+        .ok_or(GiftCardError::UnknownCode)
+}
+
+fn check_date(card: &GiftCard, today: &str) -> Result<(), GiftCardError> {
+    if today <= card.expires_on.as_str() {
+        Ok(())
+    } else {
+        Err(GiftCardError::Expired {
+            on: card.expires_on.clone(),
+        })
+    }
+}
+
+pub fn pay(
+    cards: &[GiftCard],
+    code: &str,
+    amount: u32, // en centimes
+    today: &str,
+) -> Result<u32, GiftCardError> {
+    let card = find(cards, code)?; // en cas d'Err, la fonction s'arrête ici
+    check_date(card, today)?;
+    if card.balance < amount {
+        return Err(GiftCardError::InsufficientBalance {
+            missing: amount - card.balance,
+        });
+    }
+    Ok(card.balance - amount)
+}
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="Result.java"
+public sealed interface Result<T, E> {
+    record Ok<T, E>(T value) implements Result<T, E> {}
+
+    record Err<T, E>(E error) implements Result<T, E> {}
+
+    /** Applique l'étape suivante en cas de réussite ; laisse passer l'échec tel quel. */
+    default <U> Result<U, E> flatMap(Function<T, Result<U, E>> next) {
+        return switch (this) {
+            case Ok<T, E>(T value) -> next.apply(value);
+            case Err<T, E>(E error) -> new Err<>(error);
+        };
+    }
+}
+```
+
+```java title="GiftCard.java"
+public record GiftCard(String code, int balance, LocalDate expiresOn) { // solde en centimes
+    public sealed interface Problem {
+        record UnknownCode() implements Problem {}
+
+        record Expired(LocalDate on) implements Problem {}
+
+        record InsufficientBalance(int missing) implements Problem {}
+    }
+
+    public static Result<Integer, Problem> pay(
+            List<GiftCard> cards, String code, int amount, LocalDate today) {
+        return find(cards, code)
+                .flatMap(card -> card.checkDate(today))
+                .flatMap(card -> card.withdraw(amount));
+    }
+
+    private static Result<GiftCard, Problem> find(List<GiftCard> cards, String code) {
+        for (GiftCard card : cards) {
+            if (card.code.equals(code)) {
+                return new Result.Ok<>(card);
+            }
+        }
+        return new Result.Err<>(new Problem.UnknownCode());
+    }
+
+    private Result<GiftCard, Problem> checkDate(LocalDate today) {
+        return today.isAfter(expiresOn)
+                ? new Result.Err<>(new Problem.Expired(expiresOn))
+                : new Result.Ok<>(this);
+    }
+
+    private Result<Integer, Problem> withdraw(int amount) {
+        return balance >= amount
+                ? new Result.Ok<>(balance - amount)
+                : new Result.Err<>(new Problem.InsufficientBalance(amount - balance));
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python title="gift_card.py"
+from dataclasses import dataclass
+from datetime import date
+
+
+@dataclass(frozen=True)
+class Ok[T]:
+    value: T
+
+
+@dataclass(frozen=True)
+class Err[E]:
+    error: E
+
+
+type Result[T, E] = Ok[T] | Err[E]
+
+
+@dataclass(frozen=True)
+class GiftCard:
+    code: str
+    balance: int  # en centimes
+    expires_on: date
+
+
+@dataclass(frozen=True)
+class UnknownCode: ...
+
+
+@dataclass(frozen=True)
+class Expired:
+    on: date
+
+
+@dataclass(frozen=True)
+class InsufficientBalance:
+    missing: int
+
+
+type GiftCardError = UnknownCode | Expired | InsufficientBalance
+
+
+def pay(
+    cards: list[GiftCard],
+    code: str,
+    amount: int,
+    today: date,
+) -> Result[int, GiftCardError]:
+    card = next((c for c in cards if c.code == code), None)
+    if card is None:
+        return Err(UnknownCode())
+    if today > card.expires_on:
+        return Err(Expired(card.expires_on))
+    if card.balance < amount:
+        return Err(InsufficientBalance(amount - card.balance))
+    return Ok(card.balance - amount)
+```
+
+</TabItem>
+</Tabs>
+
+Chez l'appelant, un seul `switch` traite toutes les raisons :
+
+```ts title="message.ts"
+export function message(result: Result<number, GiftCardError>): string {
+  if (result.ok) return `Payé. Il reste ${euros(result.value)} sur la carte.`;
+  const { error } = result; // sans le test ci-dessus, cette ligne ne compile pas
+  switch (error.kind) {
+    case "unknown-code":
+      return "Ce code n'existe pas.";
+    case "expired":
+      return `Cette carte a expiré le ${error.on}.`;
+    case "insufficient-balance":
+      return `Il manque ${euros(error.missing)}.`;
+  }
+}
+
+const euros = (cents: number) => `${(cents / 100).toFixed(2)} €`;
+```
+
+Si `pay` gagne demain une quatrième raison d'échec, ce `switch` ne compile plus tant qu'elle n'est pas traitée : la fonction promet un texte, et un cas n'en renverrait pas. Une nouvelle exception, elle, passerait inaperçue.
+
+## Enchaîner les étapes : l'image des deux voies
+
+Scott Wlaschin a popularisé l'image d'une voie ferrée à deux voies (*railway-oriented programming*). Chaque étape est un aiguillage : la réussite continue tout droit, l'échec part sur la seconde voie et ne rencontre plus aucune étape.
+
+```mermaid
+flowchart LR
+    A[Trouver la carte] -->|Ok| B[Vérifier la date]
+    B -->|Ok| C[Débiter]
+    C -->|Ok| D([Ok : nouveau solde])
+    A -->|Err| E([Err : la raison])
+    B -->|Err| E
+    C -->|Err| E
+```
+
+Reste à écrire l'aiguillage sans se répéter. Chaque langage a sa façon :
+
+| Langage | Le type | Passer à l'étape suivante |
+|---|---|---|
+| Rust | `Result<T, E>`, bibliothèque standard | `?` après l'appel : sort de la fonction en cas d'échec |
+| Go | une seconde valeur de retour, de type `error` | `if err != nil { return err }` |
+| Kotlin | `Result<T>`, bibliothèque standard ; l'échec est toujours un `Throwable` | `fold`, `getOrElse` |
+| TypeScript | à écrire en trois lignes, ou la bibliothèque neverthrow | retour anticipé, ou `andThen` avec neverthrow |
+| Java | à écrire avec une interface `sealed` | une méthode `flatMap`, comme ci-dessus |
+| Python | à écrire avec deux dataclasses | retour anticipé |
+
+`Either` est le nom de Haskell, plus général : une valeur de gauche (`Left`) ou de droite (`Right`). Par convention, l'erreur est à gauche et la bonne valeur à droite ; la documentation donne le moyen de s'en souvenir : *right* veut aussi dire « correct ». `bind`, `flatMap` et `andThen` désignent la même opération : appliquer l'étape suivante seulement en cas de réussite.
+
+## Result ou exception ?
+
+Wlaschin, qui a rendu l'approche célèbre, a aussi écrit un article contre son usage systématique. Il classe les erreurs en trois familles :
+
+| Famille | Exemple | Que faire |
+|---|---|---|
+| **Erreur du métier** : prévue, le métier sait y répondre | carte expirée, commande refusée | un `Result`, avec les raisons dans le type |
+| **Panique** : le système est dans un état inconnu | mémoire épuisée, division par zéro, référence nulle | une exception, attrapée et journalisée tout en haut |
+| **Erreur d'infrastructure** : prévue par l'architecture, étrangère au métier | délai réseau dépassé, authentification échouée | selon le cas : l'une ou l'autre |
+
+Le livre Rust trace la même limite : quand l'échec est attendu, renvoyer un `Result` ; quand une garantie du code est rompue, arrêter le programme (`panic!`). Et Martin Fowler l'écrit pour la validation : si un échec fait partie du comportement attendu, on ne devrait pas utiliser d'exception.
+
+Java a une troisième voie, les **exceptions vérifiées** : une méthode les déclare avec `throws`, et l'appelant qui les ignore ne compile pas. L'échec est donc visible dans la signature, comme avec un `Result`.
+
+## Compromis
+
+<Tradeoffs />
+
+- **Gagné** : les échecs prévus se lisent dans la signature ; le compilateur signale le cas oublié ; un test compare une valeur, sans attraper d'exception.
+- **Payé** : du code à chaque étape dans les langages sans `?` ; toute la chaîne d'appels change de type de retour.
+- **Limite** : un `Result` ne remplace pas les exceptions. Certaines passeront toujours, et il faut un endroit, en haut de l'application, pour les attraper.
+
+## Pièges courants
+
+- **Ignorer le résultat.** `pay(cards, code, 4500, today);` sur une ligne seule, et l'échec disparaît. Le compilateur Rust avertit ; TypeScript ne dit rien. Le plugin ESLint de neverthrow comble ce manque pour ses propres `Result`.
+- **`unwrap()` partout.** En Rust, il arrête le programme en cas d'erreur. Le livre Rust l'admet dans un exemple, un prototype ou un test.
+- **Une erreur en texte libre.** `Err("carte expirée")` oblige l'appelant à comparer des phrases. Une raison par forme, avec ses données.
+- **Ranger une exception dans un `Result`.** Si la pile d'appels compte, c'est qu'on voulait une exception. Wlaschin le déconseille explicitement.
+- **Modéliser toutes les pannes possibles.** Disque plein, droits manquants, chemin trop long… Ne garder que les échecs auxquels quelqu'un réagit ; les autres restent des exceptions.
+- **S'arrêter à la première erreur d'un formulaire.** L'utilisateur corrige un champ, renvoie, découvre le suivant. Fowler propose de collecter toutes les erreurs dans un objet (*Notification*) ; neverthrow a `combineWithAllErrors`.
+- **Croire que la transaction est annulée.** Avec Spring, `@Transactional` annule par défaut sur une exception non vérifiée. Un `Err` maison renvoyé normalement valide donc les écritures déjà faites : vérifier d'abord, écrire ensuite, ou demander l'annulation avec `setRollbackOnly()`.

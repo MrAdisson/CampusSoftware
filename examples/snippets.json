@@ -651,6 +651,45 @@
       "lang": "ts",
       "title": "undo-window.ts",
       "to": "ts/src/snippets/undo-over-confirmation/undo-window.ts"
+    },
+    {
+      "fiche": "patterns/modern/result-type",
+      "lang": "ts",
+      "title": "gift-card.ts",
+      "to": "ts/src/snippets/result-type/gift-card.ts"
+    },
+    {
+      "fiche": "patterns/modern/result-type",
+      "lang": "ts",
+      "title": "message.ts",
+      "to": "ts/src/snippets/result-type/message.ts",
+      "prepend": "import type { GiftCardError, Result } from \"./gift-card\";"
+    },
+    {
+      "fiche": "patterns/modern/result-type",
+      "lang": "rust",
+      "title": "gift_card.rs",
+      "to": "rust/src/snippets/result_type.rs"
+    },
+    {
+      "fiche": "patterns/modern/result-type",
+      "lang": "java",
+      "title": "Result.java",
+      "to": "java/core/src/main/java/snippets/result_type/Result.java",
+      "prepend": "package snippets.result_type;\n\nimport java.util.function.Function;"
+    },
+    {
+      "fiche": "patterns/modern/result-type",
+      "lang": "java",
+      "title": "GiftCard.java",
+      "to": "java/core/src/main/java/snippets/result_type/GiftCard.java",
+      "prepend": "package snippets.result_type;\n\nimport java.time.LocalDate;\nimport java.util.List;"
+    },
+    {
+      "fiche": "patterns/modern/result-type",
+      "lang": "python",
+      "title": "gift_card.py",
+      "to": "python/snippets/result_type/gift_card.py"
     }
   ]
 }

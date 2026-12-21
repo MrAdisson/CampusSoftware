@@ -222,3 +222,31 @@ fn impl_into_string_accepts_str_and_string() {
     let from_string = Run::new(String::from("Footing"), 5.0, effort);
     assert_eq!(from_str, from_string);
 }
+
+#[test]
+fn each_refusal_carries_its_own_data() {
+    use super::result_type::{GiftCard, GiftCardError, pay};
+    let cards = [GiftCard {
+        code: "NOEL-2025".into(),
+        balance: 5000,
+        expires_on: "2026-12-31".into(),
+    }];
+    let today = "2026-06-01";
+    assert_eq!(pay(&cards, "NOEL-2025", 4500, today), Ok(500));
+    assert_eq!(pay(&cards, "NOEL-2025", 5000, today), Ok(0));
+    assert_eq!(
+        pay(&cards, "NOEL-2025", 6250, today),
+        Err(GiftCardError::InsufficientBalance { missing: 1250 })
+    );
+    assert_eq!(
+        pay(&cards, "PAQUES", 100, today),
+        Err(GiftCardError::UnknownCode)
+    );
+    assert_eq!(pay(&cards, "NOEL-2025", 100, "2026-12-31"), Ok(4900));
+    assert_eq!(
+        pay(&cards, "NOEL-2025", 9999, "2027-01-01"),
+        Err(GiftCardError::Expired {
+            on: "2026-12-31".into()
+        })
+    );
+}
