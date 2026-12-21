@@ -4,8 +4,8 @@
 
 | | | |
 |---|---|---|
-| **Écrites en français** | 131 / 275 | `██████████░░░░░░░░░░` 48 % |
-| **Terminées (FR + EN, relues)** | 36 / 275 | `███░░░░░░░░░░░░░░░░░` 13 % |
+| **Écrites en français** | 132 / 275 | `██████████░░░░░░░░░░` 48 % |
+| **Terminées (FR + EN, relues)** | 37 / 275 | `███░░░░░░░░░░░░░░░░░` 13 % |
 
 **Ordre du travail** : d'abord écrire les fiches manquantes, directement en français et en anglais ; ensuite reprendre les fiches « à traduire », en relisant chacune avant de la traduire.
 
@@ -18,7 +18,7 @@
 | 2 · Application | 13 | 0 | 13 | 0 |
 | 3 · Code | 101 | 44 | 47 | 10 |
 | 4 · Interface et UX | 41 | 40 | 0 | 1 |
-| 5 · Applications IA | 21 | 15 | 0 | 6 |
+| 5 · Applications IA | 21 | 14 | 0 | 7 |
 | 6 · Décider et documenter | 6 | 2 | 1 | 3 |
 
 ## À traduire et à relire (95)
@@ -36,7 +36,7 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Hexagonal Architecture (Ports & Adapters)](../site/src/content/docs/app/styles/hexagonal.mdx) · cité par 19
 - [ ] [Strategy](../site/src/content/docs/patterns/gof-behavioral/strategy.mdx) · cité par 18
 - [ ] [Microservices](../site/src/content/docs/system/styles/microservices.mdx) · cité par 17
-- [ ] [Idempotency](../site/src/content/docs/fundamentals/distributed/idempotency.mdx) · cité par 15
+- [ ] [Idempotency](../site/src/content/docs/fundamentals/distributed/idempotency.mdx) · cité par 16
 - [ ] [Data Transfer Object](../site/src/content/docs/patterns/enterprise/dto.mdx) · cité par 15
 - [ ] [Dependency Injection](../site/src/content/docs/patterns/modern/dependency-injection.mdx) · cité par 15
 - [ ] [Value Object](../site/src/content/docs/patterns/ddd/value-object.mdx) · cité par 14
@@ -135,12 +135,11 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] [Context Map](../site/src/content/docs/app/organization/context-map.mdx) · cité par 4
 - [ ] [Interpreter](../site/src/content/docs/patterns/gof-behavioral/interpreter.mdx) · cité par 4
 
-## À écrire (144)
+## À écrire (143)
 
-### Essentiel (26)
+### Essentiel (25)
 
 - [ ] LLM Observability · Applications IA › Architecture d'une app LLM · cité par 3
-- [ ] Chunking & Indexing · Applications IA › RAG et connaissance · cité par 1
 - [ ] Dataclasses · Code › Idiomes Python · cité par 1
 - [ ] Rate Limiting & Throttling · Système › Résilience · cité par 1
 - [ ] Nielsen's 10 Usability Heuristics · Interface et UX › Heuristiques et principes · cité par 1
@@ -176,6 +175,8 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Zero Trust · Système › Sécurité · cité par 3
 - [ ] Evaluator-Optimizer · Applications IA › Workflows et agents · cité par 2
 - [ ] Routing Workflow · Applications IA › Workflows et agents · cité par 2
+- [ ] Hybrid Search · Applications IA › RAG et connaissance · cité par 2
+- [ ] Reranking · Applications IA › RAG et connaissance · cité par 2
 - [ ] Money · Code › Enterprise (PoEAA) · cité par 2
 - [ ] Fluent Interface · Code › Modernes et transverses · cité par 2
 - [ ] Lazy Initialization · Code › Modernes et transverses · cité par 2
@@ -191,8 +192,6 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Orchestrator-Workers · Applications IA › Workflows et agents · cité par 1
 - [ ] Parallelization (sectioning, voting) · Applications IA › Workflows et agents · cité par 1
 - [ ] Prompt & Semantic Caching · Applications IA › Architecture d'une app LLM · cité par 1
-- [ ] Hybrid Search · Applications IA › RAG et connaissance · cité par 1
-- [ ] Reranking · Applications IA › RAG et connaissance · cité par 1
 - [ ] Clone to Satisfy the Borrow Checker · Code › Anti-patterns · cité par 1
 - [ ] Enum Singleton · Code › Idiomes Java · cité par 1
 - [ ] Optional · Code › Idiomes Java · cité par 1
@@ -293,13 +292,14 @@ Relire **avant** de traduire, avec ces questions :
 - [ ] Service-Oriented Architecture (SOA) · Système › Styles d'architecture système · cité par 0
 - [ ] Miller's Law · Interface et UX › Lois et perception · cité par 0
 
-## Terminées (36)
+## Terminées (37)
 
 - [x] [Autonomous Agents](../site/src/content/docs/ai/agents/agents.mdx)
 - [x] [Prompt Chaining](../site/src/content/docs/ai/agents/prompt-chaining.mdx)
 - [x] [Tool Use & MCP](../site/src/content/docs/ai/agents/tool-use-mcp.mdx)
 - [x] [Evals (offline & online)](../site/src/content/docs/ai/quality/evals.mdx)
 - [x] [Guardrails](../site/src/content/docs/ai/quality/guardrails.mdx)
+- [x] [Chunking & Indexing](../site/src/content/docs/ai/rag/chunking-indexing.mdx)
 - [x] [Retrieval-Augmented Generation](../site/src/content/docs/ai/rag/rag.mdx)
 - [x] [Architecture Decision Record (ADR)](../site/src/content/docs/decide/method/adr.mdx)
 - [x] [C4 Model](../site/src/content/docs/decide/method/c4-model.mdx)

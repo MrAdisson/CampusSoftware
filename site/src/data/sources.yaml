@@ -3880,3 +3880,59 @@ openai-file-search:
   author: OpenAI
   url: https://developers.openai.com/api/docs/guides/tools-file-search
   type: doc
+azure-rag-chunking:
+  title: "Develop a RAG Solution on Azure: Chunking Phase"
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/rag/rag-chunking-phase
+  type: doc
+azure-rag-enrichment:
+  title: "Develop a RAG Solution on Azure: Chunk Enrichment Phase"
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/rag/rag-enrichment-phase
+  type: doc
+azure-rag-embeddings:
+  title: "Develop a RAG Solution on Azure: Generate Embeddings Phase"
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/rag/rag-generate-embeddings
+  type: doc
+azure-search-chunking:
+  title: Chunk Large Documents for RAG and Vector Search
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/search/vector-search-how-to-chunk-documents
+  type: doc
+azure-search-alias:
+  title: Create an Index Alias
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/search/search-how-to-alias
+  type: doc
+chroma-chunking:
+  title: Evaluating Chunking Strategies for Retrieval
+  author: Brandon Smith, Anton Troynikov (Chroma)
+  year: 2024
+  url: https://www.trychroma.com/research/evaluating-chunking
+  type: article
+bedrock-chunking:
+  title: How Content Chunking Works for Knowledge Bases (Amazon Bedrock)
+  author: AWS
+  url: https://docs.aws.amazon.com/bedrock/latest/userguide/kb-chunking.html
+  type: doc
+openai-retrieval:
+  title: Retrieval (OpenAI)
+  author: OpenAI
+  url: https://developers.openai.com/api/docs/guides/retrieval
+  type: doc
+langchain-index:
+  title: index (langchain-core)
+  author: LangChain
+  url: https://reference.langchain.com/python/langchain-core/indexing/api/index
+  type: doc
+pgvector-readme:
+  title: pgvector
+  author: pgvector
+  url: https://github.com/pgvector/pgvector
+  type: doc
+azure-search-deletion:
+  title: Change and Delete Detection Using Indexers for Azure Storage
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/azure/search/search-how-to-index-azure-blob-changed-deleted
+  type: doc

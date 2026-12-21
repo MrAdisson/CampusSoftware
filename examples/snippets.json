@@ -848,6 +848,19 @@
       "title": "answer-from-docs.ts",
       "to": "ts/src/snippets/rag/answer-from-docs.ts",
       "prepend": "import type { Index, Passage } from \"./vector-index\";"
+    },
+    {
+      "fiche": "ai/rag/chunking-indexing",
+      "lang": "python",
+      "title": "split_manual.py",
+      "to": "python/snippets/chunking/split_manual.py"
+    },
+    {
+      "fiche": "ai/rag/chunking-indexing",
+      "lang": "python",
+      "title": "sync_index.py",
+      "to": "python/snippets/chunking/sync_index.py",
+      "prepend": "from collections.abc import Callable\nfrom hashlib import sha256\nfrom typing import Protocol\n\nfrom chunking.split_manual import Chunk"
     }
   ]
 }

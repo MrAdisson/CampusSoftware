@@ -1,0 +1,205 @@
+---
+title: Chunking & Indexing
+description: "Cut documents into passages that make sense on their own, then store them in an index kept up to date, so that a search finds the right one."
+aka: [Document splitting, Ingestion]
+tldr: "Before an assistant can search your documents, they have to be prepared. **Chunking** cuts them into passages, the *chunks*. **Indexing** stores those passages in an index, a database made for search, and keeps it up to date. The goal of chunking fits in one question: **does this passage make sense when you read it alone?** So does the goal of the index: **does it say the same thing as today's documents?**"
+signals:
+  - "The right page exists, but the search does not find it"
+  - "A passage that comes back starts with “In that case, …”, and nobody knows which case"
+  - "A table is cut in two, and its figures have lost their headings"
+  - "The assistant quotes a version of the document withdrawn last month"
+useWhen:
+  - "You are building [[rag|RAG]], or a search by meaning"
+  - "One document covers several subjects: a manual, a contract, a set of rules"
+  - "The documents change, and the index has to follow"
+avoidWhen:
+  - "Each document is already short and about one thing only: an FAQ entry, a product sheet. Keep it whole"
+  - "Everything fits in the model's prompt: give it the whole documents"
+seenIn:
+  - where: Amazon Bedrock knowledge bases
+    how: "By default, passages of about 300 tokens, without cutting a sentence. You can also search small passages and return the large one that contains them."
+  - where: OpenAI vector stores
+    how: "A file you upload is split and indexed for you: 800 tokens per passage, 400 of them repeated from the previous one. Both settings can be changed."
+  - where: LangChain's index function
+    how: "It keeps the hash of each passage, to skip the ones that have not changed and delete the ones that are gone."
+notes:
+  rag: "the preparation, done before the first question"
+  hybrid-search: "the same chunks serve to search by meaning and by exact words"
+  reranking: "sort what the index found, without changing how you split"
+  evals: "the only way to know which split works on your documents"
+  idempotency: "run the indexing again without creating duplicates"
+translationOf: "d2fb45438eb8"
+---
+import Ref from '../../../../../components/Ref.astro';
+
+## Typical case: the washing machine shows E18
+
+An appliance brand puts an assistant on its site. It searches the manuals. Someone asks: “My Nova 7 shows E18, what should I do?”
+
+The answer is in the manual: “In that case, turn off the water and clean the filter.” But the manuals were cut every 500 characters. The heading “Code E18” stayed at the end of the previous passage. The right passage no longer contains “E18”, or “Nova 7”. The search does not find it.
+
+## The idea: a passage that makes sense on its own
+
+```mermaid
+flowchart TB
+  subgraph A[Cut every 500 characters]
+    direction LR
+    A1["… Code E18"] -. cut here .- A2["In that case, turn off the water…"]
+  end
+  subgraph B[Cut at the headings, and keep them]
+    B1["Nova 7 > Faults<br/>> Code E18<br/>In that case, turn off the water…"]
+  end
+  A -->|better| B
+```
+
+<div class="pseudo">
+
+Tear a page out of the book, but write the book and chapter titles at the top
+
+```pseudo
+for each document:
+    cut at the headings, then at the paragraphs if it is too long
+    write at the top of each passage: document > chapter > section
+
+for each new or changed passage → compute its vector, store it
+for each passage that is gone   → remove it from the index
+```
+
+</div>
+
+As a reminder, an **embedding model** turns a text into a list of numbers, a *vector*, which represents its meaning. One passage gives one vector. If it covers five subjects, that vector represents none of them well.
+
+## Splitting at the headings
+
+```python title="split_manual.py"
+import re
+from dataclasses import dataclass, replace
+
+HEADING = re.compile(r"(#{1,6}) (.+)")
+
+
+@dataclass(frozen=True)
+class Chunk:
+    source: str  # the original file: to cite it, and to update it
+    path: str  # “Nova 7 > Faults > Code E18”
+    text: str
+
+    @property
+    def to_index(self) -> str:
+        return f"{self.path}\n\n{self.text}".strip()
+
+
+def split_manual(source: str, markdown: str, max_words: int = 200) -> list[Chunk]:
+    chunks: list[Chunk] = []
+    titles: dict[int, str] = {}  # level → current heading
+    spaced = re.sub(r"(?m)^(#{1,6} .+)$", r"\n\1\n", markdown).strip()
+
+    for block in filter(None, re.split(r"\n\s*\n", spaced)):
+        if heading := HEADING.fullmatch(block.strip()):
+            level = len(heading[1])
+            titles = {n: t for n, t in titles.items() if n < level} | {level: heading[2]}
+            continue
+
+        path = " > ".join(titles.values())
+        last = chunks[-1] if chunks else None
+        if last and last.path == path and words(last.text) + words(block) <= max_words:
+            chunks[-1] = replace(last, text=f"{last.text}\n\n{block}")
+        else:
+            chunks.append(Chunk(source, path, block))  # never inside a paragraph
+    return chunks
+
+
+def words(text: str) -> int:
+    return len(text.split())
+```
+
+Two choices matter here. A list or a table written without blank lines is never cut, because it forms a single block. And it is `to_index`, with the path of headings, that is turned into a vector: “E18” and “Nova 7” are back in the passage. If your documents contain code, use a real Markdown parser: here, a `# …` comment would be taken for a heading.
+
+## Keeping the index up to date
+
+One manual is corrected, another is withdrawn. Computing everything again each night works, but costs one call per passage. The **hash** of the text (a short string of characters that changes as soon as the text changes) tells you what is new:
+
+```python title="sync_index.py"
+class ChunkStore(Protocol):
+    def ids(self) -> set[str]: ...
+    def add(self, id: str, chunk: Chunk, vector: list[float]) -> None: ...
+    def delete(self, ids: set[str]) -> None: ...
+
+
+def fingerprint(chunk: Chunk) -> str:
+    return sha256(f"{chunk.source}\n{chunk.to_index}".encode()).hexdigest()
+
+
+def sync_index(
+    chunks: list[Chunk], store: ChunkStore, embed: Callable[[str], list[float]]
+) -> tuple[int, int]:
+    """`chunks`: the passages of ALL documents, not only the new ones."""
+    if not chunks:
+        raise ValueError("No passage read: a failed read must not empty the index")
+
+    wanted = {fingerprint(chunk): chunk for chunk in chunks}
+    stored = store.ids()
+    added = wanted.keys() - stored
+    removed = stored - wanted.keys()
+
+    for id in added:
+        store.add(id, wanted[id], embed(wanted[id].to_index))
+    store.delete(removed)  # last: a brief duplicate is better than a gap
+    return len(added), len(removed)
+```
+
+You can run this code again safely: the second time, it does nothing. That is <Ref id="idempotency">idempotency</Ref>.
+
+## How large should a passage be?
+
+Too small, and the passage loses its context. Too large, and its meaning is diluted, and the model receives useless text. The published starting points do not agree with one another:
+
+| Source | Size | Repeated from the previous passage |
+|---|---|---|
+| Amazon Bedrock, default | about 300 tokens | not stated |
+| Microsoft, suggested start | 512 tokens | 25% |
+| OpenAI, default | 800 tokens | 400 tokens |
+
+A *token* is a piece of a word. Microsoft counts about four characters per token.
+
+Repeating the end of one passage at the start of the next is called **overlap**. It mostly helps when you cut at a fixed size: a sentence that straddles two passages is whole somewhere. It also creates repetition. The Chroma team compared these settings in 2024, on a small set of texts. Cutting at natural separators, at 200 tokens with no overlap, gave good results on all their measures. But with another embedding model, overlap helped fixed-size splitting.
+
+The lesson is not a number. Take thirty real questions, write down the passage you expect for each, and compare two ways of splitting with <Ref id="evals" />.
+
+## Which method to choose?
+
+| Your documents | Splitting | Processing cost |
+|---|---|---|
+| Clear headings: Markdown, HTML, wiki pages | at the headings, as here | low |
+| Free text: reviews, emails, notes | at the sentences, or fixed size with overlap | low |
+| PDFs with columns and tables | a tool that recognizes the layout, then at the headings | medium |
+| Images, diagrams | a model writes a description, which you index | high |
+| Subjects mixed from start to finish | by meaning: cut where the subject changes (*semantic chunking*) | high |
+
+Start with the cheapest line that suits your documents. Changing method later means indexing everything again.
+
+## When the heading is not enough
+
+- **Small to search, large to answer** (*parent-child*): you compare the question with small passages, which are more precise, then give the model the whole section that contains them.
+- **A sentence of context written by a model** (*contextual retrieval*): “This passage is about code E18 on the Nova 7.” In Anthropic's tests, the right passages missing from the top twenty results went from 5.7% to 3.7%. It takes one model call per passage, paid once.
+- **Fields next to the text**: language, date, appliance model, permitted audience. They are used to filter. “Nova 7” and “Nova 9” mean almost the same thing, but do not have the same manual.
+
+## Changing the embedding model
+
+Vectors from two models cannot be compared with each other. The question and the passages must go through the **same** one. Changing the model therefore means computing everything again.
+
+Do it on the side: build a complete second index, compare the two with your questions, then switch. For this, some engines have an *alias*, a name the application uses and that you point at the index of your choice.
+
+## Trade-offs
+
+- **Gained**: the search finds precise passages, the model reads less text, and each answer can cite its section.
+- **Paid**: a preparation pipeline to write, monitor and run again; one method per type of document if the documents differ.
+- **Exact or fast**: by default, pgvector, the PostgreSQL extension for vectors, compares the question with every passage. An approximate index, such as HNSW, is faster, but can miss a good passage.
+
+## Common pitfalls
+
+- **Never reading your passages.** Display twenty at random. If a person cannot understand one on its own, the search will struggle to find it too.
+- **Indexing a PDF without looking at the extracted text.** Page headers, page numbers and jumbled columns end up in the passages.
+- **Forgetting deletions.** With files in Azure Storage, for example, Microsoft's indexer tracks changes by itself, but not deletions. The old manual keeps on answering.
+- **Taking a partial read for the full list.** With `sync_index`, a folder read halfway erases the other half. The code refuses an empty list; also check for a sudden drop in the number of passages.
+- **Going over the embedding model's limit.** A huge paragraph stays whole in this code. Depending on the tool, it will be refused, or cut without warning.

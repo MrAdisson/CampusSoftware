@@ -1,0 +1,206 @@
+---
+title: Chunking & Indexing
+description: "Découper les documents en passages qui se comprennent seuls, puis les ranger dans un index tenu à jour, pour qu'une recherche retrouve le bon."
+aka: [Découpage et indexation, Ingestion]
+tldr: "Avant qu'un assistant puisse chercher dans vos documents, il faut les préparer. Le **chunking** les découpe en passages, les *chunks*. L'**indexing** range ces passages dans un index, une base faite pour la recherche, et le tient à jour. Le but du découpage tient en une question : **ce passage se comprend-il si on le lit seul ?** Le but de l'index aussi : **dit-il la même chose que les documents d'aujourd'hui ?**"
+signals:
+  - "La bonne page existe, mais la recherche ne la trouve pas"
+  - "Un passage trouvé commence par « Dans ce cas, … », et personne ne sait quel cas"
+  - "Un tableau est coupé en deux, et ses chiffres n'ont plus de titre"
+  - "L'assistant cite une version du document retirée le mois dernier"
+useWhen:
+  - "Vous construisez un [[rag|RAG]], ou une recherche par le sens"
+  - "Un document parle de plusieurs sujets : une notice, un contrat, un règlement"
+  - "Les documents changent, et l'index doit suivre"
+avoidWhen:
+  - "Chaque document est déjà court et ne parle que d'une chose : une question fréquente, une fiche produit. Gardez-le entier"
+  - "Tout tient dans la consigne du modèle : donnez les documents entiers"
+contexts: [ai, backend, data]
+seenIn:
+  - where: Bases de connaissances d'Amazon Bedrock
+    how: "Par défaut, des passages d'environ 300 tokens, sans couper une phrase. On peut aussi chercher de petits passages et rendre le grand qui les contient."
+  - where: Vector stores d'OpenAI
+    how: "Un fichier déposé est découpé et indexé tout seul : 800 tokens par passage, dont 400 repris du précédent. Les deux réglages se changent."
+  - where: Fonction index de LangChain
+    how: "Elle garde l'empreinte de chaque passage, pour sauter ceux qui n'ont pas changé et supprimer ceux qui ont disparu."
+related:
+  - { id: rag, rel: part-of, note: "la préparation, faite avant la première question" }
+  - { id: hybrid-search, rel: combined-with, note: "le même découpage sert à chercher par le sens et par les mots exacts" }
+  - { id: reranking, rel: combined-with, note: "trier ce que l'index a trouvé, sans changer le découpage" }
+  - { id: evals, rel: combined-with, note: "le seul moyen de savoir quel découpage marche sur vos documents" }
+  - { id: idempotency, rel: combined-with, note: "relancer l'indexation sans créer de doublons" }
+sources: [azure-rag-chunking, azure-rag-enrichment, azure-rag-embeddings, azure-search-chunking, chroma-chunking, anthropic-contextual-retrieval, bedrock-chunking, openai-retrieval, langchain-index, azure-search-alias, azure-search-deletion, pgvector-readme]
+---
+import Ref from '../../../../components/Ref.astro';
+
+## Le cas typique : le lave-linge affiche E18
+
+Une marque d'électroménager met un assistant sur son site. Il cherche dans les notices. Quelqu'un demande : « Mon Nova 7 affiche E18, que faire ? »
+
+La réponse est dans la notice : « Dans ce cas, coupez l'eau et nettoyez le filtre. » Mais les notices ont été coupées tous les 500 caractères. Le titre « Code E18 » est resté à la fin du passage d'avant. Le bon passage ne contient plus ni « E18 », ni « Nova 7 ». La recherche ne le trouve pas.
+
+## L'idée : un passage qui se comprend seul
+
+```mermaid
+flowchart TB
+  subgraph A[Couper tous les 500 caractères]
+    direction LR
+    A1["… Code E18"] -. coupé ici .- A2["Dans ce cas, coupez l'eau…"]
+  end
+  subgraph B[Couper aux titres, et garder les titres]
+    B1["Nova 7 > Pannes<br/>> Code E18<br/>Dans ce cas, coupez l'eau…"]
+  end
+  A -->|mieux| B
+```
+
+<div class="pseudo">
+
+Arracher une page du livre, mais noter en haut le titre du livre et du chapitre
+
+```pseudo
+pour chaque document :
+    couper aux titres, puis aux paragraphes si c'est trop long
+    écrire en tête de chaque passage : document > chapitre > section
+
+pour chaque passage nouveau ou changé → calculer son vecteur, ranger
+pour chaque passage disparu           → le retirer de l'index
+```
+
+</div>
+
+Rappel : un **modèle d'embedding** transforme un texte en une liste de nombres, un *vecteur*, qui représente son sens. Un passage donne un seul vecteur. S'il parle de cinq sujets, ce vecteur n'en représente bien aucun.
+
+## Découper aux titres
+
+```python title="split_manual.py"
+import re
+from dataclasses import dataclass, replace
+
+HEADING = re.compile(r"(#{1,6}) (.+)")
+
+
+@dataclass(frozen=True)
+class Chunk:
+    source: str  # le fichier d'origine : pour citer, et pour mettre à jour
+    path: str  # « Nova 7 > Pannes > Code E18 »
+    text: str
+
+    @property
+    def to_index(self) -> str:
+        return f"{self.path}\n\n{self.text}".strip()
+
+
+def split_manual(source: str, markdown: str, max_words: int = 200) -> list[Chunk]:
+    chunks: list[Chunk] = []
+    titles: dict[int, str] = {}  # niveau → titre en cours
+    spaced = re.sub(r"(?m)^(#{1,6} .+)$", r"\n\1\n", markdown).strip()
+
+    for block in filter(None, re.split(r"\n\s*\n", spaced)):
+        if heading := HEADING.fullmatch(block.strip()):
+            level = len(heading[1])
+            titles = {n: t for n, t in titles.items() if n < level} | {level: heading[2]}
+            continue
+
+        path = " > ".join(titles.values())
+        last = chunks[-1] if chunks else None
+        if last and last.path == path and words(last.text) + words(block) <= max_words:
+            chunks[-1] = replace(last, text=f"{last.text}\n\n{block}")
+        else:
+            chunks.append(Chunk(source, path, block))  # jamais au milieu d'un paragraphe
+    return chunks
+
+
+def words(text: str) -> int:
+    return len(text.split())
+```
+
+Deux choix comptent ici. Une liste ou un tableau écrit sans ligne vide n'est jamais coupé, car il forme un seul bloc. Et c'est `to_index`, avec le chemin des titres, qui est transformé en vecteur : « E18 » et « Nova 7 » sont de retour dans le passage. Si vos documents contiennent du code, passez par un vrai lecteur de Markdown : ici, un commentaire `# …` serait pris pour un titre.
+
+## Tenir l'index à jour
+
+Une notice est corrigée, une autre retirée. Tout recalculer chaque nuit marche, mais coûte un appel par passage. L'**empreinte** du texte (un *hash*, une courte suite de caractères qui change dès que le texte change) dit ce qui est nouveau :
+
+```python title="sync_index.py"
+class ChunkStore(Protocol):
+    def ids(self) -> set[str]: ...
+    def add(self, id: str, chunk: Chunk, vector: list[float]) -> None: ...
+    def delete(self, ids: set[str]) -> None: ...
+
+
+def fingerprint(chunk: Chunk) -> str:
+    return sha256(f"{chunk.source}\n{chunk.to_index}".encode()).hexdigest()
+
+
+def sync_index(
+    chunks: list[Chunk], store: ChunkStore, embed: Callable[[str], list[float]]
+) -> tuple[int, int]:
+    """`chunks` : les passages de TOUS les documents, pas seulement des nouveaux."""
+    if not chunks:
+        raise ValueError("Aucun passage lu : on ne vide pas l'index pour une panne de lecture")
+
+    wanted = {fingerprint(chunk): chunk for chunk in chunks}
+    stored = store.ids()
+    added = wanted.keys() - stored
+    removed = stored - wanted.keys()
+
+    for id in added:
+        store.add(id, wanted[id], embed(wanted[id].to_index))
+    store.delete(removed)  # en dernier : mieux vaut un doublon bref qu'un trou
+    return len(added), len(removed)
+```
+
+On peut relancer ce code sans risque : la deuxième fois, il ne fait rien. C'est l'<Ref id="idempotency">idempotence</Ref>.
+
+## Quelle taille de passage ?
+
+Trop petit, le passage perd son contexte. Trop grand, son sens se dilue, et le modèle reçoit du texte inutile. Les points de départ publiés ne sont pas d'accord entre eux :
+
+| Source | Taille | Repris du passage précédent |
+|---|---|---|
+| Amazon Bedrock, par défaut | environ 300 tokens | non précisé |
+| Microsoft, conseil de départ | 512 tokens | 25 % |
+| OpenAI, par défaut | 800 tokens | 400 tokens |
+
+Un *token* est un morceau de mot. Microsoft compte environ quatre caractères par token.
+
+Répéter la fin d'un passage au début du suivant s'appelle l'**overlap**, le recouvrement. Il sert surtout quand on coupe à taille fixe : une phrase à cheval se retrouve entière quelque part. Il crée aussi des répétitions. L'équipe de Chroma a comparé ces réglages en 2024, sur un petit jeu de textes. Couper aux séparateurs naturels, à 200 tokens et sans recouvrement, donnait de bons résultats sur toutes leurs mesures. Mais avec un autre modèle d'embedding, le recouvrement aidait le découpage à taille fixe.
+
+La leçon n'est pas un chiffre. Prenez trente vraies questions, notez pour chacune le passage attendu, et comparez deux découpages avec <Ref id="evals" />.
+
+## Quelle méthode choisir ?
+
+| Vos documents | Découpage | Coût de traitement |
+|---|---|---|
+| Titres clairs : Markdown, HTML, pages de wiki | aux titres, comme ici | faible |
+| Texte libre : avis, courriels, notes | aux phrases, ou taille fixe avec recouvrement | faible |
+| PDF avec colonnes et tableaux | un outil qui reconnaît la mise en page, puis aux titres | moyen |
+| Images, schémas | un modèle écrit une description, qu'on indexe | élevé |
+| Sujets mêlés d'un bout à l'autre | par le sens : couper là où le sujet change (*semantic chunking*) | élevé |
+
+Commencez par la ligne la moins chère qui convient à vos documents. Changer de méthode plus tard oblige à tout réindexer.
+
+## Quand le titre ne suffit pas
+
+- **Petit pour chercher, grand pour répondre** (*parent-child*) : on compare la question à de petits passages, plus précis, puis on donne au modèle la section entière qui les contient.
+- **Une phrase de contexte écrite par un modèle** (*contextual retrieval*) : « Ce passage parle du code E18 du Nova 7. » Dans les tests d'Anthropic, les bons passages absents des vingt premiers résultats sont passés de 5,7 % à 3,7 %. C'est un appel au modèle par passage, à payer une fois.
+- **Des champs à côté du texte** : langue, date, modèle d'appareil, public autorisé. Ils servent à filtrer. « Nova 7 » et « Nova 9 » ont presque le même sens, mais pas la même notice.
+
+## Changer de modèle d'embedding
+
+Les vecteurs de deux modèles ne se comparent pas entre eux. La question et les passages doivent passer par le **même**. Changer de modèle oblige donc à tout recalculer.
+
+Faites-le à côté : construisez un second index complet, comparez les deux avec vos questions, puis basculez. Certains moteurs ont pour cela un *alias*, un nom que l'application utilise et qu'on fait pointer vers l'index de son choix.
+
+## Compromis
+
+- **Gagné** : la recherche trouve des passages précis, le modèle lit moins de texte, et chaque réponse peut citer sa section.
+- **Payé** : une chaîne de préparation à écrire, à surveiller et à relancer ; une méthode par type de document si les documents diffèrent.
+- **Exact ou rapide** : par défaut, pgvector, l'extension de PostgreSQL pour les vecteurs, compare la question à tous les passages. Un index approché, comme HNSW, va plus vite, mais peut manquer un bon passage.
+
+## Pièges courants
+
+- **Ne jamais lire ses passages.** Affichez-en vingt au hasard. Ceux qu'une personne ne comprend pas seuls, la recherche les trouvera mal aussi.
+- **Indexer un PDF sans regarder le texte extrait.** Les en-têtes, les numéros de page et les colonnes mélangées finissent dans les passages.
+- **Oublier les suppressions.** Avec des fichiers dans Azure Storage, par exemple, l'indexeur de Microsoft suit seul les changements, pas les suppressions. L'ancienne notice continue de répondre.
+- **Prendre une lecture partielle pour la liste complète.** Avec `sync_index`, un dossier lu à moitié efface l'autre moitié. Le code refuse une liste vide ; contrôlez aussi une chute brutale du nombre de passages.
+- **Dépasser la limite du modèle d'embedding.** Un paragraphe énorme reste entier dans ce code. Selon l'outil, il sera refusé, ou coupé sans prévenir.
